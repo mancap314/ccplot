@@ -182,7 +182,57 @@ static void test_fluent_builder(void)
     df_free(tmp);
 }
 
+static void test_group_ids(void)
+{
+    /* factor with level order hi < lo (explicit), string column, NA */
+    DataFrame *df = df_new()
+        ->col_f("f", (const char *[]){ "lo", "hi", "lo", "hi", "lo", NULL }, 6,
+                .levels = (const char *[]){ "hi", "lo", "unused" }, .nlevels = 3)
+        ->col_s("s", (const char *[]){ "b", "b", "a", "b", "b", "a" }, 6)
+        ->col_d("x", (double[]){ 3, 1, NAN, 3, 2, 1 }, 6)
+        ->$$;
+    int g[6];
+    /* single factor: ids follow level order, unused level dropped, NA last */
+    int cols1[1] = { 0 };
+    CHECK_EQ_INT(cc_df_group_ids(df, cols1, 1, g), 3);
+    int e1[6] = { 1, 0, 1, 0, 1, 2 };
+    for (int i = 0; i < 6; i++) CHECK_EQ_INT(g[i], e1[i]);
+
+    /* interaction f x s: (hi,b) (lo,a) (lo,b) (NA,a); absent combos dropped */
+    int cols2[2] = { 0, 1 };
+    CHECK_EQ_INT(cc_df_group_ids(df, cols2, 2, g), 4);
+    int e2[6] = { 2, 0, 1, 0, 2, 3 };
+    for (int i = 0; i < 6; i++) CHECK_EQ_INT(g[i], e2[i]);
+
+    /* numeric column: values ascending, NA last */
+    int cols3[1] = { 2 };
+    CHECK_EQ_INT(cc_df_group_ids(df, cols3, 1, g), 4);
+    int e3[6] = { 2, 0, 3, 2, 1, 0 };
+    for (int i = 0; i < 6; i++) CHECK_EQ_INT(g[i], e3[i]);
+
+    /* no grouping columns: one group; invalid column: error */
+    CHECK_EQ_INT(cc_df_group_ids(df, NULL, 0, g), 1);
+    CHECK_EQ_INT(g[5], 0);
+    int bad[1] = { 9 };
+    CHECK_EQ_INT(cc_df_group_ids(df, bad, 1, g), -1);
+    df_free(df);
+
+    /* larger input: ids are consistent with the key */
+    enum { N = 10000 };
+    static double v[N];
+    static int ids[N];
+    for (int i = 0; i < N; i++) v[i] = (double)((i * 7919) % 37);
+    DataFrame *big = df_new()->col_d("v", v, N)->$$;
+    int c0[1] = { 0 };
+    CHECK_EQ_INT(cc_df_group_ids(big, c0, 1, ids), 37);
+    int ok = 1;
+    for (int i = 0; i < N; i++) ok &= ids[i] == (int)v[i];
+    CHECK(ok);
+    df_free(big);
+}
+
 TEST_MAIN(TEST_CASE(test_numeric_and_string_columns),
+          TEST_CASE(test_group_ids),
           TEST_CASE(test_fluent_builder),
           TEST_CASE(test_factor_columns),
           TEST_CASE(test_collation),

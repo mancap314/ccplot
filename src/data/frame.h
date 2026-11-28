@@ -47,6 +47,16 @@ int cc_df_add_codes(CcDataFrame *df, const char *name, const int *codes, int n,
                     const char *const *levels, int nlevels);
 int cc_df_set_rownames(CcDataFrame *df, const char *const *names, int n);
 
+/*
+ * Groups rows by the interaction of columns cols[0..ncols-1], as ggplot2
+ * does to build its `group` variable (plyr::id(drop = TRUE)). Group ids are
+ * 0..ngroups-1. Only combinations that occur get an id, numbered
+ * lexicographically by each column's value order: factor level order,
+ * strings by R-like collation, numbers ascending, NA last. Writes nrow ids to
+ * `group` and returns ngroups (1 when ncols == 0), or -1 on error.
+ */
+int cc_df_group_ids(const CcDataFrame *df, const int *cols, int ncols, int *group);
+
 /* String ordering approximating R's default (ICU-like) collation: compares
  * case-insensitively, then lowercase before uppercase, then bytewise. */
 int cc_collate(const char *a, const char *b);

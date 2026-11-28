@@ -6,7 +6,7 @@
 const cc_geom *cc_geom_find(const char *name)
 {
     const cc_geom *all[] = { &CC_GEOM_POINT, &CC_GEOM_PATH, &CC_GEOM_LINE, &CC_GEOM_COL,
-                             &CC_GEOM_BAR, &CC_GEOM_HISTOGRAM };
+                             &CC_GEOM_BAR, &CC_GEOM_HISTOGRAM, &CC_GEOM_AREA };
     for (size_t i = 0; i < sizeof all / sizeof *all; i++)
         if (name && strcmp(name, all[i]->name) == 0) return all[i];
     return NULL;

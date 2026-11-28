@@ -89,7 +89,27 @@ static void test_geom_histogram(void)
                     ->render(480, 360));
 }
 
+static void test_geom_area(void)
+{
+    ccplot_clear_error();
+    /* stacked areas whose groups have different x positions (stat_align) */
+    double x[14] = { 1, 2, 3, 4, 5, 6, 7, 2, 3, 4, 5, 6, 7, 8 };
+    double y[14] = { 1, 3, 2, 4, 3, 5, 4, 2, 2.5, 1, 2, 3, 2, 1 };
+    const char *g[14] = { "a", "a", "a", "a", "a", "a", "a", "b", "b", "b", "b", "b", "b", "b" };
+    DataFrame *df = df_new()->col_d("t", x, 14)->col_d("v", y, 14)->col_s("series", g, 14)->$$;
+    golden_plot("geom_area_stacked",
+                ccplot(df, aes("t", "v", .fill = "series"))
+                    ->geom_area(.colour = "black", .linewidth = 0.3, .alpha = 0.8)
+                    ->render(480, 320));
+    /* a single area with the default dark fill */
+    golden_plot("geom_area_single",
+                ccplot(df, aes("t", "v"))->geom_area(.data = df_new()->col_d("t", x, 7)->col_d("v", y, 7))
+                    ->render(400, 260));
+    df_free(df);
+}
+
 TEST_MAIN(TEST_CASE(test_geom_point),
+          TEST_CASE(test_geom_area),
           TEST_CASE(test_geom_histogram),
           TEST_CASE(test_geom_col_bar),
           TEST_CASE(test_geom_line_path))

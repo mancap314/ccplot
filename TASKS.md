@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 42 / 136 tasks done. Current phase: Phase 3 (Phases 0–2 complete).
+**Status:** 43 / 136 tasks done. Current phase: Phase 3 (Phases 0–2 complete).
 
 ---
 
@@ -56,7 +56,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 
 ## Phase 3 — Grammar pipeline MVP
 - [x] `Plot` and `Layer` structs, `ccplot(df, aes)` entry point
-- [ ] `aes()`: x, y, colour, fill, size, shape, alpha, linetype, group, label
+- [x] `aes()`: x, y, colour, fill, size, shape, alpha, linetype, group, label
 - [ ] Aesthetic evaluation: column lookup plus the `factor(col)` special case
 - [ ] Automatic `group` from discrete aesthetics
 - [ ] `stat_identity`, `stat_count`, `stat_bin` (bins and binwidth)

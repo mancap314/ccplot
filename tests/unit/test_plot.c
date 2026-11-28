@@ -55,5 +55,52 @@ static void test_shared_data_and_errors(void)
     ccplot_clear_error();
 }
 
+static void test_aes_fields_and_merge(void)
+{
+    CcAes plot_map = aes("wt", "mpg", .colour = "cyl", .size = "hp");
+    CcAes layer_map = aes(.y = "qsec", .color = "gear", .shape = "am", .label = "model");
+    /* positional x, y */
+    CHECK_STR_EQ(cc_aes_get(&plot_map, CC_A_X), "wt");
+    CHECK_STR_EQ(cc_aes_get(&plot_map, CC_A_Y), "mpg");
+    /* `color` is an alias of `colour` */
+    CHECK_STR_EQ(cc_aes_get(&layer_map, CC_A_COLOUR), "gear");
+    CHECK(cc_aes_get(&layer_map, CC_A_FILL) == NULL);
+
+    /* inherit.aes = TRUE: layer entries win, plot entries fill the gaps */
+    CcAes m = cc_aes_merge(&plot_map, &layer_map, 1);
+    CHECK_STR_EQ(cc_aes_get(&m, CC_A_X), "wt");
+    CHECK_STR_EQ(cc_aes_get(&m, CC_A_Y), "qsec");
+    CHECK_STR_EQ(cc_aes_get(&m, CC_A_COLOUR), "gear");
+    CHECK_STR_EQ(cc_aes_get(&m, CC_A_SIZE), "hp");
+    CHECK_STR_EQ(cc_aes_get(&m, CC_A_SHAPE), "am");
+    CHECK_STR_EQ(cc_aes_get(&m, CC_A_LABEL), "model");
+    /* inherit.aes = FALSE: only the layer's own */
+    m = cc_aes_merge(&plot_map, &layer_map, 0);
+    CHECK(cc_aes_get(&m, CC_A_X) == NULL);
+    CHECK(cc_aes_get(&m, CC_A_SIZE) == NULL);
+    CHECK_STR_EQ(cc_aes_get(&m, CC_A_Y), "qsec");
+
+    /* every aesthetic has its ggplot2 name and round-trips through copy */
+    CcAes all = aes(.x = "a", .y = "b", .colour = "c", .fill = "d", .size = "e", .shape = "f",
+                    .alpha = "g", .linetype = "h", .linewidth = "i", .group = "j", .label = "k",
+                    .weight = "l", .xmin = "m", .xmax = "n", .ymin = "o", .ymax = "p", .xend = "q",
+                    .yend = "r", .xintercept = "s", .yintercept = "t", .intercept = "u",
+                    .slope = "v");
+    CcAes copy = cc_aes_copy(&all);
+    for (int id = 0; id < CC_A_COUNT; id++) {
+        char expect[2] = { (char)('a' + id), 0 };
+        CHECK_STR_EQ(cc_aes_get(&copy, (cc_aes_id)id), expect);
+        CHECK(cc_aes_get(&copy, (cc_aes_id)id) != cc_aes_get(&all, (cc_aes_id)id));
+    }
+    CHECK_STR_EQ(cc_aes_name(CC_A_LINEWIDTH), "linewidth");
+    CHECK_STR_EQ(cc_aes_name(CC_A_XINTERCEPT), "xintercept");
+    CHECK(cc_aes_is_x(CC_A_XEND) && !cc_aes_is_x(CC_A_Y) && cc_aes_is_y(CC_A_YINTERCEPT));
+    cc_aes_free(&copy);
+    /* empty strings count as unmapped */
+    CcAes empty = aes(.x = "");
+    CHECK(cc_aes_get(&empty, CC_A_X) == NULL);
+}
+
 TEST_MAIN(TEST_CASE(test_ccplot_entry_point),
+          TEST_CASE(test_aes_fields_and_merge),
           TEST_CASE(test_shared_data_and_errors))

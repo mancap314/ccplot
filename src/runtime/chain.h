@@ -53,7 +53,7 @@ typedef struct cc_type {
  *     static const MyTypeMethods trap = { MYTYPE_METHODS(CC_TRAP_ENTRY) };
  * Live implementations are named impl_<name>, traps cc_trap_<name>.
  */
-#define CC_METHOD_MEMBER(ret, name, params, trapret) ret(*name) params;
+/* CC_METHOD_MEMBER is defined in ccplot.h (public structs need it). */
 #define CC_LIVE_ENTRY(ret, name, params, trapret) impl_##name,
 #define CC_TRAP_ENTRY(ret, name, params, trapret) cc_trap_##name,
 #define CC_SINK_ENTRY(ret, name, params, trapret) .name = cc_trap_##name,

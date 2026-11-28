@@ -44,16 +44,43 @@ static void df_destroy(CcObj *o)
 
 CC_DEFINE_TOP_SLOT(df_top)
 static CcDataFrame df_sink;
+#define CC_DF_SINK (&df_sink)
 
 static CcDataFrame *df_bind(CcDataFrame *self) { return (CcDataFrame *)cc_obj_bind(&self->obj); }
 
+/* Traps for calls on a data frame that is not the current one. */
+#define M(r, n, p, t) CC_TRAP_FN(CC_DATAFRAME_TYPE, r, n, p, t)
+CC_DATAFRAME_METHODS(M)
+#undef M
+
+/* Live methods (defined below). */
+static CcDataFrame *impl_keep(void);
+static CcDataFrame *impl_col_d_(CcColNumArgs a);
+static CcDataFrame *impl_col_i_(CcColIntArgs a);
+static CcDataFrame *impl_col_s_(CcColStrArgs a);
+static CcDataFrame *impl_col_f_(CcColFactorArgs a);
+static CcDataFrame *impl_rownames_(CcRownamesArgs a);
+
+typedef struct { CC_DATAFRAME_METHODS(CC_METHOD_MEMBER) } CcDataFrameMethods;
+static const CcDataFrameMethods df_live = { CC_DATAFRAME_METHODS(CC_LIVE_ENTRY) };
+static const CcDataFrameMethods df_traps = { CC_DATAFRAME_METHODS(CC_TRAP_ENTRY) };
+
+_Static_assert(offsetof(CcDataFrame, rownames_) - offsetof(CcDataFrame, keep) ==
+                   offsetof(CcDataFrameMethods, rownames_),
+               "DataFrame method block layout");
+
 cc_type CC_DATAFRAME_TYPE = {
-    "DataFrame", DF_MAGIC, df_top, df_destroy, 0, 0, NULL, NULL, &df_sink.obj,
+    "DataFrame", DF_MAGIC, df_top, df_destroy,
+    offsetof(CcDataFrame, keep), sizeof(CcDataFrameMethods),
+    &df_live, &df_traps, &df_sink.obj,
 };
 static CcDataFrame df_sink = {
     .obj = { .magic_ = DF_MAGIC, .refs_ = 1 << 29, .failed_ = 1, .type_ = &CC_DATAFRAME_TYPE },
     .bind = df_bind,
+    CC_DATAFRAME_METHODS(CC_SINK_ENTRY)
 };
+
+CcDataFrame *cc_df_new(void) { return cc_df_alloc(); }
 
 CcDataFrame *cc_df_alloc(void)
 {
@@ -377,4 +404,62 @@ int cc_df_set_rownames(CcDataFrame *df, const char *const *names, int n)
     }
     for (int i = 0; i < n; i++) d->rownames[i] = dupstr(names[i]);
     return 0;
+}
+
+/* ------------------------------------------------------------------------ */
+/* Fluent builder methods                                                    */
+/* ------------------------------------------------------------------------ */
+
+static CcDataFrame *self_df(void) { return (CcDataFrame *)cc_obj_self(&CC_DATAFRAME_TYPE); }
+
+static CcDataFrame *impl_keep(void)
+{
+    return (CcDataFrame *)cc_obj_keep_current(&CC_DATAFRAME_TYPE);
+}
+
+static CcDataFrame *impl_col_d_(CcColNumArgs a)
+{
+    CcDataFrame *df = self_df();
+    if (df != &df_sink) cc_df_add_num(df, a.name, a.values, a.n);
+    return df;
+}
+
+static CcDataFrame *impl_col_i_(CcColIntArgs a)
+{
+    CcDataFrame *df = self_df();
+    if (df == &df_sink || cc_obj_failed(&df->obj)) return df;
+    if (a.n > 0 && !a.values) {
+        cc_df_add_num(df, a.name, NULL, a.n); /* reports the error */
+        return df;
+    }
+    double *tmp = malloc((size_t)(a.n > 0 ? a.n : 1) * sizeof(double));
+    if (!tmp) {
+        cc_obj_fail(&df->obj, "col_i(): out of memory");
+        return df;
+    }
+    for (int i = 0; i < a.n; i++) tmp[i] = a.values[i] == CC_NA_INT ? NAN : (double)a.values[i];
+    cc_df_add_num(df, a.name, tmp, a.n);
+    free(tmp);
+    return df;
+}
+
+static CcDataFrame *impl_col_s_(CcColStrArgs a)
+{
+    CcDataFrame *df = self_df();
+    if (df != &df_sink) cc_df_add_str(df, a.name, a.values, a.n);
+    return df;
+}
+
+static CcDataFrame *impl_col_f_(CcColFactorArgs a)
+{
+    CcDataFrame *df = self_df();
+    if (df != &df_sink) cc_df_add_factor(df, a.name, a.values, a.n, a.levels, a.nlevels);
+    return df;
+}
+
+static CcDataFrame *impl_rownames_(CcRownamesArgs a)
+{
+    CcDataFrame *df = self_df();
+    if (df != &df_sink) cc_df_set_rownames(df, a.names, a.n);
+    return df;
 }

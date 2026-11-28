@@ -77,9 +77,13 @@ CcObj *cc_obj_self(const cc_type *t)
 
 void cc_obj_trap(const cc_type *t, const char *method)
 {
-    cc_error("%s: ->%s() called on a %s that is not the current one; "
+    /* members behind argument macros end in '_' (col_d_); report what the
+     * user wrote (col_d) */
+    int len = (int)strlen(method);
+    if (len > 1 && method[len - 1] == '_') len--;
+    cc_error("%s: ->%.*s() called on a %s that is not the current one; "
              "re-bind it first with $(obj) or cc_bind(obj)",
-             t->name, method, t->name);
+             t->name, len, method, t->name);
 }
 
 CcObj *cc_obj_current(const cc_type *t) { return *t->top(); }

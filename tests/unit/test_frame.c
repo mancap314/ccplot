@@ -133,7 +133,57 @@ static void test_replace_and_errors(void)
     cc_df_free(NULL);
 }
 
+static void test_fluent_builder(void)
+{
+    ccplot_clear_error();
+    DataFrame *df = df_new()
+        ->col_d("x", (double[]){ 1.5, 2.5, NAN }, 3)
+        ->col_i("n", (int[]){ 1, CC_NA_INT, 3 }, 3)
+        ->col_s("s", (const char *[]){ "a", NULL, "c" }, 3)
+        ->col_f("g", (const char *[]){ "lo", "hi", "lo" }, 3,
+                .levels = (const char *[]){ "lo", "hi" }, .nlevels = 2)
+        ->rownames((const char *[]){ "r1", "r2", "r3" }, 3)
+        ->$$;
+    CHECK(!ccplot_failed(df));
+    CHECK_STR_EQ(ccplot_last_error(), "");
+    CHECK_EQ_INT(cc_df_nrow(df), 3);
+    CHECK_EQ_INT(cc_df_ncol(df), 4);
+    CHECK(cc_is_na(cc_df_num(df, 0)[2]));
+    CHECK(cc_is_na(cc_df_num(df, 1)[1]));       /* CC_NA_INT -> NA */
+    CHECK_NEAR(cc_df_num(df, 1)[2], 3, 0);
+    CHECK(cc_df_str(df, 2)[1] == NULL);
+    CHECK_EQ_INT(cc_df_codes(df, 3)[1], 1);     /* "hi" is level 2 */
+    CHECK_STR_EQ(cc_df_rowname(df, 2), "r3");
+
+    /* a second data frame becomes current; df is protected by traps */
+    DataFrame *other = df_new()->col_d("y", (double[]){ 9 }, 1)->$$;
+    df->col_d("z", (double[]){ 1, 2, 3 }, 3);
+    CHECK_EQ_INT(cc_df_ncol(df), 4);
+    CHECK_EQ_INT(cc_df_ncol(other), 1);
+    CHECK(strstr(ccplot_last_error(), "->col_d() called on a DataFrame") != NULL);
+    ccplot_clear_error();
+    $(df)->col_d("z", (double[]){ 1, 2, 3 }, 3);
+    CHECK_EQ_INT(cc_df_ncol(df), 5);
+
+    /* errors inside a chain are sticky */
+    DataFrame *bad = df_new()->col_d("a", (double[]){ 1, 2 }, 2)->col_d("b", (double[]){ 1 }, 1)
+                         ->col_d("c", (double[]){ 1, 2 }, 2)->$$;
+    CHECK(ccplot_failed(bad));
+    CHECK_EQ_INT(cc_df_ncol(bad), 1);
+    CHECK(strstr(ccplot_last_error(), "col_d(\"b\"): length 1") != NULL);
+    ccplot_clear_error();
+
+    df_free(bad);
+    df_free(other);
+    df_free(df);
+
+    /* an ephemeral (never kept) data frame is freed by df_free too */
+    DataFrame *tmp = df_new()->col_d("x", (double[]){ 1 }, 1);
+    df_free(tmp);
+}
+
 TEST_MAIN(TEST_CASE(test_numeric_and_string_columns),
+          TEST_CASE(test_fluent_builder),
           TEST_CASE(test_factor_columns),
           TEST_CASE(test_collation),
           TEST_CASE(test_replace_and_errors))

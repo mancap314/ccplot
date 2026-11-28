@@ -67,6 +67,10 @@ typedef struct CcObj {
  */
 #define CC_ARGS(Type, ...) ((Type){ ._cc = 0, __VA_ARGS__ })
 
+/* Declares one method pointer from an X-macro method list entry
+ * M(return type, name, (parameters), trap return value). */
+#define CC_METHOD_MEMBER(ret, name, params, trapret) ret(*name) params;
+
 /*
  * Errors are sticky. A chain cannot stop halfway, so a failing method marks
  * its object as failed and records a message. Later methods on that object do
@@ -113,12 +117,49 @@ int cc_image_save_png(const CcImage *img, const char *path);
 
 typedef struct CcDataFrame CcDataFrame;
 
+/* Builder arguments (see the methods below). */
+typedef struct { int _cc; const char *name; const double *values; int n; } CcColNumArgs;
+typedef struct { int _cc; const char *name; const int *values; int n; } CcColIntArgs;
+typedef struct { int _cc; const char *name; const char *const *values; int n; } CcColStrArgs;
+typedef struct {
+    int _cc;
+    const char *name;
+    const char *const *values;
+    int n;
+    const char *const *levels; /* optional; default: sorted unique values */
+    int nlevels;
+} CcColFactorArgs;
+typedef struct { int _cc; const char *const *names; int n; } CcRownamesArgs;
+
+/*
+ * Data frame methods (fluent; they act on the current data frame):
+ *   ->col_d(name, values, n)   numeric column from doubles (NaN = NA)
+ *   ->col_i(name, values, n)   numeric column from ints (CC_NA_INT = NA)
+ *   ->col_s(name, values, n)   string column (NULL = NA), strings copied
+ *   ->col_f(name, values, n [, .levels = ..., .nlevels = k])   factor column
+ *   ->rownames(names, n)       row names
+ *   ->$$ / ->keep()            keep the data frame after the chain
+ * A column with an existing name replaces it. All columns must have the same
+ * length.
+ */
+#define CC_DATAFRAME_METHODS(M)                                                \
+    M(CcDataFrame *, keep, (void), CC_DF_SINK)                                 \
+    M(CcDataFrame *, col_d_, (CcColNumArgs a), CC_DF_SINK)                     \
+    M(CcDataFrame *, col_i_, (CcColIntArgs a), CC_DF_SINK)                     \
+    M(CcDataFrame *, col_s_, (CcColStrArgs a), CC_DF_SINK)                     \
+    M(CcDataFrame *, col_f_, (CcColFactorArgs a), CC_DF_SINK)                  \
+    M(CcDataFrame *, rownames_, (CcRownamesArgs a), CC_DF_SINK)
+
 /* A data frame: a fluent object with typed columns of equal length. */
 struct CcDataFrame {
     CcObj obj;
     CcDataFrame *(*bind)(CcDataFrame *self);
+    CC_DATAFRAME_METHODS(CC_METHOD_MEMBER)
     struct cc_df_impl *impl_; /* private */
 };
+
+/* A new, empty data frame (ephemeral; becomes the current data frame). */
+CcDataFrame *cc_df_new(void);
 
 typedef enum {
     CC_COL_NUM = 1,    /* double; NA is NaN (cc_is_na)            */
@@ -158,6 +199,15 @@ typedef CcImage Image;
 #define image_new      cc_image_new
 #define image_free     cc_image_free
 #define image_save_png cc_image_save_png
+
+typedef CcDataFrame DataFrame;
+#define df_new cc_df_new
+#define df_free cc_df_free
+#define col_d(...) col_d_(CC_ARGS(CcColNumArgs, __VA_ARGS__))
+#define col_i(...) col_i_(CC_ARGS(CcColIntArgs, __VA_ARGS__))
+#define col_s(...) col_s_(CC_ARGS(CcColStrArgs, __VA_ARGS__))
+#define col_f(...) col_f_(CC_ARGS(CcColFactorArgs, __VA_ARGS__))
+#define rownames(...) rownames_(CC_ARGS(CcRownamesArgs, __VA_ARGS__))
 #endif
 
 #ifdef __cplusplus

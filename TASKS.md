@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 91 / 137 tasks done. Current phase: Phase 6 (Phases 0–5 complete; v0.1.0 MVP tagged).
+**Status:** 91 / 138 tasks done. Current phase: Phase 6 (Phases 0–5 complete; v0.1.0 MVP tagged).
 
 ---
 
@@ -162,6 +162,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [ ] `guides()`, `guide_legend(nrow, reverse)`
 - [ ] Title and caption alignment options
 - [ ] Performance: 1M-point scatter, glyph and shape caching
+- [ ] Per-render scratch arena for the build/draw pipeline: save/restore marks to bound peak memory, chunked buffers instead of realloc, plain malloc under sanitizers; plots, data frames and images keep malloc
 - [ ] Optional SVG backend via the canvas interface
 - [ ] API reference documentation
 - [ ] Full gallery

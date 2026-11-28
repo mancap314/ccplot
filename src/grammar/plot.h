@@ -1,0 +1,41 @@
+/*
+ * Plot internals: layers, labels, coordinates.
+ * SPDX-License-Identifier: MIT
+ */
+#ifndef CC_GRAMMAR_PLOT_H
+#define CC_GRAMMAR_PLOT_H
+
+#include "ccplot.h"
+#include "grammar/aes.h"
+#include "runtime/chain.h"
+
+struct cc_geom;
+struct cc_stat;
+struct cc_position;
+
+/* One layer: geom + stat + position, its mapping, data and parameters. */
+typedef struct cc_layer {
+    const struct cc_geom *geom;
+    const struct cc_stat *stat;
+    const struct cc_position *position;
+    CcAes mapping;          /* owned copy */
+    CcDataFrame *data;      /* retained, or NULL to use the plot's data */
+    CcLayerArgs params;     /* copy; string fields are owned duplicates */
+} cc_layer;
+
+typedef struct cc_plot_impl {
+    CcDataFrame *data;      /* retained, or NULL */
+    CcAes mapping;          /* owned copy */
+    cc_layer *layers;
+    int nlayers, cap;
+    /* labels: NULL = default (from the mapping) */
+    char *title, *subtitle, *caption;
+    char *aes_label[CC_A_COUNT];
+    /* coord_cartesian */
+    double xlim[2], ylim[2]; /* CC_NA = data range */
+    int expand;
+} cc_plot_impl;
+
+extern cc_type CC_PLOT_TYPE;
+
+#endif /* CC_GRAMMAR_PLOT_H */

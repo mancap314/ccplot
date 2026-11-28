@@ -5,7 +5,29 @@
 #ifndef CCPLOT_H
 #define CCPLOT_H
 
+#include <math.h>
 #include <stdint.h>
+
+/*
+ * Argument defaults. Optional arguments are compound literals in which the
+ * library's defaults are initialised first and the caller's designators
+ * come after:  (CcLayerArgs){ .hjust = CC_NA, ..., ._cc = 0, __VA_ARGS__ }.
+ * This is how ".hjust = 0" or ".shape = 0" is told apart from "not given".
+ * Overriding an initializer is valid C, but gcc (-Woverride-init, part of
+ * -Wextra) and clang (-Winitializer-overrides) warn about it, so this header
+ * disables those two warnings for the rest of the including file. They only
+ * flag this exact pattern. Define CCPLOT_KEEP_OVERRIDE_WARNINGS to opt out.
+ */
+#ifndef CCPLOT_KEEP_OVERRIDE_WARNINGS
+#if defined(__clang__)
+#pragma clang diagnostic ignored "-Winitializer-overrides"
+#elif defined(__GNUC__)
+#pragma GCC diagnostic ignored "-Woverride-init"
+#endif
+#endif
+
+/* "Not given" for optional numeric arguments (NaN). */
+#define CC_NA NAN
 
 #define CCPLOT_VERSION_MAJOR 0
 #define CCPLOT_VERSION_MINOR 0
@@ -225,6 +247,92 @@ CcDataFrame *cc_read_csv_(CcCsvArgs a);
 CcDataFrame *cc_dataset(const char *name);
 
 /* ------------------------------------------------------------------------ */
+/* Plots                                                                     */
+/* ------------------------------------------------------------------------ */
+
+/*
+ * Aesthetic mappings: each field names a data column, or factor(column).
+ * Like ggplot2's aes(x, y, ...), x and y may be given positionally:
+ *   aes("wt", "mpg", .colour = "factor(cyl)")
+ */
+typedef struct {
+    int _cc;
+    const char *x, *y;
+    const char *colour, *color, *fill, *size, *shape, *alpha;
+    const char *linetype, *linewidth, *group, *label, *weight;
+    const char *xmin, *xmax, *ymin, *ymax, *xend, *yend;
+    const char *xintercept, *yintercept, *intercept, *slope;
+} CcAes;
+
+typedef struct CcPlot CcPlot;
+
+/* ccplot(data, mapping): both optional, both positional. */
+typedef struct {
+    int _cc;
+    CcDataFrame *data;
+    CcAes mapping;
+} CcPlotArgs;
+
+/*
+ * Arguments shared by all geom_*() layer functions, like ggplot2's layer
+ * arguments. Numeric fields left out are CC_NA (ggplot's default applies).
+ * mapping and data may be given positionally:
+ *   geom_point(aes(.colour = "cyl"), .size = 3, .alpha = 0.5)
+ */
+typedef struct {
+    /* aesthetic constants (ggplot's "set" parameters) */
+    double alpha, size, linewidth, stroke, shape;
+    double hjust, vjust, angle, lineheight;
+    /* geom / stat / position parameters */
+    double width, bins, binwidth, boundary, center;
+    double xintercept, yintercept, intercept, slope;
+    double nudge_x, nudge_y;
+    int _cc;
+    CcAes mapping;          /* layer mapping, combined with the plot's */
+    CcDataFrame *data;      /* layer data (default: the plot's data)  */
+    const char *stat;       /* override the geom's default stat        */
+    const char *position;   /* override the geom's default position    */
+    const char *colour, *color, *fill, *linetype, *label;
+    const char *fontface;   /* "plain", "bold", "italic", "bold.italic" */
+    const char *closed;     /* stat_bin: "right" (default) or "left"     */
+    int inherit_aes;        /* default 1 */
+    int na_rm;
+    int show_legend;        /* -1 = default (NA) */
+} CcLayerArgs;
+
+#define CC_LAYER_ARGS(...)                                                     \
+    ((CcLayerArgs){ .alpha = CC_NA, .size = CC_NA, .linewidth = CC_NA,         \
+                    .stroke = CC_NA, .shape = CC_NA, .hjust = CC_NA,           \
+                    .vjust = CC_NA, .angle = CC_NA, .lineheight = CC_NA,       \
+                    .width = CC_NA, .bins = CC_NA, .binwidth = CC_NA,          \
+                    .boundary = CC_NA, .center = CC_NA, .xintercept = CC_NA,   \
+                    .yintercept = CC_NA, .intercept = CC_NA, .slope = CC_NA,   \
+                    .nudge_x = CC_NA, .nudge_y = CC_NA, .inherit_aes = 1,      \
+                    .show_legend = -1, ._cc = 0, __VA_ARGS__ })
+
+/*
+ * Plot methods (fluent; they act on the current plot). See the short names
+ * below for the ggplot2-style spellings.
+ */
+#define CC_PLOT_METHODS(M)                                                     \
+    M(CcPlot *, keep, (void), CC_PLOT_SINK)
+
+struct CcPlot {
+    CcObj obj;
+    CcPlot *(*bind)(CcPlot *self);
+    CC_PLOT_METHODS(CC_METHOD_MEMBER)
+    struct cc_plot_impl *impl_; /* private */
+};
+
+/* Creates a plot (ephemeral; becomes the current plot). Takes ownership of
+ * an ephemeral data frame, and shares a kept one. */
+CcPlot *cc_ccplot_(CcPlotArgs a);
+#define cc_ccplot(...) cc_ccplot_(CC_ARGS(CcPlotArgs, __VA_ARGS__))
+
+/* Releases a plot (also fine for one that was never kept). */
+void ccplot_free(CcPlot *p);
+
+/* ------------------------------------------------------------------------ */
 /* Short names (define CCPLOT_NO_SHORT_NAMES to disable)                     */
 /* ------------------------------------------------------------------------ */
 #ifndef CCPLOT_NO_SHORT_NAMES
@@ -243,6 +351,10 @@ typedef CcDataFrame DataFrame;
 #define rownames(...) rownames_(CC_ARGS(CcRownamesArgs, __VA_ARGS__))
 #define read_csv(...) cc_read_csv(__VA_ARGS__)
 #define df_from_csv(...) cc_read_csv(__VA_ARGS__)
+
+typedef CcPlot Plot;
+#define ccplot(...) cc_ccplot(__VA_ARGS__)
+#define aes(...) CC_ARGS(CcAes, __VA_ARGS__)
 /* datasets (object-like, as in R: ccplot(mtcars, ...)); define
  * CCPLOT_NO_DATASET_NAMES if these names clash with your own variables */
 #ifndef CCPLOT_NO_DATASET_NAMES

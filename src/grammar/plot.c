@@ -1,0 +1,177 @@
+/* SPDX-License-Identifier: MIT */
+#include "grammar/plot.h"
+#include "data/frame.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+#define PLOT_MAGIC 0x91077E5Eu
+
+/* ------------------------------------------------------------------------ */
+/* Layer parameter ownership                                                 */
+/* ------------------------------------------------------------------------ */
+
+static char *dupstr(const char *s)
+{
+    if (!s) return NULL;
+    size_t n = strlen(s) + 1;
+    char *r = malloc(n);
+    if (r) memcpy(r, s, n);
+    return r;
+}
+
+/* String fields of CcLayerArgs that the layer owns. */
+#define LAYER_STRINGS(X) X(stat) X(position) X(colour) X(color) X(fill) X(linetype) \
+                         X(label) X(fontface) X(closed)
+
+static void layer_params_own(CcLayerArgs *p)
+{
+#define X(f) p->f = dupstr(p->f);
+    LAYER_STRINGS(X)
+#undef X
+    if (!p->colour && p->color) p->colour = dupstr(p->color);
+    memset(&p->mapping, 0, sizeof p->mapping); /* held in cc_layer.mapping */
+    p->data = NULL;                             /* held in cc_layer.data */
+}
+
+static void layer_params_free(CcLayerArgs *p)
+{
+#define X(f) free((char *)p->f);
+    LAYER_STRINGS(X)
+#undef X
+}
+
+void cc_layer_free(cc_layer *l);
+void cc_layer_free(cc_layer *l)
+{
+    cc_aes_free(&l->mapping);
+    layer_params_free(&l->params);
+    if (l->data) cc_df_free(l->data);
+    memset(l, 0, sizeof *l);
+}
+
+/* ------------------------------------------------------------------------ */
+/* Type                                                                      */
+/* ------------------------------------------------------------------------ */
+
+static void plot_destroy(CcObj *o)
+{
+    CcPlot *p = (CcPlot *)o;
+    cc_plot_impl *d = p->impl_;
+    if (d) {
+        if (d->data) cc_df_free(d->data);
+        cc_aes_free(&d->mapping);
+        for (int i = 0; i < d->nlayers; i++) cc_layer_free(&d->layers[i]);
+        free(d->layers);
+        free(d->title);
+        free(d->subtitle);
+        free(d->caption);
+        for (int i = 0; i < CC_A_COUNT; i++) free(d->aes_label[i]);
+        free(d);
+    }
+    free(p);
+}
+
+CC_DEFINE_TOP_SLOT(plot_top)
+static CcPlot plot_sink;
+#define CC_PLOT_SINK (&plot_sink)
+
+static CcPlot *plot_bind(CcPlot *self) { return (CcPlot *)cc_obj_bind(&self->obj); }
+
+#define M(r, n, p, t) CC_TRAP_FN(CC_PLOT_TYPE, r, n, p, t)
+CC_PLOT_METHODS(M)
+#undef M
+
+static CcPlot *impl_keep(void);
+
+typedef struct { CC_PLOT_METHODS(CC_METHOD_MEMBER) } CcPlotMethods;
+static const CcPlotMethods plot_live = { CC_PLOT_METHODS(CC_LIVE_ENTRY) };
+static const CcPlotMethods plot_traps = { CC_PLOT_METHODS(CC_TRAP_ENTRY) };
+
+cc_type CC_PLOT_TYPE = {
+    "Plot", PLOT_MAGIC, plot_top, plot_destroy,
+    offsetof(CcPlot, keep), sizeof(CcPlotMethods),
+    &plot_live, &plot_traps, &plot_sink.obj,
+};
+static CcPlot plot_sink = {
+    .obj = { .magic_ = PLOT_MAGIC, .refs_ = 1 << 29, .failed_ = 1, .type_ = &CC_PLOT_TYPE },
+    .bind = plot_bind,
+    CC_PLOT_METHODS(CC_SINK_ENTRY)
+};
+
+/* The current plot (or the sink), for method implementations. */
+CcPlot *cc_plot_self(void);
+CcPlot *cc_plot_self(void) { return (CcPlot *)cc_obj_self(&CC_PLOT_TYPE); }
+
+static CcPlot *impl_keep(void) { return (CcPlot *)cc_obj_keep_current(&CC_PLOT_TYPE); }
+
+/* ------------------------------------------------------------------------ */
+/* Construction                                                              */
+/* ------------------------------------------------------------------------ */
+
+CcPlot *cc_ccplot_(CcPlotArgs a)
+{
+    CcPlot *p = calloc(1, sizeof *p);
+    cc_plot_impl *d = calloc(1, sizeof *d);
+    if (!p || !d) {
+        free(p);
+        free(d);
+        cc_error("Plot: out of memory");
+        return &plot_sink;
+    }
+    cc_obj_init(&p->obj, &CC_PLOT_TYPE);
+    p->bind = plot_bind;
+    p->impl_ = d;
+    d->mapping = cc_aes_copy(&a.mapping);
+    d->xlim[0] = d->xlim[1] = d->ylim[0] = d->ylim[1] = CC_NA;
+    d->expand = 1;
+    cc_obj_push(&p->obj);
+    if (a.data) {
+        if (!cc_obj_is(&a.data->obj, &CC_DATAFRAME_TYPE)) {
+            cc_obj_fail(&p->obj, "ccplot(): data is not a data frame");
+        } else {
+            cc_obj_retain(&a.data->obj); /* owns an ephemeral one, shares a kept one */
+            d->data = a.data;
+            if (ccplot_failed(a.data))
+                cc_obj_fail(&p->obj, "ccplot(): the data frame has an error");
+        }
+    }
+    return p;
+}
+
+void ccplot_free(CcPlot *p)
+{
+    if (p) cc_obj_release(&p->obj);
+}
+
+/* Adds a layer (used by the geom_* methods). Returns NULL on failure. */
+cc_layer *cc_plot_add_layer(CcPlot *p, const struct cc_geom *geom, const struct cc_stat *stat,
+                            const struct cc_position *pos, const CcLayerArgs *args);
+cc_layer *cc_plot_add_layer(CcPlot *p, const struct cc_geom *geom, const struct cc_stat *stat,
+                            const struct cc_position *pos, const CcLayerArgs *args)
+{
+    cc_plot_impl *d = p->impl_;
+    if (d->nlayers == d->cap) {
+        int ncap = d->cap ? d->cap * 2 : 4;
+        cc_layer *nl = realloc(d->layers, (size_t)ncap * sizeof *nl);
+        if (!nl) {
+            cc_obj_fail(&p->obj, "out of memory adding a layer");
+            return NULL;
+        }
+        d->layers = nl;
+        d->cap = ncap;
+    }
+    cc_layer *l = &d->layers[d->nlayers++];
+    memset(l, 0, sizeof *l);
+    l->geom = geom;
+    l->stat = stat;
+    l->position = pos;
+    l->params = *args;
+    layer_params_own(&l->params);
+    l->mapping = cc_aes_copy(&args->mapping);
+    if (args->data) {
+        cc_obj_retain(&args->data->obj);
+        l->data = args->data;
+    }
+    return l;
+}

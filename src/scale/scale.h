@@ -1,0 +1,71 @@
+/*
+ * Scales: training, expansion, breaks and mapping (ggplot2's Scale objects).
+ * SPDX-License-Identifier: MIT
+ */
+#ifndef CC_SCALE_SCALE_H
+#define CC_SCALE_SCALE_H
+
+#include "grammar/ldata.h"
+#include "scale/format.h"
+
+typedef enum { CC_SCALE_NONE = 0, CC_SCALE_CONT = 1, CC_SCALE_DISC = 2 } cc_scale_kind;
+
+typedef struct {
+    cc_aes_id aes;
+    cc_scale_kind kind;
+    /* range of numeric data (on a discrete scale: continuous values such as
+     * bar edges, ggplot's range_c) */
+    double range[2];
+    int has_range;
+    /* discrete levels in scale order */
+    char **levels;
+    int nlevels;
+    int all_char;  /* only character data so far: levels kept sorted */
+    char *title;   /* owned */
+} cc_scale;
+
+void cc_scale_init(cc_scale *s, cc_aes_id aes);
+void cc_scale_free(cc_scale *s);
+
+/* Training. Discrete training keeps only levels that occur (drop = TRUE),
+ * combining level sets as scales::discrete_range() does. */
+void cc_scale_train_num(cc_scale *s, const double *v, int n);
+int cc_scale_train_disc(cc_scale *s, const cc_vec *v);
+
+/* 0-based index of a level, or -1. */
+int cc_scale_level_index(const cc_scale *s, const char *label);
+
+/*
+ * The continuous range a position scale spans after expansion (ggplot2's
+ * expand_limits_scale). Continuous: limits (coord_lim if given, else the data
+ * range) expanded by 5%. A zero-width range is widened by 1, and with no data
+ * the range is [0, 1]. Discrete: [1, nlevels] expanded by 0.6, widened by
+ * any continuous range_c. With expand = 0, no expansion is added.
+ */
+void cc_scale_view_range(const cc_scale *s, const double coord_lim[2], int expand, double out[2]);
+
+#define CC_MAX_BREAKS 64
+#define CC_LABEL_MAX 96
+
+typedef struct {
+    int n;
+    double pos[CC_MAX_BREAKS];
+    char label[CC_MAX_BREAKS][CC_LABEL_MAX];
+    int nminor;
+    double minor[2 * CC_MAX_BREAKS];
+} cc_breaks;
+
+/* Major breaks with labels (continuous: extended breaks on `range`, labels
+ * formatted like R's format(); discrete: one per level at 1..n), and minor
+ * breaks (continuous only) within `range`. */
+void cc_scale_breaks(const cc_scale *s, const double range[2], cc_breaks *b);
+
+/*
+ * Maps a non-position aesthetic of a layer to visual values, filling the
+ * matching cc_ldata array (colour_v, fill_v, size_v, alpha_v, shape_v,
+ * linetype_v, linewidth_v) with ggplot2's default palettes. 0, or -1 with
+ * `err` set (e.g. a continuous variable mapped to shape).
+ */
+int cc_scale_map(const cc_scale *s, cc_ldata *d, char *err, size_t errsz);
+
+#endif /* CC_SCALE_SCALE_H */

@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 5 / 136 tasks done. Current phase: Phase 0.
+**Status:** 6 / 136 tasks done. Current phase: Phase 0.
 
 ---
 
@@ -13,7 +13,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [x] Private GitHub repo `mancap314/ccplot`, push to `main`
 - [ ] CI workflow: Linux gcc/clang, macOS clang, Windows MSVC/MinGW, ASan (ticked when green on real code)
 - [x] `CMakeLists.txt`: C11, static library target, strict warnings (gcc and MSVC)
-- [ ] Ninja builds verified with MinGW gcc 13 and MSVC 19.44
+- [x] Ninja builds verified with MinGW gcc 13 and MSVC 19.44
 - [ ] gcc build option for ASan and UBSan
 - [ ] Vendor `stb_truetype.h` and `stb_image_write.h`, with third-party notices
 - [ ] Minimal test runner, wired into `ctest`

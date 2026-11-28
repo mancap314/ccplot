@@ -58,7 +58,27 @@ target_include_directories(ccplot_stb SYSTEM INTERFACE ${PROJECT_SOURCE_DIR}/thi
 # --- Library ----------------------------------------------------------------
 file(GLOB_RECURSE CCPLOT_SOURCES CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/src/*.c)
 
-add_library(ccplot STATIC ${CCPLOT_SOURCES})
+# Embedded fonts: bin2c (a host tool) turns the TTFs into a C source file.
+add_executable(ccplot_bin2c tools/bin2c.c)
+set(CCPLOT_FONT_DIR ${PROJECT_SOURCE_DIR}/assets/fonts)
+set(CCPLOT_FONTS_C ${PROJECT_BINARY_DIR}/generated/fonts_data.c)
+add_custom_command(
+    OUTPUT ${CCPLOT_FONTS_C}
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${PROJECT_BINARY_DIR}/generated
+    COMMAND ccplot_bin2c ${CCPLOT_FONTS_C}
+            cc_font_sans_regular     ${CCPLOT_FONT_DIR}/LiberationSans-Regular.ttf
+            cc_font_sans_bold        ${CCPLOT_FONT_DIR}/LiberationSans-Bold.ttf
+            cc_font_sans_italic      ${CCPLOT_FONT_DIR}/LiberationSans-Italic.ttf
+            cc_font_sans_bold_italic ${CCPLOT_FONT_DIR}/LiberationSans-BoldItalic.ttf
+    DEPENDS ccplot_bin2c
+            ${CCPLOT_FONT_DIR}/LiberationSans-Regular.ttf
+            ${CCPLOT_FONT_DIR}/LiberationSans-Bold.ttf
+            ${CCPLOT_FONT_DIR}/LiberationSans-Italic.ttf
+            ${CCPLOT_FONT_DIR}/LiberationSans-BoldItalic.ttf
+    COMMENT "Embedding Liberation Sans fonts"
+    VERBATIM)
+
+add_library(ccplot STATIC ${CCPLOT_SOURCES} ${CCPLOT_FONTS_C})
 add_library(ccplot::ccplot ALIAS ccplot)
 target_include_directories(ccplot
     PUBLIC  $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>

@@ -35,6 +35,8 @@ typedef struct cc_plot_impl {
     /* coord_cartesian */
     double xlim[2], ylim[2]; /* CC_NA = data range */
     int expand;
+    /* axis guides (set_ = 0: default) */
+    CcGuideAxis guide_x, guide_y;
     /* theme (complete theme plus theme() overrides) */
     cc_theme theme;
 } cc_plot_impl;

@@ -101,6 +101,7 @@ static CcPlot *impl_xlab_(CcLabelArg a);
 static CcPlot *impl_ylab_(CcLabelArg a);
 static CcPlot *impl_ggtitle_(CcTitleArgs a);
 static CcPlot *impl_coord_cartesian_(CcCoordArgs a);
+static CcPlot *impl_guides_(CcGuidesArgs a);
 static CcImage *impl_render(int width, int height);
 static CcImage *impl_render_dpi(int width, int height, double dpi);
 
@@ -331,5 +332,14 @@ static CcPlot *impl_coord_cartesian_(CcCoordArgs a)
     if (d->xlim[0] > d->xlim[1]) { double t = d->xlim[0]; d->xlim[0] = d->xlim[1]; d->xlim[1] = t; }
     if (d->ylim[0] > d->ylim[1]) { double t = d->ylim[0]; d->ylim[0] = d->ylim[1]; d->ylim[1] = t; }
     d->expand = a.expand != 0;
+    return p;
+}
+
+static CcPlot *impl_guides_(CcGuidesArgs a)
+{
+    CcPlot *p = cc_plot_self();
+    if (p == &plot_sink || cc_obj_failed(&p->obj)) return p;
+    if (a.x.set_) p->impl_->guide_x = a.x;
+    if (a.y.set_) p->impl_->guide_y = a.y;
     return p;
 }

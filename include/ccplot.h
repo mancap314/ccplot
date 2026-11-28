@@ -343,6 +343,29 @@ typedef struct {
                     .expand = 1, ._cc = 0, __VA_ARGS__ })
 
 /*
+ * Axis guides (ggplot2's guide_axis()), set with guides():
+ *   ->guides(.x = guide_axis(.angle = 45))
+ *   ->guides(.x = guide_axis(.n_dodge = 2), .y = guide_axis(.check_overlap = 1))
+ * angle: rotates the labels and picks their justification so that they end
+ *        at the tick (ggplot2's label_angle_heuristic).
+ * n_dodge: spreads labels over that many rows (columns for y).
+ * check_overlap: drops labels that would overlap, keeping the first, the
+ *        last and then labels in between, in ggplot2's priority order.
+ */
+typedef struct {
+    double angle, n_dodge;
+    int check_overlap;
+    int set_; /* private: marks a given guide */
+    int _cc;
+} CcGuideAxis;
+#define guide_axis(...)                                                        \
+    ((CcGuideAxis){ .angle = CC_NA, .n_dodge = CC_NA, .set_ = 1, ._cc = 0, __VA_ARGS__ })
+typedef struct {
+    int _cc;
+    CcGuideAxis x, y;
+} CcGuidesArgs;
+
+/*
  * Plot methods (fluent; they act on the current plot). See the short names
  * below for the ggplot2-style spellings.
  */
@@ -364,6 +387,7 @@ typedef struct {
     M(CcPlot *, ylab_, (CcLabelArg a), CC_PLOT_SINK)                           \
     M(CcPlot *, ggtitle_, (CcTitleArgs a), CC_PLOT_SINK)                       \
     M(CcPlot *, coord_cartesian_, (CcCoordArgs a), CC_PLOT_SINK)               \
+    M(CcPlot *, guides_, (CcGuidesArgs a), CC_PLOT_SINK)                       \
     M(CcImage *, render, (int width, int height), NULL)                        \
     M(CcImage *, render_dpi, (int width, int height, double dpi), NULL)
 
@@ -430,6 +454,7 @@ typedef CcPlot Plot;
 #define ylab(...) ylab_(CC_ARGS(CcLabelArg, __VA_ARGS__))
 #define ggtitle(...) ggtitle_(CC_ARGS(CcTitleArgs, __VA_ARGS__))
 #define coord_cartesian(...) coord_cartesian_(CC_COORD_ARGS(__VA_ARGS__))
+#define guides(...) guides_(CC_ARGS(CcGuidesArgs, __VA_ARGS__))
 /* datasets (object-like, as in R: ccplot(mtcars, ...)); define
  * CCPLOT_NO_DATASET_NAMES if these names clash with your own variables */
 #ifndef CCPLOT_NO_DATASET_NAMES

@@ -189,7 +189,25 @@ static void test_coord_cartesian(void)
     ccplot_free(p);
 }
 
+static void test_guide_axis(void)
+{
+    ccplot_clear_error();
+    golden_plot("guide_axis_angle45",
+                ccplot(mpg, aes("manufacturer"))->geom_bar()
+                    ->guides(.x = guide_axis(.angle = 45))->render(480, 360));
+    golden_plot("guide_axis_angle90",
+                ccplot(mpg, aes("manufacturer"))->geom_bar()
+                    ->guides(.x = guide_axis(.angle = 90))->render(480, 360));
+    golden_plot("guide_axis_dodge",
+                ccplot(mpg, aes("manufacturer"))->geom_bar()
+                    ->guides(.x = guide_axis(.n_dodge = 2))->render(480, 300));
+    golden_plot("guide_axis_overlap",
+                ccplot(mpg, aes("manufacturer"))->geom_bar()
+                    ->guides(.x = guide_axis(.check_overlap = 1))->render(360, 260));
+}
+
 TEST_MAIN(TEST_CASE(test_geom_point),
+          TEST_CASE(test_guide_axis),
           TEST_CASE(test_coord_cartesian),
           TEST_CASE(test_labels),
           TEST_CASE(test_geom_reference_lines),

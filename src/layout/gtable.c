@@ -56,10 +56,18 @@ cc_box cc_gt_cell(const cc_gtable *g, int t, int l, int b, int r)
 
 void cc_rotate_just(double angle, double hjust, double vjust, double *hnew, double *vnew)
 {
-    double rad = fmod(angle, 360) * 3.14159265358979323846 / 180;
-    double c = cos(rad), s = sin(rad);
-    *hnew = c * hjust - s * vjust + (1 - c + s) / 2;
-    *vnew = s * hjust + c * vjust + (1 - c - s) / 2;
+    /* ggplot2's rotate_just(): by quadrant of the angle in [0, 360) */
+    double a = fmod(angle, 360);
+    if (a < 0) a += 360;
+    if (a < 90) {
+        *hnew = hjust, *vnew = vjust;
+    } else if (a < 180) {
+        *hnew = 1 - vjust, *vnew = hjust;
+    } else if (a < 270) {
+        *hnew = 1 - hjust, *vnew = 1 - vjust;
+    } else {
+        *hnew = vjust, *vnew = 1 - hjust;
+    }
 }
 
 /* Unrotated text box (width, height without descent) and the descent. */

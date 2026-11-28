@@ -225,7 +225,29 @@ static void test_legend_merge_golden(void)
                     ->render(480, 360));
 }
 
+static void test_legend_positions(void)
+{
+    ccplot_clear_error();
+    const char *names[6] = { "legend_right", "legend_left", "legend_top", "legend_bottom",
+                             "legend_none", "legend_inside" };
+    for (int pos = 0; pos < 6; pos++) {
+        Plot *p = ccplot(mpg, aes("displ", "hwy", .colour = "drv", .size = "cyl"))
+                      ->geom_point(.alpha = 0.7)->$$;
+        p->impl_->theme.legend_position = (cc_legend_pos)pos;
+        p->impl_->theme.legend_inside[0] = 0.98; /* top-right corner inside */
+        p->impl_->theme.legend_inside[1] = 0.98;
+        golden_plot(names[pos], $(p)->render(520, 380));
+        ccplot_free(p);
+    }
+    /* a horizontal colour bar at the bottom */
+    Plot *q = ccplot(mtcars, aes("wt", "mpg", .colour = "hp"))->geom_point(.size = 2)->$$;
+    q->impl_->theme.legend_position = CC_LEGEND_BOTTOM;
+    golden_plot("legend_bottom_colourbar", $(q)->render(420, 340));
+    ccplot_free(q);
+}
+
 TEST_MAIN(TEST_CASE(test_geom_point),
+          TEST_CASE(test_legend_positions),
           TEST_CASE(test_legend_merge_golden),
           TEST_CASE(test_colourbar),
           TEST_CASE(test_guide_axis),

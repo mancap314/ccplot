@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-gcc,     os: ubuntu-latest,  cc: gcc,   shell: bash }
+          - { name: linux-clang,   os: ubuntu-latest,  cc: clang, shell: bash }
+          - { name: linux-asan,    os: ubuntu-latest,  cc: gcc,   shell: bash, sanitize: "ON" }
+          - { name: macos-clang,   os: macos-latest,   cc: clang, shell: bash }
+          - { name: windows-msvc,  os: windows-latest, cc: cl,    shell: pwsh }
+          - { name: windows-mingw, os: windows-latest, cc: gcc,   shell: "msys2 {0}" }
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Ninja (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+      - name: Install Ninja (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ninja
+
+      - name: Set up MSVC
+        if: matrix.name == 'windows-msvc'
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Set up MSYS2 / MinGW
+        if: matrix.name == 'windows-mingw'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+
+      # Build steps are skipped until CMakeLists.txt exists (early Phase 0).
+      - name: Configure
+        if: hashFiles('CMakeLists.txt') != ''
+        run: >
+          cmake -S . -B build -G Ninja
+          -DCMAKE_BUILD_TYPE=Debug
+          -DCMAKE_C_COMPILER=${{ matrix.cc }}
+          -DCCPLOT_SANITIZE=${{ matrix.sanitize || 'OFF' }}
+
+      - name: Build
+        if: hashFiles('CMakeLists.txt') != ''
+        run: cmake --build build
+
+      - name: Test
+        if: hashFiles('CMakeLists.txt') != ''
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Upload test images on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-output-${{ matrix.name }}
+          path: build/tests/output/
+          if-no-files-found: ignore

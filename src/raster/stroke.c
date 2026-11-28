@@ -74,8 +74,17 @@ static void emit_arc(cc_polyset *out, cc_pt c, double r, cc_pt from, cc_pt to, c
             sweep += sweep > 0 ? -2 * CC_PI : 2 * CC_PI;
     }
     int n = arc_segments(r, fabs(sweep));
-    double step = sweep / n;
-    double rr = fabs(step) > 1e-9 ? r * sqrt(fabs(step) / sin(fabs(step))) : r;
+    if (n < 2) n = 2;
+    double step = sweep / n, as = fabs(step);
+    /* The end vertices stay on radius r (they meet the offset lines). The n-1
+     * intermediate ones use radius rr chosen so the fan of n triangles around
+     * c has exactly the sector's area:
+     *   sin(step)/2 * (2 r rr + (n-2) rr^2) = r^2 n step / 2              */
+    double rr = r;
+    if (as > 1e-9) {
+        double K = n * as / sin(as);
+        rr = n == 2 ? r * K / 2.0 : r * (sqrt(1.0 + (n - 2) * K) - 1.0) / (n - 2);
+    }
     cc_polyset_add(out, add_scaled(c, from, r));
     for (int i = 1; i < n; i++) {
         double a = a0 + step * i;
@@ -107,11 +116,13 @@ static void emit_dot(cc_polyset *out, cc_pt c, double hw, cc_line_cap cap)
     cc_polyset_set_closed(out, 1);
 }
 
-/* Join at v on the +normal side of travel (din -> dout). Emits the end of the
- * incoming offset, the join geometry, and the start of the outgoing offset. */
-static void emit_join(cc_polyset *out, cc_pt v, cc_pt din, cc_pt dout, double hw,
+/* Join at v (path prev -> v -> next) on the +normal side of travel. Emits the
+ * end of the incoming offset, the join geometry, and the start of the
+ * outgoing offset. */
+static void emit_join(cc_polyset *out, cc_pt prev, cc_pt v, cc_pt next, double hw,
                       cc_line_join join, double miter_limit)
 {
+    cc_pt din = unit_dir(prev, v), dout = unit_dir(v, next);
     cc_pt nin = normal_of(din), nout = normal_of(dout);
     cc_pt A = add_scaled(v, nin, hw), B = add_scaled(v, nout, hw);
     double cross = din.x * dout.y - din.y * dout.x;
@@ -120,7 +131,20 @@ static void emit_join(cc_polyset *out, cc_pt v, cc_pt din, cc_pt dout, double hw
         cc_polyset_add(out, A);
         return;
     }
-    if (cross > 0) { /* turning towards +normal: inner side, pivot */
+    if (cross > 0) { /* turning towards +normal: inner side */
+        /* Where both segments are long enough, the inner offsets meet at
+         * P = v + hw (nin + nout) / (1 + dot), at distance hw tan(theta/2)
+         * from v along each segment. Emitting P avoids a winding-2 overlap
+         * at the inner corner, which would over-cover its edge pixels. */
+        double t = 1.0 + dot > 1e-12 ? hw * cross / (1.0 + dot) : INFINITY;
+        double lin = hypot(v.x - prev.x, v.y - prev.y);
+        double lout = hypot(next.x - v.x, next.y - v.y);
+        if (t <= 0.5 * lin && t <= 0.5 * lout) {
+            double k = hw / (1.0 + dot);
+            cc_polyset_add(out, pt(v.x + k * (nin.x + nout.x), v.y + k * (nin.y + nout.y)));
+            return;
+        }
+        /* short segments or very sharp turn: pivot through the vertex */
         cc_polyset_add(out, A);
         cc_polyset_add(out, v);
         cc_polyset_add(out, B);
@@ -181,7 +205,7 @@ static void emit_side(cc_polyset *out, const cc_pt *q, int m, int reverse, doubl
     cc_pt d0 = unit_dir(Q(0), Q(1));
     cc_polyset_add(out, add_scaled(Q(0), normal_of(d0), hw));
     for (int i = 1; i < m - 1; i++)
-        emit_join(out, Q(i), unit_dir(Q(i - 1), Q(i)), unit_dir(Q(i), Q(i + 1)), hw, join,
+        emit_join(out, Q(i - 1), Q(i), Q(i + 1), hw, join,
                   miter_limit);
 #undef Q
 }
@@ -234,7 +258,7 @@ void cc_stroke_polyset(const cc_polyset *in, double width, cc_line_cap cap,
                     int ip = side ? (m - i + 1) % m : (i + m - 1) % m; /* prev */
                     int ic = side ? (m - i) % m : i;                   /* current */
                     int in_ = side ? (m - i - 1 + m) % m : (i + 1) % m; /* next */
-                    emit_join(out, q[ic], unit_dir(q[ip], q[ic]), unit_dir(q[ic], q[in_]), hw,
+                    emit_join(out, q[ip], q[ic], q[in_], hw,
                               join, miter_limit);
                 }
                 cc_polyset_set_closed(out, 1);

@@ -356,7 +356,27 @@ static void test_facet_wrap(void)
     ccplot_clear_error();
 }
 
+static void test_facet_grid(void)
+{
+    ccplot_clear_error();
+    /* rows ~ cols: every combination, including empty panels */
+    golden_plot("facet_grid_drv_cyl",
+                ccplot(mpg, aes("displ", "hwy"))->geom_point()->facet_grid("drv ~ cyl")->render(600, 460));
+    /* one-sided grids */
+    golden_plot("facet_grid_cols",
+                ccplot(mpg, aes("cty", "hwy", .colour = "class"))->geom_point()
+                    ->facet_grid(". ~ year")->render(560, 320));
+    golden_plot("facet_grid_rows",
+                ccplot(mpg, aes("class"))->geom_bar()->facet_grid("drv ~ .")
+                    ->guides(.x = guide_axis(.angle = 45))->render(420, 480));
+    Plot *p = ccplot(mpg, aes("displ", "hwy"))->facet_grid("drv")->$$;
+    CHECK(strstr(ccplot_last_error(), "needs '~'") != NULL);
+    ccplot_free(p);
+    ccplot_clear_error();
+}
+
 TEST_MAIN(TEST_CASE(test_geom_point),
+          TEST_CASE(test_facet_grid),
           TEST_CASE(test_facet_wrap),
           TEST_CASE(test_themes_light_dark_void),
           TEST_CASE(test_themes_bw_minimal_classic),

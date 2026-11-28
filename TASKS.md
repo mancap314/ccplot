@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 79 / 136 tasks done. Current phase: Phase 5 (Phases 0–4 complete).
+**Status:** 80 / 136 tasks done. Current phase: Phase 5 (Phases 0–4 complete).
 
 ---
 
@@ -96,7 +96,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 
 ## Phase 5 — Facets and output (MVP)
 - [x] `facet_wrap` (nrow, ncol)
-- [ ] `facet_grid("rows ~ cols")`
+- [x] `facet_grid("rows ~ cols")`
 - [ ] Facet strips
 - [ ] Facet `scales = "free" / "free_x" / "free_y"`
 - [x] `->render(w, h)` with a `dpi` option

@@ -111,6 +111,7 @@ static CcPlot *impl_theme_light_(CcThemeBaseArgs a);
 static CcPlot *impl_theme_dark_(CcThemeBaseArgs a);
 static CcPlot *impl_theme_void_(CcThemeBaseArgs a);
 static CcPlot *impl_facet_wrap_(CcFacetWrapArgs a);
+static CcPlot *impl_facet_grid_(CcFacetGridArgs a);
 static CcImage *impl_render(int width, int height);
 static CcImage *impl_render_dpi(int width, int height, double dpi);
 
@@ -412,6 +413,22 @@ static CcPlot *impl_facet_wrap_(CcFacetWrapArgs a)
     }
     f.nrow = a.nrow;
     f.ncol = a.ncol;
+    p->impl_->facet = f;
+    return p;
+}
+
+static CcPlot *impl_facet_grid_(CcFacetGridArgs a)
+{
+    CcPlot *p = cc_plot_self();
+    if (p == &plot_sink || cc_obj_failed(&p->obj)) return p;
+    cc_facet_spec f;
+    memset(&f, 0, sizeof f);
+    char err[200];
+    if (cc_facet_parse_scales(&f, a.scales, err, sizeof err) ||
+        cc_facet_parse(&f, CC_FACET_GRID, a.rows, err, sizeof err)) {
+        cc_obj_fail(&p->obj, "facet_grid(): %s", err);
+        return p;
+    }
     p->impl_->facet = f;
     return p;
 }

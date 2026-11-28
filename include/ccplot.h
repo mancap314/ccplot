@@ -460,6 +460,11 @@ typedef struct {
     int nrow, ncol;      /* 0 = automatic */
     const char *scales;
 } CcFacetWrapArgs;
+typedef struct {
+    int _cc;
+    const char *rows;    /* the formula "rows ~ cols" */
+    const char *scales;
+} CcFacetGridArgs;
 
 /*
  * Plot methods (fluent; they act on the current plot). See the short names
@@ -493,6 +498,7 @@ typedef struct {
     M(CcPlot *, theme_dark_, (CcThemeBaseArgs a), CC_PLOT_SINK)                \
     M(CcPlot *, theme_void_, (CcThemeBaseArgs a), CC_PLOT_SINK)                \
     M(CcPlot *, facet_wrap_, (CcFacetWrapArgs a), CC_PLOT_SINK)                \
+    M(CcPlot *, facet_grid_, (CcFacetGridArgs a), CC_PLOT_SINK)                \
     M(CcImage *, render, (int width, int height), NULL)                        \
     M(CcImage *, render_dpi, (int width, int height, double dpi), NULL)
 
@@ -569,6 +575,7 @@ typedef CcPlot Plot;
 #define theme_dark(...) theme_dark_(CC_THEME_BASE_ARGS(__VA_ARGS__))
 #define theme_void(...) theme_void_(CC_THEME_BASE_ARGS(__VA_ARGS__))
 #define facet_wrap(...) facet_wrap_(CC_ARGS(CcFacetWrapArgs, __VA_ARGS__))
+#define facet_grid(...) facet_grid_(CC_ARGS(CcFacetGridArgs, __VA_ARGS__))
 #define theme(...) theme_(CC_THEME_ARGS(__VA_ARGS__))
 #define element_text(...) cc_element_text(__VA_ARGS__)
 #define element_line(...) cc_element_line(__VA_ARGS__)

@@ -24,7 +24,7 @@ jobs:
         shell: ${{ matrix.shell }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install Ninja (Linux)
         if: runner.os == 'Linux'
@@ -54,6 +54,7 @@ jobs:
         run: >
           cmake -S . -B build -G Ninja
           -DCMAKE_BUILD_TYPE=Debug
+          -DCCPLOT_WERROR=ON
           -DCMAKE_C_COMPILER=${{ matrix.cc }}
           -DCCPLOT_SANITIZE=${{ matrix.sanitize || 'OFF' }}
 

@@ -31,6 +31,7 @@ ccplot_add_test(test_plot unit/test_plot.c)
 ccplot_add_test(test_eval unit/test_eval.c)
 ccplot_add_test(test_group unit/test_group.c)
 ccplot_add_test(test_stat unit/test_stat.c)
+ccplot_add_test(test_position unit/test_position.c)
 
 ccplot_add_test(test_image unit/test_image.c)
 target_link_libraries(test_image PRIVATE ccplot_imgio)

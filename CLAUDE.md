@@ -22,6 +22,17 @@ A ggplot2-style plotting library in pure C11 with a fluent interface. See
 - Never commit build output, secrets, or large generated files. Golden PNGs
   under `tests/golden/` are the exception: they are intentional.
 
+## Dev scripts (Git Bash, gcc and MSVC's cl on PATH)
+- `tools/check.sh` builds and tests the gcc-debug and msvc-debug presets.
+  `--release` adds the Release presets. Run it before every task commit.
+- `tools/commit.sh "<task text prefix>" "<subject>" ["<body>"]`:
+  - ticks the task and recounts the Status line;
+  - refuses to commit if the latest CI run failed;
+  - commits everything and pushes.
+  Set `CCPLOT_COAUTHOR` (for example `"Claude Opus 5.5 <noreply@anthropic.com>"`)
+  to add the Co-Authored-By trailer.
+- Commits that are not a task, such as fixes or TASKS.md edits, use plain git.
+
 ## Conventions
 - The public API mirrors ggplot2 names. The entry point is `ccplot(df, aes(...))`.
 - License: MIT.

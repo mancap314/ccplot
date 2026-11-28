@@ -191,6 +191,30 @@ const char *cc_df_rowname(const CcDataFrame *df, int row); /* NULL if none */
 /* Releases a data frame (also fine for one that was never kept). */
 void cc_df_free(CcDataFrame *df);
 
+/*
+ * Reads CSV data, like R's read.csv(), into a new (ephemeral) data frame:
+ *   read_csv("cars.csv")
+ *   read_csv(.text = "x,y\n1,2\n", .sep = ';', .na = (const char *[]){ "-", NULL })
+ * A column is numeric if every non-NA field parses as a number; otherwise it
+ * is a string column (a factor with .strings_as_factors = 1). "NA" is always
+ * NA. Empty fields are NA in numeric columns and "" in string columns.
+ * Quoted fields may contain separators, newlines and doubled quotes. If the
+ * header has one field fewer than the data rows, the first column becomes
+ * the row names. On error the returned data frame is failed (see
+ * ccplot_last_error()); it is never NULL.
+ */
+typedef struct {
+    int _cc;
+    const char *path;            /* file to read ...                       */
+    const char *text;            /* ... or CSV content in memory           */
+    char sep;                    /* field separator, default ','           */
+    int no_header;               /* 1: no header line; columns V1, V2, ... */
+    const char *const *na;       /* extra NA strings, NULL-terminated      */
+    int strings_as_factors;      /* 1: string columns become factors       */
+} CcCsvArgs;
+CcDataFrame *cc_read_csv_(CcCsvArgs a);
+#define cc_read_csv(...) cc_read_csv_(CC_ARGS(CcCsvArgs, __VA_ARGS__))
+
 /* ------------------------------------------------------------------------ */
 /* Short names (define CCPLOT_NO_SHORT_NAMES to disable)                     */
 /* ------------------------------------------------------------------------ */
@@ -208,6 +232,8 @@ typedef CcDataFrame DataFrame;
 #define col_s(...) col_s_(CC_ARGS(CcColStrArgs, __VA_ARGS__))
 #define col_f(...) col_f_(CC_ARGS(CcColFactorArgs, __VA_ARGS__))
 #define rownames(...) rownames_(CC_ARGS(CcRownamesArgs, __VA_ARGS__))
+#define read_csv(...) cc_read_csv(__VA_ARGS__)
+#define df_from_csv(...) cc_read_csv(__VA_ARGS__)
 #endif
 
 #ifdef __cplusplus

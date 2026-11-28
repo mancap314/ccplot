@@ -20,6 +20,25 @@ extern "C" {
 const char *ccplot_version(void);
 
 /* ------------------------------------------------------------------------ */
+/* Fluent-object runtime                                                     */
+/* ------------------------------------------------------------------------ */
+
+/*
+ * Every chainable object (plot, data frame, ...) starts with this header.
+ * Its fields are private. Methods are function pointers that take no `self`.
+ * They act on the type's *current* object, which is tracked per thread.
+ */
+struct cc_type;
+typedef struct CcObj {
+    unsigned int magic_;       /* type tag, 0 once destroyed */
+    int refs_;                 /* 0 = ephemeral (owned by the chain) */
+    int failed_;               /* sticky error flag */
+    int on_stack_;             /* currently in its type's self stack */
+    struct CcObj *prev_self_;  /* next object down the self stack */
+    const struct cc_type *type_;
+} CcObj;
+
+/* ------------------------------------------------------------------------ */
 /* Images                                                                    */
 /* ------------------------------------------------------------------------ */
 

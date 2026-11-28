@@ -13,7 +13,18 @@ function(ccplot_add_test name)
     add_test(NAME ${name} COMMAND ${name})
 endfunction()
 
+# Golden-image support library (tests/golden.h).
+add_library(ccplot_golden STATIC golden.c)
+target_link_libraries(ccplot_golden PRIVATE ccplot_warnings PUBLIC ccplot_imgio)
+target_include_directories(ccplot_golden PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_definitions(ccplot_golden PRIVATE
+    CCPLOT_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
+    CCPLOT_TEST_OUTPUT_DIR="${CCPLOT_TEST_OUTPUT_DIR}")
+
 ccplot_add_test(test_version unit/test_version.c)
+
+ccplot_add_test(test_golden unit/test_golden.c)
+target_link_libraries(test_golden PRIVATE ccplot_golden)
 
 ccplot_add_test(test_imgcmp unit/test_imgcmp.c)
 target_link_libraries(test_imgcmp PRIVATE ccplot_imgio)

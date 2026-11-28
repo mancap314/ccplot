@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 11 / 136 tasks done. Current phase: Phase 0.
+**Status:** 12 / 136 tasks done. Current phase: Phase 0.
 
 ---
 
@@ -18,7 +18,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [x] Vendor `stb_truetype.h` and `stb_image_write.h`, with third-party notices
 - [x] Minimal test runner, wired into `ctest`
 - [x] `tools/imgdiff`: per-pixel tolerance compare that writes a diff PNG
-- [ ] Golden-image test helper (render, compare, report)
+- [x] Golden-image test helper (render, compare, report)
 - [x] `.gitignore`, `git init`, initial commit
 
 ## Phase 1 — Raster core

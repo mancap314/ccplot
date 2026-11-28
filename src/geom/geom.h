@@ -89,5 +89,6 @@ extern const cc_geom CC_GEOM_COL;
 extern const cc_geom CC_GEOM_BAR;
 extern const cc_geom CC_GEOM_HISTOGRAM;
 extern const cc_geom CC_GEOM_AREA;
+extern const cc_geom CC_GEOM_TEXT;
 
 #endif /* CC_GEOM_GEOM_H */

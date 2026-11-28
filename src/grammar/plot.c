@@ -92,6 +92,7 @@ static CcPlot *impl_geom_col_(CcLayerArgs a);
 static CcPlot *impl_geom_bar_(CcLayerArgs a);
 static CcPlot *impl_geom_histogram_(CcLayerArgs a);
 static CcPlot *impl_geom_area_(CcLayerArgs a);
+static CcPlot *impl_geom_text_(CcLayerArgs a);
 static CcImage *impl_render(int width, int height);
 static CcImage *impl_render_dpi(int width, int height, double dpi);
 
@@ -221,6 +222,7 @@ static CcPlot *impl_geom_col_(CcLayerArgs a) { return add_geom(&CC_GEOM_COL, a);
 static CcPlot *impl_geom_bar_(CcLayerArgs a) { return add_geom(&CC_GEOM_BAR, a); }
 static CcPlot *impl_geom_histogram_(CcLayerArgs a) { return add_geom(&CC_GEOM_HISTOGRAM, a); }
 static CcPlot *impl_geom_area_(CcLayerArgs a) { return add_geom(&CC_GEOM_AREA, a); }
+static CcPlot *impl_geom_text_(CcLayerArgs a) { return add_geom(&CC_GEOM_TEXT, a); }
 
 /* ------------------------------------------------------------------------ */
 /* Rendering                                                                 */

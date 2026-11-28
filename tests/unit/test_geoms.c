@@ -108,7 +108,29 @@ static void test_geom_area(void)
     df_free(df);
 }
 
+static void test_geom_text(void)
+{
+    ccplot_clear_error();
+    /* car names (row names as a column) next to points */
+    DataFrame *cars = mtcars->$$;
+    const char *names[32];
+    for (int i = 0; i < 32; i++) names[i] = cc_df_rowname(cars, i);
+    $(cars)->col_s("model", names, 32);
+    golden_plot("geom_text_mtcars",
+                ccplot(cars, aes("wt", "mpg", .label = "model"))
+                    ->geom_point(.colour = "grey50")
+                    ->geom_text(.size = 2.5, .hjust = 0, .nudge_x = 0.06)
+                    ->render(520, 400));
+    /* numeric labels, colour mapping, angle, bold face */
+    golden_plot("geom_text_styles",
+                ccplot(cars, aes("hp", "qsec", .label = "cyl", .colour = "factor(gear)"))
+                    ->geom_text(.angle = 30, .fontface = "bold", .size = 4)
+                    ->render(400, 300));
+    df_free(cars);
+}
+
 TEST_MAIN(TEST_CASE(test_geom_point),
+          TEST_CASE(test_geom_text),
           TEST_CASE(test_geom_area),
           TEST_CASE(test_geom_histogram),
           TEST_CASE(test_geom_col_bar),

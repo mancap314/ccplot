@@ -14,7 +14,8 @@ typedef struct {
     cc_text_el title, subtitle, caption, axis_title_x, axis_title_y, axis_text_x, axis_text_y;
     cc_line_el ticks_x, ticks_y, axis_line_x, axis_line_y;
     cc_line_el grid_major_x, grid_major_y, grid_minor_x, grid_minor_y;
-    cc_rect_el plot_bg, panel_bg, panel_border;
+    cc_rect_el plot_bg, panel_bg, panel_border, strip_bg;
+    cc_text_el strip_text_x, strip_text_y;
     double tick_len; /* points; 0 when the ticks are blank */
 } resolved_theme;
 
@@ -38,6 +39,9 @@ static void resolve(const cc_theme *t, resolved_theme *r)
     r->plot_bg = cc_theme_rect(t, CC_EL_PLOT_BACKGROUND);
     r->panel_bg = cc_theme_rect(t, CC_EL_PANEL_BACKGROUND);
     r->panel_border = cc_theme_rect(t, CC_EL_PANEL_BORDER);
+    r->strip_bg = cc_theme_rect(t, CC_EL_STRIP_BACKGROUND);
+    r->strip_text_x = cc_theme_text(t, CC_EL_STRIP_TEXT_X);
+    r->strip_text_y = cc_theme_text(t, CC_EL_STRIP_TEXT_Y);
     r->tick_len = t->axis_ticks_length;
 }
 
@@ -175,24 +179,50 @@ static void draw_y_axis(const cc_draw_ctx *c, const resolved_theme *r, const cc_
     }
 }
 
-static void draw_grid(const cc_draw_ctx *c, const resolved_theme *r, const cc_built *b, double lw)
+static void draw_grid(const cc_draw_ctx *c, const resolved_theme *r, const cc_breaks *xb,
+                      const cc_breaks *yb, double lw)
 {
     /* order as in ggplot2's guide_grid: minor y, minor x, major y, major x */
-    for (int i = 0; i < b->yb.nminor; i++) {
-        double y = cc_map_y(c, b->yb.minor[i]);
+    for (int i = 0; i < yb->nminor; i++) {
+        double y = cc_map_y(c, yb->minor[i]);
         cc_draw_line_el(c->cv, &r->grid_minor_y, lw, c->px0, y, c->px1, y);
     }
-    for (int i = 0; i < b->xb.nminor; i++) {
-        double x = cc_map_x(c, b->xb.minor[i]);
+    for (int i = 0; i < xb->nminor; i++) {
+        double x = cc_map_x(c, xb->minor[i]);
         cc_draw_line_el(c->cv, &r->grid_minor_x, lw, x, c->py0, x, c->py1);
     }
-    for (int i = 0; i < b->yb.n; i++) {
-        double y = cc_map_y(c, b->yb.pos[i]);
+    for (int i = 0; i < yb->n; i++) {
+        double y = cc_map_y(c, yb->pos[i]);
         cc_draw_line_el(c->cv, &r->grid_major_y, lw, c->px0, y, c->px1, y);
     }
-    for (int i = 0; i < b->xb.n; i++) {
-        double x = cc_map_x(c, b->xb.pos[i]);
+    for (int i = 0; i < xb->n; i++) {
+        double x = cc_map_x(c, xb->pos[i]);
         cc_draw_line_el(c->cv, &r->grid_major_x, lw, x, c->py0, x, c->py1);
+    }
+}
+
+/* One strip: background and label (strip.text.x on top, .y on the right). */
+static void draw_strip(CcCanvas *cv, cc_fontset *fs, const cc_rect_el *bg, const cc_text_el *el,
+                       const char *label, double pt, double lw, cc_box box)
+{
+    cc_draw_rect_el(cv, bg, lw, box);
+    cc_text_in_cell(cv, fs, el, label, pt, box);
+}
+
+/* Which axes a panel draws (ggplot2's facet axis rules). */
+static void panel_axes(const cc_plot_impl *p, const cc_built *b, int q, int *ax, int *ay)
+{
+    const cc_facet_layout *f = &b->facet;
+    if (p->facet.type == CC_FACET_GRID) {
+        *ax = f->row[q] == f->nrow - 1;
+        *ay = f->col[q] == 0;
+    } else if (p->facet.type == CC_FACET_WRAP) {
+        int below = 0;
+        for (int o = 0; o < b->npanels; o++) below |= f->row[o] == f->row[q] + 1 && f->col[o] == f->col[q];
+        *ax = p->facet.free_x || !below;
+        *ay = p->facet.free_y || f->col[q] == 0;
+    } else {
+        *ax = *ay = 1;
     }
 }
 
@@ -222,6 +252,8 @@ CcImage *cc_plot_render(const cc_plot_impl *p, int width, int height, double dpi
     int ndx = ndodge(gx), ndy = ndodge(gy);
     const double pt = dpi / 72.0;         /* px per point */
     const double lw = CC_PT * dpi / 96.0; /* px per linewidth unit (mm) */
+    const cc_facet_layout *fl = &b.facet;
+    int nr = fl->nrow > 0 ? fl->nrow : 1, nc = fl->ncol > 0 ? fl->ncol : 1, np = b.npanels;
 
     /* labels */
     const char *title = p->title && *p->title ? p->title : NULL;
@@ -240,106 +272,164 @@ CcImage *cc_plot_render(const cc_plot_impl *p, int width, int height, double dpi
     double lspacing = th->legend_spacing * pt, lbox = th->legend_box_spacing * pt;
     for (int i = 0; i < nleg; i++) {
         lsz[i] = cc_legend_measure(fs, th, p, &b, &legends[i], dpi, horiz);
-        if (lpos == CC_LEGEND_TOP || lpos == CC_LEGEND_BOTTOM) { /* side by side */
+        if (lpos == CC_LEGEND_TOP || lpos == CC_LEGEND_BOTTOM) {
             block.w += lsz[i].w + (i ? lspacing : 0);
             block.h = fmax(block.h, lsz[i].h);
-        } else { /* stacked */
+        } else {
             block.h += lsz[i].h + (i ? lspacing : 0);
             block.w = fmax(block.w, lsz[i].w);
         }
     }
     int have_leg = nleg > 0 && lpos != CC_LEGEND_INSIDE;
 
+    /* --- axis and strip sizes ------------------------------------------------ */
+    int ax[CC_FACET_MAX_PANELS], ay[CC_FACET_MAX_PANELS];
+    double col_yaxis[CC_FACET_MAX_PANELS] = { 0 }, row_xaxis[CC_FACET_MAX_PANELS] = { 0 };
+    for (int q = 0; q < np; q++) {
+        panel_axes(p, &b, q, &ax[q], &ay[q]);
+        int rr = fl->row[q], cc = fl->col[q];
+        if (ay[q]) col_yaxis[cc] = fmax(col_yaxis[cc], y_axis_width(fs, &r, &b.yb[b.yslot[q]], pt, ndy));
+        if (ax[q]) row_xaxis[rr] = fmax(row_xaxis[rr], x_axis_height(fs, &r, &b.xb[b.xslot[q]], pt, ndx));
+    }
+    double strip_h = cc_text_cell(fs, &r.strip_text_x, "Mg", pt).h;
+    double strip_w = cc_text_cell(fs, &r.strip_text_y, "Mg", pt).w;
+    int wrap = p->facet.type == CC_FACET_WRAP, grid = p->facet.type == CC_FACET_GRID;
+    double wrap_strip = wrap ? fl->nlabels * strip_h : 0;
+    double top_strip = grid ? fl->ncol_labels * strip_h : 0;
+    double right_strip = grid ? fl->nrow_labels * strip_w : 0;
+    double spacing = th->panel_spacing * pt;
+
     /* --- layout table ------------------------------------------------------ */
     cc_gtable g;
     cc_gt_init(&g);
-    int c_ml = cc_gt_add_col(&g, th->plot_margin[3] * pt);
+    cc_gt_add_col(&g, th->plot_margin[3] * pt);
     int c_legl = cc_gt_add_col(&g, have_leg && lpos == CC_LEGEND_LEFT ? block.w + lbox : 0);
     int c_ytitle = cc_gt_add_col(&g, cc_text_cell(fs, &r.axis_title_y, yt, pt).w);
-    int c_yaxis = cc_gt_add_col(&g, y_axis_width(fs, &r, &b.yb, pt, ndy));
-    int c_panel = cc_gt_add_null_col(&g, 1);
+    int c_yaxis[CC_FACET_MAX_PANELS], c_panel[CC_FACET_MAX_PANELS];
+    for (int c = 0; c < nc; c++) {
+        if (c > 0) cc_gt_add_col(&g, spacing);
+        c_yaxis[c] = cc_gt_add_col(&g, col_yaxis[c]);
+        c_panel[c] = cc_gt_add_null_col(&g, 1);
+    }
+    int c_rstrip = cc_gt_add_col(&g, right_strip);
     int c_legr = cc_gt_add_col(&g, have_leg && lpos == CC_LEGEND_RIGHT ? block.w + lbox : 0);
-    int c_mr = cc_gt_add_col(&g, th->plot_margin[1] * pt);
-    int r_mt = cc_gt_add_row(&g, th->plot_margin[0] * pt);
+    cc_gt_add_col(&g, th->plot_margin[1] * pt);
+    cc_gt_add_row(&g, th->plot_margin[0] * pt);
     int r_title = cc_gt_add_row(&g, cc_text_cell(fs, &r.title, title, pt).h);
     int r_sub = cc_gt_add_row(&g, cc_text_cell(fs, &r.subtitle, subtitle, pt).h);
     int r_legt = cc_gt_add_row(&g, have_leg && lpos == CC_LEGEND_TOP ? block.h + lbox : 0);
-    int r_panel = cc_gt_add_null_row(&g, 1);
-    int r_xaxis = cc_gt_add_row(&g, x_axis_height(fs, &r, &b.xb, pt, ndx));
+    int r_tstrip = cc_gt_add_row(&g, top_strip);
+    int r_strip[CC_FACET_MAX_PANELS], r_panel[CC_FACET_MAX_PANELS], r_xaxis[CC_FACET_MAX_PANELS];
+    for (int rr = 0; rr < nr; rr++) {
+        if (rr > 0) cc_gt_add_row(&g, spacing);
+        r_strip[rr] = cc_gt_add_row(&g, wrap_strip);
+        r_panel[rr] = cc_gt_add_null_row(&g, 1);
+        r_xaxis[rr] = cc_gt_add_row(&g, row_xaxis[rr]);
+    }
     int r_xtitle = cc_gt_add_row(&g, cc_text_cell(fs, &r.axis_title_x, xt, pt).h);
     int r_legb = cc_gt_add_row(&g, have_leg && lpos == CC_LEGEND_BOTTOM ? block.h + lbox : 0);
     int r_cap = cc_gt_add_row(&g, cc_text_cell(fs, &r.caption, caption, pt).h);
-    int r_mb = cc_gt_add_row(&g, th->plot_margin[2] * pt);
-    (void)c_ml; (void)c_mr; (void)r_mt; (void)r_mb;
+    cc_gt_add_row(&g, th->plot_margin[2] * pt);
     cc_box full = { 0, 0, width, height };
     cc_gt_layout(&g, full);
-    cc_box panel = cc_gt_cell(&g, r_panel, c_panel, r_panel, c_panel);
-    if (panel.x1 - panel.x0 < 1 || panel.y1 - panel.y0 < 1) {
-        snprintf(err, errsz, "render(): %dx%d is too small for the plot", width, height);
-        goto done;
+    int pc0 = c_panel[0], pc1 = c_panel[nc - 1], pr0 = r_panel[0], pr1 = r_panel[nr - 1];
+    cc_box pa = cc_gt_cell(&g, pr0, pc0, pr1, pc1); /* the whole panel area */
+    {
+        cc_box p0 = cc_gt_cell(&g, pr0, pc0, pr0, pc0);
+        if (p0.x1 - p0.x0 < 1 || p0.y1 - p0.y0 < 1) {
+            snprintf(err, errsz, "render(): %dx%d is too small for the plot", width, height);
+            goto done;
+        }
     }
-    /* titles align with the panel (plot.title.position = "panel") or the
-     * whole plot ("plot") */
-    int tl = th->title_position_plot ? c_ytitle : c_panel;
+    int tl = th->title_position_plot ? c_ytitle : pc0;
 
+    /* --- drawing ------------------------------------------------------------ */
+    cc_canvas_clear(cv, cc_rgba8(255, 255, 255, 255));
+    cc_draw_rect_el(cv, &r.plot_bg, lw, full);
     cc_draw_ctx ctx;
     memset(&ctx, 0, sizeof ctx);
     ctx.cv = cv;
     ctx.fs = fs;
     ctx.dpi = dpi;
-    ctx.px0 = panel.x0, ctx.py0 = panel.y0, ctx.px1 = panel.x1, ctx.py1 = panel.y1;
-    ctx.xr[0] = b.xr[0], ctx.xr[1] = b.xr[1], ctx.yr[0] = b.yr[0], ctx.yr[1] = b.yr[1];
-
-    /* --- drawing ------------------------------------------------------------ */
-    cc_canvas_clear(cv, cc_rgba8(255, 255, 255, 255));
-    cc_draw_rect_el(cv, &r.plot_bg, lw, full);
-    cc_draw_rect_el(cv, &r.panel_bg, lw, panel);
-    draw_grid(&ctx, &r, &b, lw);
-    cc_canvas_save(cv);
-    cc_canvas_clip_rect(cv, panel.x0, panel.y0, panel.x1, panel.y1);
-    for (int i = 0; i < p->nlayers; i++) p->layers[i].geom->draw(&ctx, &b.ld[i], &p->layers[i]);
-    cc_canvas_restore(cv);
-    { /* panel.border is drawn over the layers (fill ignored) */
+    for (int q = 0; q < np; q++) {
+        int rr = fl->row[q], cc = fl->col[q], sx = b.xslot[q], sy = b.yslot[q];
+        cc_box panel = cc_gt_cell(&g, r_panel[rr], c_panel[cc], r_panel[rr], c_panel[cc]);
+        ctx.px0 = panel.x0, ctx.py0 = panel.y0, ctx.px1 = panel.x1, ctx.py1 = panel.y1;
+        ctx.xr[0] = b.xr[sx][0], ctx.xr[1] = b.xr[sx][1];
+        ctx.yr[0] = b.yr[sy][0], ctx.yr[1] = b.yr[sy][1];
+        cc_draw_rect_el(cv, &r.panel_bg, lw, panel);
+        draw_grid(&ctx, &r, &b.xb[sx], &b.yb[sy], lw);
+        cc_canvas_save(cv);
+        cc_canvas_clip_rect(cv, panel.x0, panel.y0, panel.x1, panel.y1);
+        for (int i = 0; i < p->nlayers; i++)
+            p->layers[i].geom->draw(&ctx, cc_built_ld(&b, i, q), &p->layers[i]);
+        cc_canvas_restore(cv);
         cc_rect_el border = r.panel_border;
         border.fill.a = 0;
         cc_draw_rect_el(cv, &border, lw, panel);
+        if (ax[q]) {
+            cc_draw_line_el(cv, &r.axis_line_x, lw, panel.x0, panel.y1, panel.x1, panel.y1);
+            draw_x_axis(&ctx, &r, &b.xb[sx], cc_gt_cell(&g, r_xaxis[rr], c_panel[cc], r_xaxis[rr], c_panel[cc]),
+                        pt, lw, ndx, gx->set_ && gx->check_overlap);
+        }
+        if (ay[q]) {
+            cc_draw_line_el(cv, &r.axis_line_y, lw, panel.x0, panel.y0, panel.x0, panel.y1);
+            draw_y_axis(&ctx, &r, &b.yb[sy], cc_gt_cell(&g, r_panel[rr], c_yaxis[cc], r_panel[rr], c_yaxis[cc]),
+                        pt, lw, ndy, gy->set_ && gy->check_overlap);
+        }
+        /* strips */
+        if (wrap && fl->nlabels > 0) {
+            cc_box sb = cc_gt_cell(&g, r_strip[rr], c_panel[cc], r_strip[rr], c_panel[cc]);
+            for (int k = 0; k < fl->nlabels; k++) {
+                cc_box one = { sb.x0, sb.y0 + k * strip_h, sb.x1, sb.y0 + (k + 1) * strip_h };
+                draw_strip(cv, fs, &r.strip_bg, &r.strip_text_x, fl->label[q][k], pt, lw, one);
+            }
+        }
+        if (grid && rr == 0 && fl->ncol_labels > 0) {
+            cc_box sb = cc_gt_cell(&g, r_tstrip, c_panel[cc], r_tstrip, c_panel[cc]);
+            for (int k = 0; k < fl->ncol_labels; k++) {
+                cc_box one = { sb.x0, sb.y0 + k * strip_h, sb.x1, sb.y0 + (k + 1) * strip_h };
+                draw_strip(cv, fs, &r.strip_bg, &r.strip_text_x, fl->col_label[cc][k], pt, lw, one);
+            }
+        }
+        if (grid && cc == nc - 1 && fl->nrow_labels > 0) {
+            cc_box sb = cc_gt_cell(&g, r_panel[rr], c_rstrip, r_panel[rr], c_rstrip);
+            for (int k = 0; k < fl->nrow_labels; k++) {
+                cc_box one = { sb.x0 + k * strip_w, sb.y0, sb.x0 + (k + 1) * strip_w, sb.y1 };
+                draw_strip(cv, fs, &r.strip_bg, &r.strip_text_y, fl->row_label[rr][k], pt, lw, one);
+            }
+        }
     }
-    cc_draw_line_el(cv, &r.axis_line_x, lw, panel.x0, panel.y1, panel.x1, panel.y1);
-    cc_draw_line_el(cv, &r.axis_line_y, lw, panel.x0, panel.y0, panel.x0, panel.y1);
-    draw_x_axis(&ctx, &r, &b.xb, cc_gt_cell(&g, r_xaxis, c_panel, r_xaxis, c_panel), pt, lw, ndx,
-                gx->set_ && gx->check_overlap);
-    draw_y_axis(&ctx, &r, &b.yb, cc_gt_cell(&g, r_panel, c_yaxis, r_panel, c_yaxis), pt, lw, ndy,
-                gy->set_ && gy->check_overlap);
-    cc_text_in_cell(cv, fs, &r.axis_title_x, xt, pt, cc_gt_cell(&g, r_xtitle, c_panel, r_xtitle, c_panel));
-    cc_text_in_cell(cv, fs, &r.axis_title_y, yt, pt, cc_gt_cell(&g, r_panel, c_ytitle, r_panel, c_ytitle));
-    cc_text_in_cell(cv, fs, &r.title, title, pt, cc_gt_cell(&g, r_title, tl, r_title, c_panel));
-    cc_text_in_cell(cv, fs, &r.subtitle, subtitle, pt, cc_gt_cell(&g, r_sub, tl, r_sub, c_panel));
-    cc_text_in_cell(cv, fs, &r.caption, caption, pt, cc_gt_cell(&g, r_cap, tl, r_cap, c_panel));
+    cc_text_in_cell(cv, fs, &r.axis_title_x, xt, pt, cc_gt_cell(&g, r_xtitle, pc0, r_xtitle, pc1));
+    cc_text_in_cell(cv, fs, &r.axis_title_y, yt, pt, cc_gt_cell(&g, pr0, c_ytitle, pr1, c_ytitle));
+    cc_text_in_cell(cv, fs, &r.title, title, pt, cc_gt_cell(&g, r_title, tl, r_title, pc1));
+    cc_text_in_cell(cv, fs, &r.subtitle, subtitle, pt, cc_gt_cell(&g, r_sub, tl, r_sub, pc1));
+    cc_text_in_cell(cv, fs, &r.caption, caption, pt, cc_gt_cell(&g, r_cap, tl, r_cap, pc1));
 
     /* --- legends ------------------------------------------------------------ */
     if (nleg > 0) {
-        double bx = 0, by = 0, pcx = 0.5 * (panel.x0 + panel.x1), pcy = 0.5 * (panel.y0 + panel.y1);
+        double bx = 0, by = 0, pcx = 0.5 * (pa.x0 + pa.x1), pcy = 0.5 * (pa.y0 + pa.y1);
         switch (lpos) {
         case CC_LEGEND_RIGHT:
-            bx = cc_gt_cell(&g, r_panel, c_legr, r_panel, c_legr).x0 + lbox;
+            bx = cc_gt_cell(&g, pr0, c_legr, pr0, c_legr).x0 + lbox;
             by = pcy - block.h / 2;
             break;
         case CC_LEGEND_LEFT:
-            bx = cc_gt_cell(&g, r_panel, c_legl, r_panel, c_legl).x0;
+            bx = cc_gt_cell(&g, pr0, c_legl, pr0, c_legl).x0;
             by = pcy - block.h / 2;
             break;
         case CC_LEGEND_TOP:
             bx = pcx - block.w / 2;
-            by = cc_gt_cell(&g, r_legt, c_panel, r_legt, c_panel).y0;
+            by = cc_gt_cell(&g, r_legt, pc0, r_legt, pc0).y0;
             break;
         case CC_LEGEND_BOTTOM:
             bx = pcx - block.w / 2;
-            by = cc_gt_cell(&g, r_legb, c_panel, r_legb, c_panel).y0 + lbox;
+            by = cc_gt_cell(&g, r_legb, pc0, r_legb, pc0).y0 + lbox;
             break;
-        default: { /* inside: justification follows the position */
+        default: {
             double fx = th->legend_inside[0], fy = th->legend_inside[1];
-            bx = panel.x0 + fx * (panel.x1 - panel.x0) - fx * block.w;
-            by = panel.y1 - fy * (panel.y1 - panel.y0) - (1 - fy) * block.h;
+            bx = pa.x0 + fx * (pa.x1 - pa.x0) - fx * block.w;
+            by = pa.y1 - fy * (pa.y1 - pa.y0) - (1 - fy) * block.h;
             break;
         }
         }

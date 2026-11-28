@@ -449,6 +449,19 @@ typedef struct {
                     ._cc = 0, __VA_ARGS__ })
 
 /*
+ * Facets (ggplot2's facet_wrap(), facet_grid()). The formula is positional:
+ *   ->facet_wrap("~ class")   ->facet_wrap("~ cyl + drv", .ncol = 3)
+ *   ->facet_grid("drv ~ cyl") ->facet_grid(". ~ year", .scales = "free_x")
+ * scales: "fixed" (default), "free", "free_x", "free_y".
+ */
+typedef struct {
+    int _cc;
+    const char *facets;
+    int nrow, ncol;      /* 0 = automatic */
+    const char *scales;
+} CcFacetWrapArgs;
+
+/*
  * Plot methods (fluent; they act on the current plot). See the short names
  * below for the ggplot2-style spellings.
  */
@@ -479,6 +492,7 @@ typedef struct {
     M(CcPlot *, theme_light_, (CcThemeBaseArgs a), CC_PLOT_SINK)               \
     M(CcPlot *, theme_dark_, (CcThemeBaseArgs a), CC_PLOT_SINK)                \
     M(CcPlot *, theme_void_, (CcThemeBaseArgs a), CC_PLOT_SINK)                \
+    M(CcPlot *, facet_wrap_, (CcFacetWrapArgs a), CC_PLOT_SINK)                \
     M(CcImage *, render, (int width, int height), NULL)                        \
     M(CcImage *, render_dpi, (int width, int height, double dpi), NULL)
 
@@ -554,6 +568,7 @@ typedef CcPlot Plot;
 #define theme_light(...) theme_light_(CC_THEME_BASE_ARGS(__VA_ARGS__))
 #define theme_dark(...) theme_dark_(CC_THEME_BASE_ARGS(__VA_ARGS__))
 #define theme_void(...) theme_void_(CC_THEME_BASE_ARGS(__VA_ARGS__))
+#define facet_wrap(...) facet_wrap_(CC_ARGS(CcFacetWrapArgs, __VA_ARGS__))
 #define theme(...) theme_(CC_THEME_ARGS(__VA_ARGS__))
 #define element_text(...) cc_element_text(__VA_ARGS__)
 #define element_line(...) cc_element_line(__VA_ARGS__)

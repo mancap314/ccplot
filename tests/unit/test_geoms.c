@@ -327,7 +327,37 @@ static void test_themes_light_dark_void(void)
     golden_plot("theme_void", theme_demo()->theme_void()->render(480, 360));
 }
 
+static void test_facet_wrap(void)
+{
+    ccplot_clear_error();
+    /* the classic: 7 classes -> 3 x 3 (n2mfrow), axes only at the edges */
+    golden_plot("facet_wrap_class",
+                ccplot(mpg, aes("displ", "hwy"))->geom_point()->facet_wrap("~ class")->render(600, 480));
+    /* ncol, a layer without the facet variable (repeats in every panel), legend */
+    golden_plot("facet_wrap_cyl",
+                ccplot(mpg, aes("displ", "hwy", .colour = "drv"))
+                    ->geom_point()
+                    ->geom_hline(.yintercept = 25, .linetype = "dashed")
+                    ->facet_wrap("~ cyl", .ncol = 2)
+                    ->render(560, 440));
+    /* stats per panel: histograms */
+    golden_plot("facet_wrap_hist",
+                ccplot(iris, aes("Sepal.Length"))->geom_histogram(.binwidth = 0.25)
+                    ->facet_wrap("~ Species", .ncol = 1)->render(420, 480));
+    /* errors */
+    Plot *p = ccplot(mpg, aes("displ", "hwy"))->facet_wrap("drv ~ cyl")->$$;
+    CHECK(strstr(ccplot_last_error(), "one-sided formula") != NULL);
+    ccplot_free(p);
+    ccplot_clear_error();
+    p = ccplot(mpg, aes("displ", "hwy"))->geom_point()->facet_wrap("~ nope")->$$;
+    CHECK($(p)->render(100, 100) == NULL);
+    CHECK(strstr(ccplot_last_error(), "no layer has the variable \"nope\"") != NULL);
+    ccplot_free(p);
+    ccplot_clear_error();
+}
+
 TEST_MAIN(TEST_CASE(test_geom_point),
+          TEST_CASE(test_facet_wrap),
           TEST_CASE(test_themes_light_dark_void),
           TEST_CASE(test_themes_bw_minimal_classic),
           TEST_CASE(test_theme_overrides),

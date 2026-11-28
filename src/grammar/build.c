@@ -12,21 +12,33 @@ const cc_aes_id CC_NP_AES[CC_NP_COUNT] = { CC_A_COLOUR, CC_A_FILL, CC_A_SIZE, CC
 
 void cc_built_free(cc_built *b)
 {
-    for (int i = 0; i < b->nlayers; i++) cc_ldata_free(&b->ld[i]);
+    if (b->ld)
+        for (int i = 0; i < b->nlayers * b->npanels; i++) cc_ldata_free(&b->ld[i]);
     free(b->ld);
-    cc_scale_free(&b->x);
-    cc_scale_free(&b->y);
+    for (int s = 0; s < CC_FACET_MAX_PANELS; s++) {
+        cc_scale_free(&b->xs[s]);
+        cc_scale_free(&b->ys[s]);
+    }
+    free(b->xb);
+    free(b->yb);
     for (int k = 0; k < CC_NP_COUNT; k++) cc_scale_free(&b->np[k]);
+    cc_facet_layout_free(&b->facet);
     memset(b, 0, sizeof *b);
+}
+
+int cc_built_layer_has(const cc_built *b, int layer, cc_aes_id a)
+{
+    for (int p = 0; p < b->npanels; p++)
+        if (cc_ldata_has(cc_built_ld(b, layer, p), a)) return 1;
+    return 0;
 }
 
 typedef int (*aes_pred)(cc_aes_id);
 
-/* Kind of the first vector among the aesthetics matching `pred`, preferring
- * the primary aesthetic (x or y) of each layer. */
+/* Kind of the first vector among the aesthetics matching `pred`. */
 static cc_scale_kind position_kind(const cc_built *b, cc_aes_id primary, aes_pred pred)
 {
-    for (int i = 0; i < b->nlayers; i++) {
+    for (int i = 0; i < b->nlayers * b->npanels; i++) {
         const cc_ldata *d = &b->ld[i];
         if (d->aes[primary].kind == CC_VEC_DISC) return CC_SCALE_DISC;
         if (d->aes[primary].kind == CC_VEC_NUM) return CC_SCALE_CONT;
@@ -39,158 +51,241 @@ static cc_scale_kind position_kind(const cc_built *b, cc_aes_id primary, aes_pre
     return CC_SCALE_NONE;
 }
 
-/* Trains a discrete position scale and maps the discrete vectors of the
- * matching aesthetics to positions 1..n (ggplot's mapped_discrete). */
-static int map_discrete_positions(cc_built *b, cc_scale *s, aes_pred pred, char *err, size_t errsz)
+/* Trains the discrete scale of each slot on its panels and maps discrete
+ * positions to 1..n (ggplot's mapped_discrete). */
+static int map_discrete_positions(cc_built *b, cc_scale *scales, const int *slot, aes_pred pred,
+                                  char *err, size_t errsz)
 {
-    for (int i = 0; i < b->nlayers; i++)
-        for (int a = 0; a < CC_A_COUNT; a++)
-            if (pred((cc_aes_id)a) && cc_scale_train_disc(s, &b->ld[i].aes[a])) goto oom;
-    for (int i = 0; i < b->nlayers; i++) {
-        cc_ldata *d = &b->ld[i];
-        for (int a = 0; a < CC_A_COUNT; a++) {
-            cc_vec *v = &d->aes[a];
-            if (!pred((cc_aes_id)a) || v->kind != CC_VEC_DISC) continue;
-            if (s->kind != CC_SCALE_DISC) {
-                snprintf(err, errsz, "discrete value supplied to the continuous %s scale",
-                         cc_aes_name(s->aes));
-                return -1;
+    for (int l = 0; l < b->nlayers; l++)
+        for (int p = 0; p < b->npanels; p++)
+            for (int a = 0; a < CC_A_COUNT; a++)
+                if (pred((cc_aes_id)a) && cc_scale_train_disc(&scales[slot[p]], &cc_built_ld(b, l, p)->aes[a]))
+                    goto oom;
+    for (int l = 0; l < b->nlayers; l++)
+        for (int p = 0; p < b->npanels; p++) {
+            cc_ldata *d = cc_built_ld(b, l, p);
+            cc_scale *s = &scales[slot[p]];
+            for (int a = 0; a < CC_A_COUNT; a++) {
+                cc_vec *v = &d->aes[a];
+                if (!pred((cc_aes_id)a) || v->kind != CC_VEC_DISC) continue;
+                if (s->kind != CC_SCALE_DISC) {
+                    snprintf(err, errsz, "discrete value supplied to the continuous %s scale",
+                             cc_aes_name(s->aes));
+                    return -1;
+                }
+                cc_vec m;
+                if (cc_vec_new_num(&m, v->n)) goto oom;
+                for (int r = 0; r < v->n; r++) {
+                    int k = cc_scale_level_index(s, cc_vec_label(v, r));
+                    m.num[r] = k >= 0 ? k + 1 : NAN;
+                }
+                m.mapped_discrete = 1;
+                cc_vec_free(v);
+                *v = m;
             }
-            cc_vec m;
-            if (cc_vec_new_num(&m, v->n)) goto oom;
-            for (int r = 0; r < v->n; r++) {
-                int k = cc_scale_level_index(s, cc_vec_label(v, r));
-                m.num[r] = k >= 0 ? k + 1 : NAN;
-            }
-            m.mapped_discrete = 1;
-            cc_vec_free(v);
-            *v = m;
         }
-    }
     return 0;
 oom:
     snprintf(err, errsz, "out of memory mapping positions");
     return -1;
 }
 
-static void train_position(cc_built *b, cc_scale *s, aes_pred pred)
+static void train_positions(cc_built *b, cc_scale *scales, int nslots, const int *slot, aes_pred pred)
 {
-    s->has_range = 0;
-    for (int i = 0; i < b->nlayers; i++)
-        for (int a = 0; a < CC_A_COUNT; a++) {
-            const cc_vec *v = &b->ld[i].aes[a];
-            if (pred((cc_aes_id)a) && v->kind == CC_VEC_NUM) cc_scale_train_num(s, v->num, v->n);
-        }
+    for (int s = 0; s < nslots; s++) scales[s].has_range = 0;
+    for (int l = 0; l < b->nlayers; l++)
+        for (int p = 0; p < b->npanels; p++)
+            for (int a = 0; a < CC_A_COUNT; a++) {
+                const cc_vec *v = &cc_built_ld(b, l, p)->aes[a];
+                if (pred((cc_aes_id)a) && v->kind == CC_VEC_NUM)
+                    cc_scale_train_num(&scales[slot[p]], v->num, v->n);
+            }
+}
+
+/* Splits a layer's full data into per-panel tables. */
+static int split_panels(cc_built *b, int l, cc_ldata *full, const int *panel, int has_vars,
+                        char *err, size_t errsz)
+{
+    int *idx = malloc((size_t)(full->n > 0 ? full->n : 1) * sizeof *idx);
+    if (!idx) goto oom;
+    for (int p = 0; p < b->npanels; p++) {
+        int m = 0;
+        for (int i = 0; i < full->n; i++)
+            if (!has_vars || panel[i] == p) idx[m++] = i;
+        cc_ldata *d = cc_built_ld(b, l, p);
+        if (cc_ldata_subset(d, full, idx, m)) goto oom;
+    }
+    free(idx);
+    return 0;
+oom:
+    free(idx);
+    snprintf(err, errsz, "out of memory splitting facets");
+    return -1;
 }
 
 int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
 {
     memset(b, 0, sizeof *b);
-    cc_scale_init(&b->x, CC_A_X);
-    cc_scale_init(&b->y, CC_A_Y);
+    for (int s = 0; s < CC_FACET_MAX_PANELS; s++) {
+        cc_scale_init(&b->xs[s], CC_A_X);
+        cc_scale_init(&b->ys[s], CC_A_Y);
+    }
     for (int k = 0; k < CC_NP_COUNT; k++) cc_scale_init(&b->np[k], CC_NP_AES[k]);
-    b->nlayers = p->nlayers;
-    b->ld = calloc((size_t)(p->nlayers > 0 ? p->nlayers : 1), sizeof *b->ld);
-    if (!b->ld) goto oom;
     char e[300];
 
-    /* 1. aesthetics, groups, parameter data; default titles from mappings */
+    /* facet layout from the plot and layer data */
+    const CcDataFrame *dfs[64];
+    int ndf = 0;
+    if (p->data) dfs[ndf++] = p->data;
+    for (int i = 0; i < p->nlayers && ndf < 64; i++)
+        if (p->layers[i].data) dfs[ndf++] = p->layers[i].data;
+    if (cc_facet_layout_build(&p->facet, dfs, ndf, &b->facet, e, sizeof e)) {
+        snprintf(err, errsz, "%s", e);
+        goto fail;
+    }
+    b->nlayers = p->nlayers;
+    b->npanels = b->facet.npanels > 0 ? b->facet.npanels : 1;
+    b->ld = calloc((size_t)(b->nlayers > 0 ? b->nlayers : 1) * (size_t)b->npanels, sizeof *b->ld);
+    if (!b->ld) goto oom;
+
+    /* scale slots */
+    b->nxs = b->nys = 1;
+    for (int q = 0; q < b->npanels; q++) {
+        int grid = p->facet.type == CC_FACET_GRID;
+        b->xslot[q] = p->facet.free_x ? (grid ? b->facet.col[q] : q) : 0;
+        b->yslot[q] = p->facet.free_y ? (grid ? b->facet.row[q] : q) : 0;
+        if (b->xslot[q] + 1 > b->nxs) b->nxs = b->xslot[q] + 1;
+        if (b->yslot[q] + 1 > b->nys) b->nys = b->yslot[q] + 1;
+    }
+
+    /* 1. aesthetics, groups, panels; default titles from mappings */
     for (int i = 0; i < p->nlayers; i++) {
         const cc_layer *l = &p->layers[i];
-        if (l->geom->params_data && l->geom->params_data(&b->ld[i], l, e, sizeof e) == 0 &&
-            b->ld[i].n > 0) {
-            /* reference line from parameters: data already built */
-        } else if (cc_layer_compute_aesthetics(p, l, &b->ld[i], e, sizeof e)) {
+        cc_ldata full;
+        memset(&full, 0, sizeof full);
+        int from_params = 0;
+        if (l->geom->params_data && l->geom->params_data(&full, l, e, sizeof e) == 0 && full.n > 0)
+            from_params = 1;
+        else if (cc_layer_compute_aesthetics(p, l, &full, e, sizeof e)) {
             snprintf(err, errsz, "layer %d (geom_%s): %s", i + 1, l->geom->name, e);
             goto fail;
         }
+        const CcDataFrame *df = l->data ? l->data : p->data;
+        int *panel = calloc((size_t)(full.n > 0 ? full.n : 1), sizeof *panel);
+        int has = 0;
+        if (!panel) {
+            cc_ldata_free(&full);
+            goto oom;
+        }
+        if (!from_params && p->facet.type != CC_FACET_NULL) {
+            has = cc_facet_assign(&p->facet, &b->facet, df, panel, e, sizeof e);
+            if (has < 0) {
+                free(panel);
+                cc_ldata_free(&full);
+                snprintf(err, errsz, "layer %d: %s", i + 1, e);
+                goto fail;
+            }
+        }
+        int rc = split_panels(b, i, &full, panel, has, err, errsz);
+        free(panel);
+        cc_ldata_free(&full);
+        if (rc) goto fail;
         CcAes m = cc_aes_merge(&p->mapping, &l->mapping, l->params.inherit_aes);
         for (int a = 0; a < CC_A_COUNT; a++)
             if (!b->title[a] && cc_aes_get(&m, (cc_aes_id)a)) b->title[a] = cc_aes_get(&m, (cc_aes_id)a);
     }
 
-    /* 2. discrete positions */
-    b->x.kind = position_kind(b, CC_A_X, cc_aes_is_x);
-    b->y.kind = position_kind(b, CC_A_Y, cc_aes_is_y);
-    if (map_discrete_positions(b, &b->x, cc_aes_is_x, err, errsz)) goto fail;
-    if (map_discrete_positions(b, &b->y, cc_aes_is_y, err, errsz)) goto fail;
+    /* 2. discrete positions (per slot) */
+    cc_scale_kind xk = position_kind(b, CC_A_X, cc_aes_is_x), yk = position_kind(b, CC_A_Y, cc_aes_is_y);
+    for (int s = 0; s < CC_FACET_MAX_PANELS; s++) b->xs[s].kind = xk, b->ys[s].kind = yk;
+    if (map_discrete_positions(b, b->xs, b->xslot, cc_aes_is_x, err, errsz)) goto fail;
+    if (map_discrete_positions(b, b->ys, b->yslot, cc_aes_is_y, err, errsz)) goto fail;
 
-    /* 3. stats, with the x dimension for binning */
-    train_position(b, &b->x, cc_aes_is_x);
-    cc_stat_ctx ctx;
-    memset(&ctx, 0, sizeof ctx);
-    ctx.x_range[0] = b->x.has_range ? b->x.range[0] : 0;
-    ctx.x_range[1] = b->x.has_range ? b->x.range[1] : 1;
+    /* 3. stats per panel, with the slot's x dimension for binning */
+    train_positions(b, b->xs, b->nxs, b->xslot, cc_aes_is_x);
     for (int i = 0; i < p->nlayers; i++) {
         const cc_layer *l = &p->layers[i];
-        cc_ldata out;
-        if (l->stat->compute(l, &b->ld[i], &out, &ctx, e, sizeof e)) {
-            snprintf(err, errsz, "layer %d (geom_%s): %s", i + 1, l->geom->name, e);
-            goto fail;
-        }
-        cc_ldata_free(&b->ld[i]);
-        b->ld[i] = out;
-        /* map_statistic: computed variable -> y (after_stat) */
-        const char *dy = l->stat->default_y;
-        if (dy && !cc_ldata_has(&out, CC_A_Y) && cc_ldata_extra(&out, dy)) {
-            double *y = cc_ldata_set_num(&b->ld[i], CC_A_Y);
-            if (!y) goto oom;
-            memcpy(y, cc_ldata_extra(&b->ld[i], dy), (size_t)b->ld[i].n * sizeof(double));
-            if (!b->title[CC_A_Y]) b->title[CC_A_Y] = dy;
-        }
-        for (int r = 0; r < l->geom->nrequired; r++) {
-            cc_aes_id a = l->geom->required[r];
-            if (b->ld[i].n > 0 && !cc_ldata_has(&b->ld[i], a)) {
-                snprintf(err, errsz, "layer %d: geom_%s() requires the %s aesthetic", i + 1,
-                         l->geom->name, cc_aes_name(a));
+        for (int q = 0; q < b->npanels; q++) {
+            cc_ldata *d = cc_built_ld(b, i, q);
+            const cc_scale *xs = &b->xs[b->xslot[q]];
+            cc_stat_ctx ctx;
+            memset(&ctx, 0, sizeof ctx);
+            ctx.x_range[0] = xs->has_range ? xs->range[0] : 0;
+            ctx.x_range[1] = xs->has_range ? xs->range[1] : 1;
+            cc_ldata out;
+            if (l->stat->compute(l, d, &out, &ctx, e, sizeof e)) {
+                snprintf(err, errsz, "layer %d (geom_%s): %s", i + 1, l->geom->name, e);
+                goto fail;
+            }
+            cc_ldata_free(d);
+            *d = out;
+            const char *dy = l->stat->default_y;
+            if (dy && !cc_ldata_has(d, CC_A_Y) && cc_ldata_extra(d, dy)) {
+                double *y = cc_ldata_set_num(d, CC_A_Y);
+                if (!y) goto oom;
+                memcpy(y, cc_ldata_extra(d, dy), (size_t)d->n * sizeof(double));
+                if (!b->title[CC_A_Y]) b->title[CC_A_Y] = dy;
+            }
+            for (int r = 0; r < l->geom->nrequired; r++) {
+                cc_aes_id a = l->geom->required[r];
+                if (d->n > 0 && !cc_ldata_has(d, a)) {
+                    snprintf(err, errsz, "layer %d: geom_%s() requires the %s aesthetic", i + 1,
+                             l->geom->name, cc_aes_name(a));
+                    goto fail;
+                }
+            }
+            /* 4. geom setup and position adjustment */
+            if (l->geom->setup_data && l->geom->setup_data(d, l, e, sizeof e)) {
+                snprintf(err, errsz, "layer %d (geom_%s): %s", i + 1, l->geom->name, e);
+                goto fail;
+            }
+            if (l->position->compute(d, l, e, sizeof e)) {
+                snprintf(err, errsz, "layer %d (position_%s): %s", i + 1, l->position->name, e);
                 goto fail;
             }
         }
     }
 
-    /* 4. geom setup and position adjustment */
-    for (int i = 0; i < p->nlayers; i++) {
-        const cc_layer *l = &p->layers[i];
-        if (l->geom->setup_data && l->geom->setup_data(&b->ld[i], l, e, sizeof e)) {
-            snprintf(err, errsz, "layer %d (geom_%s): %s", i + 1, l->geom->name, e);
-            goto fail;
-        }
-        if (l->position->compute(&b->ld[i], l, e, sizeof e)) {
-            snprintf(err, errsz, "layer %d (position_%s): %s", i + 1, l->position->name, e);
-            goto fail;
-        }
+    /* 5. position scales per slot; non-position scales across all panels */
+    for (int s = 0; s < CC_FACET_MAX_PANELS; s++) {
+        if (b->xs[s].kind == CC_SCALE_NONE) b->xs[s].kind = CC_SCALE_CONT;
+        if (b->ys[s].kind == CC_SCALE_NONE) b->ys[s].kind = CC_SCALE_CONT;
     }
-
-    /* 5. position scales; non-position scales */
-    if (b->x.kind == CC_SCALE_NONE) b->x.kind = CC_SCALE_CONT;
-    if (b->y.kind == CC_SCALE_NONE) b->y.kind = CC_SCALE_CONT;
-    train_position(b, &b->x, cc_aes_is_x);
-    train_position(b, &b->y, cc_aes_is_y);
+    train_positions(b, b->xs, b->nxs, b->xslot, cc_aes_is_x);
+    train_positions(b, b->ys, b->nys, b->yslot, cc_aes_is_y);
+    int nld = b->nlayers * b->npanels;
     for (int k = 0; k < CC_NP_COUNT; k++) {
         cc_scale *s = &b->np[k];
         cc_aes_id a = CC_NP_AES[k];
-        for (int i = 0; i < b->nlayers && s->kind == CC_SCALE_NONE; i++) {
+        for (int i = 0; i < nld && s->kind == CC_SCALE_NONE; i++) {
             if (b->ld[i].aes[a].kind == CC_VEC_DISC) s->kind = CC_SCALE_DISC;
             else if (b->ld[i].aes[a].kind == CC_VEC_NUM) s->kind = CC_SCALE_CONT;
         }
         if (s->kind == CC_SCALE_NONE) continue;
-        for (int i = 0; i < b->nlayers; i++) {
+        for (int i = 0; i < nld; i++) {
             const cc_vec *v = &b->ld[i].aes[a];
             if (v->kind == CC_VEC_DISC && cc_scale_train_disc(s, v)) goto oom;
             if (v->kind == CC_VEC_NUM && s->kind == CC_SCALE_CONT) cc_scale_train_num(s, v->num, v->n);
         }
-        for (int i = 0; i < b->nlayers; i++)
+        for (int i = 0; i < nld; i++)
             if (cc_scale_map(s, &b->ld[i], e, sizeof e)) {
-                snprintf(err, errsz, "layer %d: %s", i + 1, e);
+                snprintf(err, errsz, "layer %d: %s", i / b->npanels + 1, e);
                 goto fail;
             }
     }
 
-    /* 6. view ranges and breaks */
-    cc_scale_view_range(&b->x, p->xlim, p->expand, b->xr);
-    cc_scale_view_range(&b->y, p->ylim, p->expand, b->yr);
-    cc_scale_breaks(&b->x, b->xr, &b->xb);
-    cc_scale_breaks(&b->y, b->yr, &b->yb);
+    /* 6. view ranges and breaks per slot */
+    b->xb = calloc((size_t)b->nxs, sizeof *b->xb);
+    b->yb = calloc((size_t)b->nys, sizeof *b->yb);
+    if (!b->xb || !b->yb) goto oom;
+    for (int s = 0; s < b->nxs; s++) {
+        cc_scale_view_range(&b->xs[s], p->xlim, p->expand, b->xr[s]);
+        cc_scale_breaks(&b->xs[s], b->xr[s], &b->xb[s]);
+    }
+    for (int s = 0; s < b->nys; s++) {
+        cc_scale_view_range(&b->ys[s], p->ylim, p->expand, b->yr[s]);
+        cc_scale_breaks(&b->ys[s], b->yr[s], &b->yb[s]);
+    }
     return 0;
 oom:
     snprintf(err, errsz, "out of memory building the plot");

@@ -110,6 +110,7 @@ static CcPlot *impl_theme_classic_(CcThemeBaseArgs a);
 static CcPlot *impl_theme_light_(CcThemeBaseArgs a);
 static CcPlot *impl_theme_dark_(CcThemeBaseArgs a);
 static CcPlot *impl_theme_void_(CcThemeBaseArgs a);
+static CcPlot *impl_facet_wrap_(CcFacetWrapArgs a);
 static CcImage *impl_render(int width, int height);
 static CcImage *impl_render_dpi(int width, int height, double dpi);
 
@@ -388,3 +389,29 @@ static CcPlot *impl_theme_classic_(CcThemeBaseArgs a) { return set_theme(cc_them
 static CcPlot *impl_theme_light_(CcThemeBaseArgs a) { return set_theme(cc_theme_light, a); }
 static CcPlot *impl_theme_dark_(CcThemeBaseArgs a) { return set_theme(cc_theme_dark, a); }
 static CcPlot *impl_theme_void_(CcThemeBaseArgs a) { return set_theme(cc_theme_void, a); }
+
+/* ------------------------------------------------------------------------ */
+/* Facets                                                                    */
+/* ------------------------------------------------------------------------ */
+
+static CcPlot *impl_facet_wrap_(CcFacetWrapArgs a)
+{
+    CcPlot *p = cc_plot_self();
+    if (p == &plot_sink || cc_obj_failed(&p->obj)) return p;
+    cc_facet_spec f;
+    memset(&f, 0, sizeof f);
+    char err[200];
+    if (cc_facet_parse_scales(&f, a.scales, err, sizeof err) ||
+        cc_facet_parse(&f, CC_FACET_WRAP, a.facets, err, sizeof err)) {
+        cc_obj_fail(&p->obj, "facet_wrap(): %s", err);
+        return p;
+    }
+    if (a.nrow < 0 || a.ncol < 0) {
+        cc_obj_fail(&p->obj, "facet_wrap(): nrow and ncol must be positive");
+        return p;
+    }
+    f.nrow = a.nrow;
+    f.ncol = a.ncol;
+    p->impl_->facet = f;
+    return p;
+}

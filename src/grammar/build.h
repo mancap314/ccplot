@@ -5,6 +5,7 @@
 #ifndef CC_GRAMMAR_BUILD_H
 #define CC_GRAMMAR_BUILD_H
 
+#include "facet/facet.h"
 #include "grammar/ldata.h"
 #include "grammar/plot.h"
 #include "scale/scale.h"
@@ -14,23 +15,36 @@
 extern const cc_aes_id CC_NP_AES[CC_NP_COUNT]; /* colour, fill, size, alpha, shape, linetype, linewidth */
 
 typedef struct {
-    int nlayers;
-    cc_ldata *ld;                 /* drawable data per layer */
-    cc_scale x, y;                /* position scales */
+    int nlayers, npanels;
+    cc_ldata *ld;                 /* drawable data, [layer * npanels + panel] */
+    cc_facet_layout facet;
+    /* position scales live in slots: one shared slot (fixed scales), one per
+     * panel (free, facet_wrap) or one per column / row (free, facet_grid) */
+    int nxs, nys;
+    int xslot[CC_FACET_MAX_PANELS], yslot[CC_FACET_MAX_PANELS];
+    cc_scale xs[CC_FACET_MAX_PANELS], ys[CC_FACET_MAX_PANELS];
+    double xr[CC_FACET_MAX_PANELS][2], yr[CC_FACET_MAX_PANELS][2]; /* view ranges per slot */
+    cc_breaks *xb, *yb;           /* breaks per slot */
     cc_scale np[CC_NP_COUNT];     /* non-position scales (kind NONE if unused) */
-    double xr[2], yr[2];          /* view ranges (expanded) */
-    cc_breaks xb, yb;             /* axis breaks */
     const char *title[CC_A_COUNT];/* default titles (borrowed strings) */
 } cc_built;
 
+static inline cc_ldata *cc_built_ld(const cc_built *b, int layer, int panel)
+{
+    return &b->ld[layer * b->npanels + panel];
+}
+
+/* True if any panel of `layer` has aesthetic `a`. */
+int cc_built_layer_has(const cc_built *b, int layer, cc_aes_id a);
+
 /*
  * Builds `p`:
- *   1. evaluate aesthetics and add groups (per layer)
- *   2. train discrete position scales, map discrete positions to 1..n
- *   3. compute stats (with the x range for binning), map stat variables
+ *   1. evaluate aesthetics, add groups, split into facet panels
+ *   2. train discrete position scales (per slot), map positions to 1..n
+ *   3. compute stats per panel (with the slot's x range), map stat variables
  *   4. geom setup, position adjustment
- *   5. train position scales; train and map non-position scales
- *   6. view ranges (with coord limits and expansion) and breaks
+ *   5. train position scales per slot; train and map non-position scales
+ *   6. view ranges (with coord limits and expansion) and breaks per slot
  * Returns 0, or -1 with `err` set.
  */
 int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz);

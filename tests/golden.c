@@ -16,7 +16,15 @@
 int golden_update_mode(void)
 {
     const char *v = getenv("CCPLOT_UPDATE_GOLDEN");
-    return v && v[0] == '1';
+    return v && v[0] && strcmp(v, "0") != 0;
+}
+
+/* CCPLOT_UPDATE_GOLDEN=1 updates every golden; =name updates only that one. */
+static int golden_update_this(const char *name)
+{
+    const char *v = getenv("CCPLOT_UPDATE_GOLDEN");
+    if (!v || !v[0] || strcmp(v, "0") == 0) return 0;
+    return strcmp(v, "1") == 0 || strcmp(v, name) == 0;
 }
 
 static int file_exists(const char *path)
@@ -42,7 +50,7 @@ golden_status golden_check(const char *name, const uint8_t *rgba, int width,
         return GOLDEN_IO_ERROR;
     }
 
-    if (golden_update_mode()) {
+    if (golden_update_this(name)) {
         if (imgcmp_save_png(golden_path, &actual)) {
             snprintf(msg, msg_size, "cannot write golden %s", golden_path);
             return GOLDEN_IO_ERROR;

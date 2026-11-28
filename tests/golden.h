@@ -7,8 +7,9 @@
  * - The actual image is always written to <build>/tests/output/<name>.png.
  * - It is compared with tests/golden/<name>.png (per-channel tolerance).
  * - On mismatch, <build>/tests/output/<name>.diff.png shows bad pixels in red.
- * - With environment variable CCPLOT_UPDATE_GOLDEN=1, the golden file is
- *   (re)written instead of compared. Only do this after inspecting the output.
+ * - With environment variable CCPLOT_UPDATE_GOLDEN=1, every golden file is
+ *   (re)written instead of compared; CCPLOT_UPDATE_GOLDEN=<name> rewrites only
+ *   that one. Only do this after inspecting the output.
  *
  * Include test.h before this header.
  */
@@ -35,7 +36,7 @@ golden_status golden_check(const char *name, const uint8_t *rgba, int width,
                            int height, int stride, int tol, double max_pct,
                            char *msg, size_t msg_size);
 
-/* True if CCPLOT_UPDATE_GOLDEN=1 is set. */
+/* True if any golden update is requested (CCPLOT_UPDATE_GOLDEN set, not 0). */
 int golden_update_mode(void);
 
 #define CHECK_GOLDEN_TOL(name, px, w, h, stride, tol, max_pct)                 \

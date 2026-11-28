@@ -8,6 +8,7 @@
 #include "ccplot.h"
 #include "grammar/aes.h"
 #include "runtime/chain.h"
+#include "theme/theme.h"
 
 struct cc_geom;
 struct cc_stat;
@@ -34,6 +35,8 @@ typedef struct cc_plot_impl {
     /* coord_cartesian */
     double xlim[2], ylim[2]; /* CC_NA = data range */
     int expand;
+    /* theme (complete theme plus theme() overrides) */
+    cc_theme theme;
 } cc_plot_impl;
 
 extern cc_type CC_PLOT_TYPE;

@@ -145,6 +145,7 @@ CcPlot *cc_ccplot_(CcPlotArgs a)
     d->mapping = cc_aes_copy(&a.mapping);
     d->xlim[0] = d->xlim[1] = d->ylim[0] = d->ylim[1] = CC_NA;
     d->expand = 1;
+    cc_theme_grey(&d->theme, 11, CC_NA, CC_NA);
     cc_obj_push(&p->obj);
     if (a.data) {
         if (!cc_obj_is(&a.data->obj, &CC_DATAFRAME_TYPE)) {

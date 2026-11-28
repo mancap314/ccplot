@@ -5,7 +5,7 @@ file(MAKE_DIRECTORY ${CCPLOT_TEST_OUTPUT_DIR})
 # Builds one test executable and registers it with ctest.
 function(ccplot_add_test name)
     add_executable(${name} ${ARGN})
-    target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/src)
     target_link_libraries(${name} PRIVATE ccplot ccplot_warnings)
     target_compile_definitions(${name} PRIVATE
         CCPLOT_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
@@ -25,6 +25,8 @@ ccplot_add_test(test_version unit/test_version.c)
 
 ccplot_add_test(test_image unit/test_image.c)
 target_link_libraries(test_image PRIVATE ccplot_imgio)
+
+ccplot_add_test(test_canvas unit/test_canvas.c)
 
 ccplot_add_test(test_golden unit/test_golden.c)
 target_link_libraries(test_golden PRIVATE ccplot_golden)

@@ -1,0 +1,58 @@
+/*
+ * Canvas: the internal drawing surface.
+ * SPDX-License-Identifier: MIT
+ *
+ * Pixels are premultiplied RGBA floats in sRGB space (blending happens in
+ * gamma space, as in R's graphics devices). Each graphics state holds a
+ * user->device transform and an axis-aligned device-space clip rectangle.
+ * cc_canvas_save()/restore() push and pop the state.
+ */
+#ifndef CC_RASTER_CANVAS_H
+#define CC_RASTER_CANVAS_H
+
+#include "ccplot.h"
+#include "raster/geom.h"
+
+/* Straight-alpha colour, components in [0,1], sRGB. */
+typedef struct { float r, g, b, a; } cc_rgba;
+
+#define CC_CANVAS_MAX_DEPTH 64
+
+typedef struct {
+    cc_affine m;  /* user -> device transform */
+    cc_rect clip; /* device-space clip rectangle */
+} cc_gstate;
+
+typedef struct CcCanvas {
+    int width, height;
+    float *px; /* width*height*4 premultiplied RGBA */
+    cc_gstate st[CC_CANVAS_MAX_DEPTH];
+    int depth; /* index of the current state */
+} CcCanvas;
+
+CcCanvas *cc_canvas_new(int width, int height);
+void cc_canvas_free(CcCanvas *cv);
+
+/* Sets every pixel to `c`, ignoring clip and transform. */
+void cc_canvas_clear(CcCanvas *cv, cc_rgba c);
+
+/* Pushes or pops the graphics state. Returns 0, or -1 on overflow/underflow. */
+int cc_canvas_save(CcCanvas *cv);
+int cc_canvas_restore(CcCanvas *cv);
+
+/* Post-multiplies the current transform: `m` applies first, in user space. */
+void cc_canvas_transform(CcCanvas *cv, cc_affine m);
+void cc_canvas_translate(CcCanvas *cv, double tx, double ty);
+void cc_canvas_scale(CcCanvas *cv, double sx, double sy);
+void cc_canvas_rotate_deg(CcCanvas *cv, double deg);
+
+/* Intersects the clip with a user-space rectangle. Under rotation the
+ * rectangle's device-space bounding box is used. */
+void cc_canvas_clip_rect(CcCanvas *cv, double x0, double y0, double x1, double y1);
+
+static inline const cc_gstate *cc_canvas_state(const CcCanvas *cv) { return &cv->st[cv->depth]; }
+
+/* Converts to a new RGBA8 straight-alpha image. */
+CcImage *cc_canvas_to_image(const CcCanvas *cv);
+
+#endif /* CC_RASTER_CANVAS_H */

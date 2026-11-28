@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 40 / 136 tasks done. Current phase: Phase 2 (Phases 0–1 complete).
+**Status:** 41 / 136 tasks done. Current phase: Phase 2 (Phases 0–1 complete).
 
 ---
 
@@ -52,7 +52,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [x] `df_from_csv()` with type inference
 - [x] Group-by on discrete columns
 - [x] Built-in datasets: `mtcars`, `iris`, `mpg`
-- [ ] Unit tests: CSV, factors, grouping, refcount lifetime (clean under ASan)
+- [x] Unit tests: CSV, factors, grouping, refcount lifetime (clean under ASan)
 
 ## Phase 3 — Grammar pipeline MVP
 - [ ] `Plot` and `Layer` structs, `ccplot(df, aes)` entry point

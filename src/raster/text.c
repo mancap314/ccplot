@@ -1,0 +1,326 @@
+/* SPDX-License-Identifier: MIT */
+#include "raster/text.h"
+
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* Static stb copy: never clashes with a user's own stb_truetype. */
+#define STBTT_STATIC
+#define STB_TRUETYPE_IMPLEMENTATION
+#if defined(_MSC_VER)
+#pragma warning(push, 0)
+#elif defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-function"
+#endif
+#include "stb_truetype.h"
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#elif defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif
+
+/* ------------------------------------------------------------------------ */
+/* Fonts and glyph cache                                                     */
+/* ------------------------------------------------------------------------ */
+
+typedef struct {
+    unsigned int codepoint; /* key; 0xFFFFFFFF = empty slot */
+    int glyph;              /* glyph index */
+    int advance;            /* font units */
+    int has_box;
+    int y0, y1;             /* ink box, font units (y up) */
+    stbtt_vertex *verts;    /* outline, owned (stbtt) */
+    int nverts;
+} glyph_entry;
+
+typedef struct {
+    stbtt_fontinfo info;
+    float scale1;          /* pixels per font unit at size 1 */
+    int ascent, descent, line_gap;
+    glyph_entry *tab;      /* open-addressing hash by code point */
+    int cap, count;
+} cc_font;
+
+struct cc_fontset {
+    cc_font fonts[4]; /* faces 1..4 */
+};
+
+#define EMPTY_KEY 0xFFFFFFFFu
+
+static int font_init(cc_font *f, cc_font_face face)
+{
+    size_t n;
+    const unsigned char *data = cc_font_data(face, &n);
+    memset(f, 0, sizeof *f);
+    if (!stbtt_InitFont(&f->info, data, stbtt_GetFontOffsetForIndex(data, 0))) return -1;
+    f->scale1 = stbtt_ScaleForMappingEmToPixels(&f->info, 1.0f);
+    stbtt_GetFontVMetrics(&f->info, &f->ascent, &f->descent, &f->line_gap);
+    f->cap = 256;
+    f->tab = malloc((size_t)f->cap * sizeof *f->tab);
+    if (!f->tab) return -1;
+    for (int i = 0; i < f->cap; i++) f->tab[i].codepoint = EMPTY_KEY;
+    return 0;
+}
+
+static void font_free(cc_font *f)
+{
+    if (!f->tab) return;
+    for (int i = 0; i < f->cap; i++)
+        if (f->tab[i].codepoint != EMPTY_KEY && f->tab[i].verts)
+            stbtt_FreeShape(&f->info, f->tab[i].verts);
+    free(f->tab);
+    f->tab = NULL;
+}
+
+static unsigned int hash_cp(unsigned int cp) { return cp * 2654435761u; }
+
+static int font_grow(cc_font *f)
+{
+    int ncap = f->cap * 2;
+    glyph_entry *nt = malloc((size_t)ncap * sizeof *nt);
+    if (!nt) return -1;
+    for (int i = 0; i < ncap; i++) nt[i].codepoint = EMPTY_KEY;
+    for (int i = 0; i < f->cap; i++) {
+        if (f->tab[i].codepoint == EMPTY_KEY) continue;
+        unsigned int h = hash_cp(f->tab[i].codepoint) & (unsigned)(ncap - 1);
+        while (nt[h].codepoint != EMPTY_KEY) h = (h + 1) & (unsigned)(ncap - 1);
+        nt[h] = f->tab[i];
+    }
+    free(f->tab);
+    f->tab = nt;
+    f->cap = ncap;
+    return 0;
+}
+
+/* Returns the cached glyph for a code point, loading it on first use. */
+static const glyph_entry *font_glyph(cc_font *f, unsigned int cp)
+{
+    unsigned int mask = (unsigned)(f->cap - 1);
+    unsigned int h = hash_cp(cp) & mask;
+    while (f->tab[h].codepoint != EMPTY_KEY) {
+        if (f->tab[h].codepoint == cp) return &f->tab[h];
+        h = (h + 1) & mask;
+    }
+    if ((f->count + 1) * 2 > f->cap) { /* keep load factor <= 0.5 */
+        if (font_grow(f)) return NULL;
+        return font_glyph(f, cp);
+    }
+    glyph_entry *e = &f->tab[h];
+    memset(e, 0, sizeof *e);
+    e->codepoint = cp;
+    e->glyph = stbtt_FindGlyphIndex(&f->info, (int)cp);
+    int lsb;
+    stbtt_GetGlyphHMetrics(&f->info, e->glyph, &e->advance, &lsb);
+    int x0, x1;
+    e->has_box = stbtt_GetGlyphBox(&f->info, e->glyph, &x0, &e->y0, &x1, &e->y1);
+    e->nverts = stbtt_GetGlyphShape(&f->info, e->glyph, &e->verts);
+    f->count++;
+    return e;
+}
+
+cc_fontset *cc_fontset_new(void)
+{
+    cc_fontset *fs = calloc(1, sizeof *fs);
+    if (!fs) return NULL;
+    for (int i = 0; i < 4; i++) {
+        if (font_init(&fs->fonts[i], (cc_font_face)(i + 1))) {
+            cc_fontset_free(fs);
+            return NULL;
+        }
+    }
+    return fs;
+}
+
+void cc_fontset_free(cc_fontset *fs)
+{
+    if (!fs) return;
+    for (int i = 0; i < 4; i++) font_free(&fs->fonts[i]);
+    free(fs);
+}
+
+static cc_font *get_font(cc_fontset *fs, cc_font_face face)
+{
+    int i = (int)face - 1;
+    if (i < 0 || i > 3) i = 0;
+    return &fs->fonts[i];
+}
+
+/* ------------------------------------------------------------------------ */
+/* UTF-8                                                                     */
+/* ------------------------------------------------------------------------ */
+
+unsigned int cc_utf8_next(const char **s)
+{
+    const unsigned char *p = (const unsigned char *)*s;
+    unsigned int c = p[0];
+    if (c < 0x80) { *s += 1; return c; }
+    int n = c >= 0xF0 && c < 0xF8 ? 3 : c >= 0xE0 ? 2 : c >= 0xC2 ? 1 : -1;
+    if (n < 0 || c >= 0xF8) { *s += 1; return 0xFFFD; }
+    unsigned int cp = c & (0x3F >> n);
+    for (int i = 1; i <= n; i++) {
+        if ((p[i] & 0xC0) != 0x80) { *s += i; return 0xFFFD; }
+        cp = (cp << 6) | (p[i] & 0x3F);
+    }
+    *s += n + 1;
+    /* reject overlong forms, surrogates and out-of-range values */
+    if ((n == 2 && cp < 0x800) || (n == 3 && cp < 0x10000) || cp > 0x10FFFF ||
+        (cp >= 0xD800 && cp <= 0xDFFF))
+        return 0xFFFD;
+    return cp;
+}
+
+/* ------------------------------------------------------------------------ */
+/* Measurement                                                               */
+/* ------------------------------------------------------------------------ */
+
+cc_font_vmetrics cc_font_metrics(cc_fontset *fs, cc_font_face face, double size)
+{
+    cc_font *f = get_font(fs, face);
+    double s = f->scale1 * size;
+    cc_font_vmetrics m = { f->ascent * s, -f->descent * s, f->line_gap * s };
+    return m;
+}
+
+/* Measures one line (up to '\n' or end), in font units. Returns the advance
+ * width and sets the ink extents (y up, font units). */
+static int line_units(cc_font *f, const char *s, const char **end, int *ymax, int *ymin)
+{
+    int w = 0, prev = -1;
+    *ymax = 0;
+    *ymin = 0;
+    while (*s && *s != '\n') {
+        unsigned int cp = cc_utf8_next(&s);
+        const glyph_entry *g = font_glyph(f, cp);
+        if (!g) break;
+        if (prev >= 0) w += stbtt_GetGlyphKernAdvance(&f->info, prev, g->glyph);
+        if (g->has_box) {
+            if (g->y1 > *ymax) *ymax = g->y1;
+            if (g->y0 < *ymin) *ymin = g->y0;
+        }
+        w += g->advance;
+        prev = g->glyph;
+    }
+    if (end) *end = s;
+    return w;
+}
+
+double cc_text_width(cc_fontset *fs, cc_font_face face, double size, const char *utf8)
+{
+    cc_font *f = get_font(fs, face);
+    int ymax, ymin;
+    return line_units(f, utf8 ? utf8 : "", NULL, &ymax, &ymin) * f->scale1 * size;
+}
+
+cc_text_metrics cc_text_measure(cc_fontset *fs, cc_font_face face, double size,
+                                double lineheight, const char *utf8)
+{
+    cc_font *f = get_font(fs, face);
+    double s = f->scale1 * size, step = lineheight * size;
+    cc_text_metrics m = { 0, 0, 0, 0 };
+    const char *p = utf8 ? utf8 : "";
+    int nlines = 0;
+    double top = 0, bottom = 0; /* relative to the FIRST baseline, y up */
+    for (;;) {
+        const char *end;
+        int ymax, ymin;
+        int w = line_units(f, p, &end, &ymax, &ymin);
+        double base = -nlines * step;
+        if (w * s > m.width) m.width = w * s;
+        if (nlines == 0 || base + ymax * s > top) top = base + ymax * s;
+        if (nlines == 0 || base + ymin * s < bottom) bottom = base + ymin * s;
+        nlines++;
+        if (*end != '\n') break;
+        p = end + 1;
+    }
+    double last = -(nlines - 1) * step;
+    m.ascent = top - last;
+    m.descent = last - bottom;
+    if (m.descent < 0) m.descent = 0;
+    m.nlines = nlines;
+    return m;
+}
+
+/* ------------------------------------------------------------------------ */
+/* Outlines and drawing                                                      */
+/* ------------------------------------------------------------------------ */
+
+/* Appends one line's glyph outlines, origin at (ox, oy) in y-down pixels. */
+static double line_path(cc_font *f, double size, const char *s, const char **end, double ox,
+                        double oy, CcPath *p)
+{
+    double sc = f->scale1 * size;
+    double pen = 0;
+    int prev = -1;
+    while (*s && *s != '\n') {
+        unsigned int cp = cc_utf8_next(&s);
+        const glyph_entry *g = font_glyph(f, cp);
+        if (!g) break;
+        if (prev >= 0) pen += stbtt_GetGlyphKernAdvance(&f->info, prev, g->glyph) * sc;
+        double gx = ox + pen;
+        for (int i = 0; i < g->nverts; i++) {
+            const stbtt_vertex *v = &g->verts[i];
+            double x = gx + v->x * sc, y = oy - v->y * sc;
+            switch (v->type) {
+            case STBTT_vmove:
+                cc_path_close(p);
+                cc_path_move_to(p, x, y);
+                break;
+            case STBTT_vline:
+                cc_path_line_to(p, x, y);
+                break;
+            case STBTT_vcurve:
+                cc_path_quad_to(p, gx + v->cx * sc, oy - v->cy * sc, x, y);
+                break;
+            case STBTT_vcubic:
+                cc_path_cubic_to(p, gx + v->cx * sc, oy - v->cy * sc, gx + v->cx1 * sc,
+                                 oy - v->cy1 * sc, x, y);
+                break;
+            }
+        }
+        cc_path_close(p);
+        pen += g->advance * sc;
+        prev = g->glyph;
+    }
+    if (end) *end = s;
+    return pen;
+}
+
+double cc_text_path(cc_fontset *fs, cc_font_face face, double size, const char *utf8,
+                    CcPath *p)
+{
+    return line_path(get_font(fs, face), size, utf8 ? utf8 : "", NULL, 0, 0, p);
+}
+
+void cc_canvas_text(CcCanvas *cv, cc_fontset *fs, cc_font_face face, double size,
+                    double lineheight, const char *utf8, double x, double y, double hjust,
+                    double vjust, double angle, cc_rgba col)
+{
+    if (!utf8 || !*utf8 || !(size > 0) || col.a <= 0) return;
+    cc_font *f = get_font(fs, face);
+    cc_text_metrics m = cc_text_measure(fs, face, size, lineheight, utf8);
+    double step = lineheight * size;
+
+    /* Text-local coordinates: last baseline at y = 0, block from x = 0. */
+    CcPath p;
+    cc_path_init(&p);
+    const char *s = utf8;
+    for (int line = 0; line < m.nlines; line++) {
+        double lw = cc_text_width(fs, face, size, s);
+        double oy = -(m.nlines - 1 - line) * step;
+        /* each line justified within the block width, as grid does */
+        double ox = hjust * (m.width - lw);
+        const char *end;
+        line_path(f, size, s, &end, ox, oy, &p);
+        s = *end == '\n' ? end + 1 : end;
+    }
+
+    cc_canvas_save(cv);
+    cc_canvas_translate(cv, x, y);
+    if (angle != 0) cc_canvas_rotate_deg(cv, angle);
+    cc_canvas_translate(cv, -hjust * m.width, vjust * m.ascent);
+    cc_canvas_fill_path(cv, &p, CC_FILL_NONZERO, col);
+    cc_canvas_restore(cv);
+    cc_path_free(&p);
+}

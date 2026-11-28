@@ -93,3 +93,10 @@ target_link_libraries(test_themes PRIVATE ccplot_golden)
 if(TARGET ccplot_basic)
     add_test(NAME example_basic COMMAND ccplot_basic ${CCPLOT_TEST_OUTPUT_DIR})
 endif()
+# The SDL3 viewer renders one frame through SDL and reads it back
+# (offscreen video driver, no display needed).
+if(TARGET ccplot_sdl3_viewer)
+    add_test(NAME example_sdl3_viewer
+             COMMAND ccplot_sdl3_viewer --screenshot ${CCPLOT_TEST_OUTPUT_DIR}/sdl3_viewer.png)
+    set_tests_properties(example_sdl3_viewer PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen")
+endif()

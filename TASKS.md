@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 85 / 136 tasks done. Current phase: Phase 5 (Phases 0–4 complete).
+**Status:** 86 / 136 tasks done. Current phase: Phase 5 (Phases 0–4 complete).
 
 ---
 
@@ -103,7 +103,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [x] `->save_png(path, w, h)`
 - [x] `image_convert()` (BGRA, premultiplied)
 - [x] `examples/basic.c`
-- [ ] `examples/sdl3_viewer.c` (resize re-render, pixel density → DPI)
+- [x] `examples/sdl3_viewer.c` (resize re-render, pixel density → DPI)
 - [ ] README with quick start
 - [ ] Example gallery (code next to image)
 - [ ] Tag v0.1 (MVP milestone)

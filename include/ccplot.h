@@ -366,6 +366,20 @@ typedef struct {
 } CcGuidesArgs;
 
 /*
+ * Complete themes (ggplot2 3.5): theme_grey(), theme_bw(), theme_minimal(),
+ * theme_classic(), theme_light(), theme_dark(), theme_void(). They replace
+ * the whole theme. base_size may be given positionally:
+ *   ->theme_bw(14)   ->theme_minimal(.base_size = 12, .base_line_size = 0.4)
+ */
+typedef struct {
+    int _cc;
+    double base_size, base_line_size, base_rect_size;
+} CcThemeBaseArgs;
+#define CC_THEME_BASE_ARGS(...)                                                \
+    ((CcThemeBaseArgs){ .base_size = CC_NA, .base_line_size = CC_NA,           \
+                        .base_rect_size = CC_NA, ._cc = 0, __VA_ARGS__ })
+
+/*
  * Plot methods (fluent; they act on the current plot). See the short names
  * below for the ggplot2-style spellings.
  */
@@ -388,6 +402,7 @@ typedef struct {
     M(CcPlot *, ggtitle_, (CcTitleArgs a), CC_PLOT_SINK)                       \
     M(CcPlot *, coord_cartesian_, (CcCoordArgs a), CC_PLOT_SINK)               \
     M(CcPlot *, guides_, (CcGuidesArgs a), CC_PLOT_SINK)                       \
+    M(CcPlot *, theme_grey_, (CcThemeBaseArgs a), CC_PLOT_SINK)                \
     M(CcImage *, render, (int width, int height), NULL)                        \
     M(CcImage *, render_dpi, (int width, int height, double dpi), NULL)
 
@@ -455,6 +470,8 @@ typedef CcPlot Plot;
 #define ggtitle(...) ggtitle_(CC_ARGS(CcTitleArgs, __VA_ARGS__))
 #define coord_cartesian(...) coord_cartesian_(CC_COORD_ARGS(__VA_ARGS__))
 #define guides(...) guides_(CC_ARGS(CcGuidesArgs, __VA_ARGS__))
+#define theme_grey(...) theme_grey_(CC_THEME_BASE_ARGS(__VA_ARGS__))
+#define theme_gray(...) theme_grey_(CC_THEME_BASE_ARGS(__VA_ARGS__))
 /* datasets (object-like, as in R: ccplot(mtcars, ...)); define
  * CCPLOT_NO_DATASET_NAMES if these names clash with your own variables */
 #ifndef CCPLOT_NO_DATASET_NAMES

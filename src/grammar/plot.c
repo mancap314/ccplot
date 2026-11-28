@@ -102,6 +102,7 @@ static CcPlot *impl_ylab_(CcLabelArg a);
 static CcPlot *impl_ggtitle_(CcTitleArgs a);
 static CcPlot *impl_coord_cartesian_(CcCoordArgs a);
 static CcPlot *impl_guides_(CcGuidesArgs a);
+static CcPlot *impl_theme_grey_(CcThemeBaseArgs a);
 static CcImage *impl_render(int width, int height);
 static CcImage *impl_render_dpi(int width, int height, double dpi);
 
@@ -343,3 +344,24 @@ static CcPlot *impl_guides_(CcGuidesArgs a)
     if (a.y.set_) p->impl_->guide_y = a.y;
     return p;
 }
+
+/* ------------------------------------------------------------------------ */
+/* Themes                                                                    */
+/* ------------------------------------------------------------------------ */
+
+typedef void (*theme_fn)(cc_theme *, double, double, double);
+
+/* A complete theme replaces the whole theme, as `+ theme_bw()` does. */
+static CcPlot *set_theme(theme_fn fn, CcThemeBaseArgs a)
+{
+    CcPlot *p = cc_plot_self();
+    if (p == &plot_sink || cc_obj_failed(&p->obj)) return p;
+    if (a.base_size == a.base_size && !(a.base_size > 0)) {
+        cc_obj_fail(&p->obj, "theme: base_size must be positive");
+        return p;
+    }
+    fn(&p->impl_->theme, a.base_size, a.base_line_size, a.base_rect_size);
+    return p;
+}
+
+static CcPlot *impl_theme_grey_(CcThemeBaseArgs a) { return set_theme(cc_theme_grey, a); }

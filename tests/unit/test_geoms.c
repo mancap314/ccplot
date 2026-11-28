@@ -246,7 +246,24 @@ static void test_legend_positions(void)
     ccplot_free(q);
 }
 
+static void test_theme_grey_sizes(void)
+{
+    ccplot_clear_error();
+    /* base_size scales every text and margin; base_line_size the lines */
+    golden_plot("theme_grey_16",
+                ccplot(mpg, aes("displ", "hwy", .colour = "drv"))->geom_point()
+                    ->labs(.title = "theme_grey(16)")->theme_grey(16)->render(520, 400));
+    golden_plot("theme_gray_8_lines",
+                ccplot(mpg, aes("displ", "hwy"))->geom_point()
+                    ->theme_gray(.base_size = 8, .base_line_size = 1)->render(360, 260));
+    Plot *p = ccplot(mtcars, aes("wt", "mpg"))->theme_grey(-3)->$$;
+    CHECK(ccplot_failed(p));
+    ccplot_free(p);
+    ccplot_clear_error();
+}
+
 TEST_MAIN(TEST_CASE(test_geom_point),
+          TEST_CASE(test_theme_grey_sizes),
           TEST_CASE(test_legend_positions),
           TEST_CASE(test_legend_merge_golden),
           TEST_CASE(test_colourbar),

@@ -38,6 +38,22 @@ typedef struct CcObj {
     const struct cc_type *type_;
 } CcObj;
 
+/*
+ * $(obj)   re-binds a stored object as its type's current object, so that a
+ *          chain can continue on it:  $(p)->labs(.title = "...").
+ * ->$$     keeps the object produced by a chain (adds a reference):
+ *          Plot *p = ccplot(...)->geom_point()->$$;   ...   ccplot_free(p);
+ *
+ * cc_bind(obj) and ->keep() are equivalents without '$'. '$' in identifiers
+ * is accepted by gcc, clang and MSVC; clang -Wpedantic warns about it
+ * (-Wno-dollar-in-identifier-extension). Define CCPLOT_NO_DOLLAR to omit $.
+ */
+#define cc_bind(obj) ((obj)->bind(obj))
+#ifndef CCPLOT_NO_DOLLAR
+#define $(obj) ((obj)->bind(obj))
+#define $$ keep()
+#endif
+
 /* ------------------------------------------------------------------------ */
 /* Images                                                                    */
 /* ------------------------------------------------------------------------ */

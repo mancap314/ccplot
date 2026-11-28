@@ -77,3 +77,16 @@ int cc_obj_is(const CcObj *o, const cc_type *t)
 {
     return o && t && o->magic_ == t->magic && o->type_ == t;
 }
+
+CcObj *cc_obj_bind(CcObj *o)
+{
+    if (o && o->magic_ != 0) cc_obj_push(o);
+    return o;
+}
+
+CcObj *cc_obj_keep_current(const cc_type *t)
+{
+    CcObj *o = *t->top();
+    cc_obj_retain(o);
+    return o;
+}

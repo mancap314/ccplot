@@ -60,6 +60,13 @@ void cc_obj_release(CcObj *o);
 void cc_obj_consume(CcObj *o);
 void cc_obj_destroy(CcObj *o);
 
+/* Implementation of `bind` members: pushes `o` (if live) and returns it. */
+CcObj *cc_obj_bind(CcObj *o);
+
+/* Implementation of `keep` methods: retains the current object of type `t`
+ * and returns it (NULL if none). */
+CcObj *cc_obj_keep_current(const cc_type *t);
+
 /* True if `o` is a live object of type `t`. */
 int cc_obj_is(const CcObj *o, const cc_type *t);
 

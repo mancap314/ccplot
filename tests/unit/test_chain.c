@@ -7,10 +7,14 @@
 
 #include <stdlib.h>
 
-typedef struct Counter {
+typedef struct Counter Counter;
+struct Counter {
     CcObj obj;
+    Counter *(*bind)(Counter *self);
+    Counter *(*keep)(void);
+    Counter *(*add)(int k);
     int value;
-} Counter;
+};
 
 static int destroyed;
 static void counter_destroy(CcObj *o)
@@ -22,10 +26,22 @@ static void counter_destroy(CcObj *o)
 CC_DEFINE_TOP_SLOT(counter_top)
 static const cc_type COUNTER = { "Counter", 0xC0FFEEu, counter_top, counter_destroy };
 
+static Counter *m_bind(Counter *self) { return (Counter *)cc_obj_bind(&self->obj); }
+static Counter *m_keep(void) { return (Counter *)cc_obj_keep_current(&COUNTER); }
+static Counter *m_add(int k)
+{
+    Counter *self = (Counter *)cc_obj_current(&COUNTER);
+    self->value += k;
+    return self;
+}
+
 static Counter *counter_new(int v)
 {
     Counter *c = calloc(1, sizeof *c);
     cc_obj_init(&c->obj, &COUNTER);
+    c->bind = m_bind;
+    c->keep = m_keep;
+    c->add = m_add;
     c->value = v;
     cc_obj_push(&c->obj);
     return c;
@@ -102,5 +118,33 @@ static void test_refcount_and_ephemeral(void)
     CHECK(!cc_obj_is(NULL, &COUNTER));
 }
 
+static void test_dollar_macros(void)
+{
+    destroyed = 0;
+    /* chain on a new object, keep it with ->$$ */
+    Counter *p = counter_new(10)->add(1)->add(2)->$$;
+    CHECK_EQ_INT(p->value, 13);
+    CHECK_EQ_INT(p->obj.refs_, 1);
+
+    /* a second object becomes current ... */
+    Counter *q = counter_new(100)->add(5)->$$;
+    CHECK_EQ_INT(q->value, 105);
+    CHECK(current() == q);
+
+    /* ... and $(p) re-binds p so its chain continues on p, not q */
+    $(p)->add(7);
+    CHECK_EQ_INT(p->value, 20);
+    CHECK_EQ_INT(q->value, 105);
+    cc_bind(q)->add(1); /* the '$'-free spelling */
+    CHECK_EQ_INT(q->value, 106);
+
+    cc_obj_release(&q->obj);
+    CHECK(current() == p); /* p is current again after q goes away */
+    cc_obj_release(&p->obj);
+    CHECK_EQ_INT(destroyed, 2);
+    CHECK(current() == NULL);
+}
+
 TEST_MAIN(TEST_CASE(test_self_stack),
-          TEST_CASE(test_refcount_and_ephemeral))
+          TEST_CASE(test_refcount_and_ephemeral),
+          TEST_CASE(test_dollar_macros))

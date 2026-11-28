@@ -37,6 +37,7 @@ if(MSVC)
     target_compile_options(ccplot_warnings INTERFACE
         /W4
         /wd4996                     # "unsafe" CRT functions (fopen etc.)
+        /wd4100                     # unreferenced parameter (as -Wno-unused-parameter)
         $<$<BOOL:${CCPLOT_WERROR}>:/WX>)
     target_compile_definitions(ccplot_warnings INTERFACE _CRT_SECURE_NO_WARNINGS)
 else()
@@ -49,6 +50,10 @@ else()
         -Wvla                       # MSVC has no VLAs: forbid them everywhere
         -Wno-unused-parameter       # callbacks/vtables have unused params by design
         $<$<BOOL:${CCPLOT_WERROR}>:-Werror>)
+    if(CMAKE_C_COMPILER_ID MATCHES "Clang")
+        # $(obj) / ->$$ are part of the fluent API
+        target_compile_options(ccplot_warnings INTERFACE -Wno-dollar-in-identifier-extension)
+    endif()
 endif()
 
 # --- Third-party (stb): SYSTEM include so our warning flags don't apply -----

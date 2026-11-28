@@ -28,6 +28,7 @@ target_link_libraries(test_image PRIVATE ccplot_imgio)
 
 ccplot_add_test(test_canvas unit/test_canvas.c)
 ccplot_add_test(test_path unit/test_path.c)
+ccplot_add_test(test_raster unit/test_raster.c)
 
 ccplot_add_test(test_golden unit/test_golden.c)
 target_link_libraries(test_golden PRIVATE ccplot_golden)

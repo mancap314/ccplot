@@ -1,0 +1,97 @@
+/* SPDX-License-Identifier: MIT */
+#include "data/frame.h"
+#include "grammar/ldata.h"
+#include "grammar/plot.h"
+#include "test.h"
+
+#include <string.h>
+
+/* Evaluates a layer with the given layer mapping on a plot. */
+static int eval_layer(Plot *p, CcAes layer_map, cc_ldata *out, char *err)
+{
+    cc_layer l;
+    memset(&l, 0, sizeof l);
+    l.mapping = layer_map;
+    l.params = CC_LAYER_ARGS();
+    return cc_layer_compute_aesthetics(p->impl_, &l, out, err, 200);
+}
+
+static void test_groups_from_discrete_aesthetics(void)
+{
+    char err[200];
+    cc_ldata d;
+    Plot *p = ccplot(mtcars, aes("wt", "mpg"))->$$;
+
+    /* no discrete aesthetic: one implicit group */
+    REQUIRE(eval_layer(p, aes(), &d, err) == 0);
+    CHECK_EQ_INT(d.n, 32);
+    CHECK(d.no_group);
+    CHECK_EQ_INT(d.ngroups, 1);
+    CHECK_EQ_INT(d.aes[CC_A_X].kind, CC_VEC_NUM);
+    cc_ldata_free(&d);
+
+    /* colour = factor(cyl): 3 groups in level order */
+    REQUIRE(eval_layer(p, aes(.colour = "factor(cyl)"), &d, err) == 0);
+    CHECK(!d.no_group);
+    CHECK_EQ_INT(d.ngroups, 3);
+    CHECK_EQ_INT(d.group[0], 1);  /* Mazda RX4: 6 cyl */
+    CHECK_EQ_INT(d.group[2], 0);  /* Datsun 710: 4 cyl */
+    CHECK_EQ_INT(d.group[4], 2);  /* Hornet Sportabout: 8 cyl */
+    cc_ldata_free(&d);
+
+    /* explicit numeric group mapping */
+    REQUIRE(eval_layer(p, aes(.group = "gear"), &d, err) == 0);
+    CHECK_EQ_INT(d.ngroups, 3);
+    CHECK(!d.no_group);
+    cc_ldata_free(&d);
+
+    /* label is discrete but never defines groups */
+    DataFrame *named = df_new()->col_d("x", (double[]){ 1, 2 }, 2)
+                           ->col_s("lab", (const char *[]){ "a", "b" }, 2)->$$;
+    Plot *q = ccplot(named, aes("x", "x", .label = "lab"))->$$;
+    REQUIRE(eval_layer(q, aes(), &d, err) == 0);
+    CHECK(d.no_group);
+    CHECK_EQ_INT(d.aes[CC_A_LABEL].kind, CC_VEC_DISC);
+    cc_ldata_free(&d);
+    ccplot_free(q);
+    df_free(named);
+
+    /* errors name the aesthetic and the column */
+    CHECK_EQ_INT(eval_layer(p, aes(.y = "nope"), &d, err), -1);
+    CHECK_STR_EQ(err, "aes y = \"nope\": column \"nope\" not found in the data");
+    ccplot_free(p);
+}
+
+static void test_interaction_matches_dataframe_grouping(void)
+{
+    char err[200];
+    cc_ldata d;
+    Plot *p = ccplot(mpg, aes("displ", "hwy", .colour = "class", .shape = "drv"))->$$;
+    REQUIRE(eval_layer(p, aes(), &d, err) == 0);
+
+    /* cross-check with the independent data-frame implementation */
+    const CcDataFrame *df = p->impl_->data;
+    int cols[2] = { cc_df_find(df, "class"), cc_df_find(df, "drv") };
+    int ids[234];
+    int ng = cc_df_group_ids(df, cols, 2, ids);
+    CHECK_EQ_INT(d.ngroups, ng);
+    int same = 1;
+    for (int i = 0; i < 234; i++) same &= d.group[i] == ids[i];
+    CHECK(same);
+
+    /* inherit.aes = FALSE drops the plot mapping */
+    cc_layer l;
+    memset(&l, 0, sizeof l);
+    l.mapping = aes(.x = "cty");
+    l.params = CC_LAYER_ARGS(.inherit_aes = 0);
+    cc_ldata d2;
+    REQUIRE(cc_layer_compute_aesthetics(p->impl_, &l, &d2, err, sizeof err) == 0);
+    CHECK_EQ_INT(d2.aes[CC_A_Y].kind, CC_VEC_NONE);
+    CHECK(d2.no_group);
+    cc_ldata_free(&d2);
+    cc_ldata_free(&d);
+    ccplot_free(p);
+}
+
+TEST_MAIN(TEST_CASE(test_groups_from_discrete_aesthetics),
+          TEST_CASE(test_interaction_matches_dataframe_grouping))

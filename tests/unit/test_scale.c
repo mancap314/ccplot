@@ -195,6 +195,62 @@ static void test_extended_breaks(void)
     cc_scale_free(&s);
 }
 
+/* --- colour / fill --------------------------------------------------------- */
+
+static void hex(cc_rgba c, char b[10]) { cc_color_to_hex(c, b); }
+
+static void test_colour_scales(void)
+{
+    char b[10];
+    /* continuous default: "#132B43" -> "#56B1F7" in Lab; R gives #336A98 at 0.5 */
+    hex(cc_pal_gradient_default(0), b);   CHECK_STR_EQ(b, "#132B43");
+    hex(cc_pal_gradient_default(0.5), b); CHECK_STR_EQ(b, "#336A98");
+    hex(cc_pal_gradient_default(1), b);   CHECK_STR_EQ(b, "#56B1F7");
+
+    /* discrete: hue palette over the scale's levels, NA -> grey50 */
+    cc_scale s;
+    cc_scale_init(&s, CC_A_COLOUR);
+    s.kind = CC_SCALE_DISC;
+    cc_vec v;
+    disc_vec(&v, (const char *[]){ "4", "6", "8" }, 3, (int[]){ 1, 0, 2, -1 }, 4, 1);
+    REQUIRE(cc_scale_train_disc(&s, &v) == 0);
+    cc_ldata d;
+    memset(&d, 0, sizeof d);
+    d.n = 4;
+    d.aes[CC_A_COLOUR] = v;
+    char err[100];
+    REQUIRE(cc_scale_map(&s, &d, err, sizeof err) == 0);
+    hex(d.colour_v[0], b); CHECK_STR_EQ(b, "#00BA38");
+    hex(d.colour_v[1], b); CHECK_STR_EQ(b, "#F8766D");
+    hex(d.colour_v[2], b); CHECK_STR_EQ(b, "#619CFF");
+    hex(d.colour_v[3], b); CHECK_STR_EQ(b, "#7F7F7F");
+    cc_ldata_free(&d);
+    cc_scale_free(&s);
+
+    /* continuous fill: rescaled over the trained range */
+    cc_scale_init(&s, CC_A_FILL);
+    s.kind = CC_SCALE_CONT;
+    memset(&d, 0, sizeof d);
+    d.n = 3;
+    double *f = cc_ldata_set_num(&d, CC_A_FILL);
+    f[0] = 10, f[1] = 20, f[2] = 15;
+    cc_scale_train_num(&s, f, 3);
+    REQUIRE(cc_scale_map(&s, &d, err, sizeof err) == 0);
+    hex(d.fill_v[0], b); CHECK_STR_EQ(b, "#132B43");
+    hex(d.fill_v[1], b); CHECK_STR_EQ(b, "#56B1F7");
+    hex(d.fill_v[2], b); CHECK_STR_EQ(b, "#336A98");
+    /* a discrete value on a continuous scale is an error */
+    cc_scale ds;
+    cc_scale_init(&ds, CC_A_FILL);
+    ds.kind = CC_SCALE_DISC;
+    CHECK_EQ_INT(cc_scale_map(&ds, &d, err, sizeof err), -1);
+    CHECK(strstr(err, "continuous value supplied to the discrete fill scale") != NULL);
+    cc_ldata_free(&d);
+    cc_scale_free(&s);
+    cc_scale_free(&ds);
+}
+
 TEST_MAIN(TEST_CASE(test_continuous_expansion),
+          TEST_CASE(test_colour_scales),
           TEST_CASE(test_extended_breaks),
           TEST_CASE(test_discrete_scale))

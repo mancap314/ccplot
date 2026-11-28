@@ -51,6 +51,10 @@ else()
         $<$<BOOL:${CCPLOT_WERROR}>:-Werror>)
 endif()
 
+# --- Third-party (stb): SYSTEM include so our warning flags don't apply -----
+add_library(ccplot_stb INTERFACE)
+target_include_directories(ccplot_stb SYSTEM INTERFACE ${PROJECT_SOURCE_DIR}/third_party/stb)
+
 # --- Library ----------------------------------------------------------------
 file(GLOB_RECURSE CCPLOT_SOURCES CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/src/*.c)
 
@@ -59,7 +63,7 @@ add_library(ccplot::ccplot ALIAS ccplot)
 target_include_directories(ccplot
     PUBLIC  $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
     PRIVATE ${PROJECT_SOURCE_DIR}/src)
-target_link_libraries(ccplot PRIVATE ccplot_warnings)
+target_link_libraries(ccplot PRIVATE ccplot_warnings ccplot_stb)
 if(NOT MSVC)
     find_library(CCPLOT_LIBM m)
     if(CCPLOT_LIBM)

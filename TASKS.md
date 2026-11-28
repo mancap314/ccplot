@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 15 / 136 tasks done. Current phase: Phase 1 (Phase 0 complete).
+**Status:** 16 / 136 tasks done. Current phase: Phase 1 (Phase 0 complete).
 
 ---
 
@@ -25,7 +25,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [x] `Image` type (RGBA8), `image_new`, `image_free`, `image_save_png`
 - [x] `Canvas` with premultiplied internal buffer, clip-rect stack and affine transform
 - [x] Path builder: move, line, cubic, arc, close
-- [ ] Curve flattening with a tolerance
+- [x] Curve flattening with a tolerance
 - [ ] Coverage-accumulation scanline rasterizer (non-zero and even-odd)
 - [ ] Polygon fill with alpha compositing
 - [ ] Stroker: butt, round and square caps

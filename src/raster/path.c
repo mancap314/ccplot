@@ -151,3 +151,132 @@ void cc_path_polygon(CcPath *p, const cc_pt *pts, int n)
     for (int i = 1; i < n; i++) cc_path_line_to(p, pts[i].x, pts[i].y);
     cc_path_close(p);
 }
+
+/* ------------------------------------------------------------------------ */
+/* Polysets and flattening                                                   */
+/* ------------------------------------------------------------------------ */
+
+void cc_polyset_init(cc_polyset *s) { memset(s, 0, sizeof *s); }
+
+void cc_polyset_reset(cc_polyset *s)
+{
+    s->npts = 0;
+    s->ncont = 0;
+    s->oom = 0;
+}
+
+void cc_polyset_free(cc_polyset *s)
+{
+    free(s->pts);
+    free(s->starts);
+    free(s->closed);
+    cc_polyset_init(s);
+}
+
+/* Drops the last contour if it has no points. */
+static void drop_empty_last(cc_polyset *s)
+{
+    if (s->ncont > 0 && s->starts[s->ncont - 1] == s->npts) s->ncont--;
+}
+
+void cc_polyset_begin(cc_polyset *s)
+{
+    if (s->oom) return;
+    drop_empty_last(s);
+    int cap = s->cont_cap;
+    if (grow((void **)&s->starts, &cap, s->ncont + 1, sizeof(int))) { s->oom = 1; return; }
+    cap = s->cont_cap;
+    if (grow((void **)&s->closed, &cap, s->ncont + 1, 1)) { s->oom = 1; return; }
+    s->cont_cap = cap;
+    s->starts[s->ncont] = s->npts;
+    s->closed[s->ncont] = 0;
+    s->ncont++;
+}
+
+void cc_polyset_add(cc_polyset *s, cc_pt p)
+{
+    if (s->oom) return;
+    if (s->ncont == 0) cc_polyset_begin(s);
+    if (s->npts > s->starts[s->ncont - 1]) {
+        cc_pt q = s->pts[s->npts - 1];
+        if (q.x == p.x && q.y == p.y) return;
+    }
+    if (grow((void **)&s->pts, &s->pts_cap, s->npts + 1, sizeof(cc_pt))) { s->oom = 1; return; }
+    s->pts[s->npts++] = p;
+}
+
+void cc_polyset_set_closed(cc_polyset *s, int closed)
+{
+    if (s->ncont == 0) return;
+    int i = s->ncont - 1;
+    /* A closed contour does not repeat its first point at the end. */
+    if (closed) {
+        int st = s->starts[i];
+        while (s->npts - st > 1 && s->pts[s->npts - 1].x == s->pts[st].x &&
+               s->pts[s->npts - 1].y == s->pts[st].y)
+            s->npts--;
+    }
+    s->closed[i] = (unsigned char)(closed != 0);
+}
+
+static void flatten_cubic(cc_polyset *out, cc_pt p0, cc_pt p1, cc_pt p2, cc_pt p3, double tol)
+{
+    /* Wang's formula: n = ceil(sqrt(3*2/8 * L / tol)),
+     * L = max |p_i - 2 p_{i+1} + p_{i+2}|. */
+    double ax = p0.x - 2 * p1.x + p2.x, ay = p0.y - 2 * p1.y + p2.y;
+    double bx = p1.x - 2 * p2.x + p3.x, by = p1.y - 2 * p2.y + p3.y;
+    double L = sqrt(fmax(ax * ax + ay * ay, bx * bx + by * by));
+    int n = (int)ceil(sqrt(0.75 * L / tol));
+    if (n < 1) n = 1;
+    if (n > 512) n = 512;
+    for (int i = 1; i <= n; i++) {
+        double t = (double)i / n, u = 1 - t;
+        double b0 = u * u * u, b1 = 3 * u * u * t, b2 = 3 * u * t * t, b3 = t * t * t;
+        cc_pt q = { b0 * p0.x + b1 * p1.x + b2 * p2.x + b3 * p3.x,
+                    b0 * p0.y + b1 * p1.y + b2 * p2.y + b3 * p3.y };
+        if (i == n) q = p3; /* exact end point */
+        cc_polyset_add(out, q);
+    }
+}
+
+void cc_path_flatten(const CcPath *p, cc_affine m, double tol, cc_polyset *out)
+{
+    if (tol <= 0) tol = CC_FLATTEN_TOL;
+    int k = 0;
+    /* A contour starts only when something is drawn after a move, so a bare
+     * move (e.g. the implicit one after close) never yields a stray point. */
+    int open = 0;
+    cc_pt last = { 0, 0 };
+    for (int i = 0; i < p->nverbs; i++) {
+        cc_verb v = (cc_verb)p->verbs[i];
+        if ((v == CC_VERB_LINE || v == CC_VERB_CUBIC) && !open) {
+            cc_polyset_begin(out);
+            cc_polyset_add(out, last);
+            open = 1;
+        }
+        switch (v) {
+        case CC_VERB_MOVE:
+            last = cc_affine_apply(m, p->pts[k++]);
+            open = 0;
+            break;
+        case CC_VERB_LINE:
+            last = cc_affine_apply(m, p->pts[k++]);
+            cc_polyset_add(out, last);
+            break;
+        case CC_VERB_CUBIC: {
+            cc_pt c1 = cc_affine_apply(m, p->pts[k]);
+            cc_pt c2 = cc_affine_apply(m, p->pts[k + 1]);
+            cc_pt e = cc_affine_apply(m, p->pts[k + 2]);
+            k += 3;
+            flatten_cubic(out, last, c1, c2, e, tol);
+            last = e;
+            break;
+        }
+        case CC_VERB_CLOSE:
+            if (open) cc_polyset_set_closed(out, 1);
+            open = 0;
+            break;
+        }
+    }
+    drop_empty_last(out);
+}

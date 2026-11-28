@@ -115,7 +115,90 @@ static void test_rect_and_polygon(void)
     cc_path_free(&p);
 }
 
+static void test_flatten_rect_with_transform(void)
+{
+    CcPath p;
+    cc_polyset s;
+    cc_path_init(&p);
+    cc_polyset_init(&s);
+    cc_path_rect(&p, 1, 1, 2, 3);
+    cc_path_flatten(&p, cc_affine_scale(2, 2), CC_FLATTEN_TOL, &s);
+    REQUIRE(s.ncont == 1);
+    CHECK_EQ_INT(cc_polyset_contour_len(&s, 0), 4); /* no repeated start point */
+    CHECK_EQ_INT(s.closed[0], 1);
+    CHECK_NEAR(s.pts[2].x, 6, 0);
+    CHECK_NEAR(s.pts[2].y, 8, 0);
+    cc_polyset_free(&s);
+    cc_path_free(&p);
+}
+
+/* Max deviation of the flattened circle (vertices and segment midpoints)
+ * from the true circle stays within the tolerance. */
+static void test_flatten_circle_tolerance(void)
+{
+    CcPath p;
+    cc_polyset s;
+    cc_path_init(&p);
+    cc_polyset_init(&s);
+    const double r = 100, tol = 0.05;
+    cc_path_circle(&p, 0, 0, r);
+    cc_path_flatten(&p, cc_affine_identity(), tol, &s);
+    REQUIRE(s.ncont == 1);
+    int n = cc_polyset_contour_len(&s, 0);
+    CHECK(n > 40 && n < 400);
+    double maxdev = 0;
+    for (int i = 0; i < n; i++) {
+        cc_pt a = s.pts[i], b = s.pts[(i + 1) % n];
+        double dv = fabs(hypot(a.x, a.y) - r);
+        double dm = fabs(hypot(0.5 * (a.x + b.x), 0.5 * (a.y + b.y)) - r);
+        if (dv > maxdev) maxdev = dv;
+        if (dm > maxdev) maxdev = dm;
+    }
+    /* flattening tolerance + the 4-cubic circle approximation error (2.7e-4 r) */
+    CHECK(maxdev <= tol + 2.8e-4 * r);
+    cc_polyset_free(&s);
+    cc_path_free(&p);
+}
+
+static void test_flatten_degenerate_contours(void)
+{
+    CcPath p;
+    cc_polyset s;
+    cc_path_init(&p);
+    cc_polyset_init(&s);
+
+    cc_path_move_to(&p, 5, 5); /* bare move: no contour */
+    cc_path_flatten(&p, cc_affine_identity(), 0, &s);
+    CHECK_EQ_INT(s.ncont, 0);
+
+    cc_path_reset(&p);
+    cc_polyset_reset(&s);
+    cc_path_move_to(&p, 5, 5);
+    cc_path_line_to(&p, 5, 5); /* zero length: one 1-point contour (a dot) */
+    cc_path_move_to(&p, 0, 0);
+    cc_path_line_to(&p, 1, 0);
+    cc_path_line_to(&p, 2, 0);
+    cc_path_flatten(&p, cc_affine_identity(), 0, &s);
+    REQUIRE(s.ncont == 2);
+    CHECK_EQ_INT(cc_polyset_contour_len(&s, 0), 1);
+    CHECK_EQ_INT(cc_polyset_contour_len(&s, 1), 3);
+    CHECK_EQ_INT(s.closed[1], 0);
+
+    /* Closed shape followed by nothing: the implicit move adds no contour. */
+    cc_path_reset(&p);
+    cc_polyset_reset(&s);
+    cc_path_circle(&p, 0, 0, 1);
+    cc_path_rect(&p, 0, 0, 1, 1);
+    cc_path_flatten(&p, cc_affine_identity(), 0, &s);
+    CHECK_EQ_INT(s.ncont, 2);
+    cc_polyset_free(&s);
+    cc_path_free(&p);
+}
+
 TEST_MAIN(TEST_CASE(test_basic_verbs),
+          TEST_CASE(test_flatten_rect_with_transform),
+          TEST_CASE(test_flatten_circle_tolerance),
+          TEST_CASE(test_flatten_degenerate_contours),
           TEST_CASE(test_consecutive_moves_collapse),
           TEST_CASE(test_line_without_current_point),
           TEST_CASE(test_quad_is_degree_elevated),

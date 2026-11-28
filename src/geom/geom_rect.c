@@ -107,6 +107,18 @@ const cc_geom CC_GEOM_COL = {
     .def = BAR_DEFAULTS,
 };
 
+/* geom_histogram: GeomBar with stat_bin (bar widths are the bin widths) */
+const cc_geom CC_GEOM_HISTOGRAM = {
+    .name = "histogram",
+    .stat = &CC_STAT_BIN,
+    .position = &CC_POS_STACK,
+    .required = { CC_A_X, CC_A_Y },
+    .nrequired = 2,
+    .setup_data = setup_bar,
+    .draw = draw_rect,
+    .def = BAR_DEFAULTS,
+};
+
 const cc_geom CC_GEOM_BAR = {
     .name = "bar",
     .stat = &CC_STAT_COUNT,

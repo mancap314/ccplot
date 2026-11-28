@@ -87,5 +87,6 @@ extern const cc_geom CC_GEOM_PATH;
 extern const cc_geom CC_GEOM_LINE;
 extern const cc_geom CC_GEOM_COL;
 extern const cc_geom CC_GEOM_BAR;
+extern const cc_geom CC_GEOM_HISTOGRAM;
 
 #endif /* CC_GEOM_GEOM_H */

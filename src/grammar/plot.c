@@ -90,6 +90,7 @@ static CcPlot *impl_geom_line_(CcLayerArgs a);
 static CcPlot *impl_geom_path_(CcLayerArgs a);
 static CcPlot *impl_geom_col_(CcLayerArgs a);
 static CcPlot *impl_geom_bar_(CcLayerArgs a);
+static CcPlot *impl_geom_histogram_(CcLayerArgs a);
 static CcImage *impl_render(int width, int height);
 static CcImage *impl_render_dpi(int width, int height, double dpi);
 
@@ -217,6 +218,7 @@ static CcPlot *impl_geom_line_(CcLayerArgs a) { return add_geom(&CC_GEOM_LINE, a
 static CcPlot *impl_geom_path_(CcLayerArgs a) { return add_geom(&CC_GEOM_PATH, a); }
 static CcPlot *impl_geom_col_(CcLayerArgs a) { return add_geom(&CC_GEOM_COL, a); }
 static CcPlot *impl_geom_bar_(CcLayerArgs a) { return add_geom(&CC_GEOM_BAR, a); }
+static CcPlot *impl_geom_histogram_(CcLayerArgs a) { return add_geom(&CC_GEOM_HISTOGRAM, a); }
 
 /* ------------------------------------------------------------------------ */
 /* Rendering                                                                 */

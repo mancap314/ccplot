@@ -77,6 +77,19 @@ static void test_geom_col_bar(void)
     df_free(df);
 }
 
+static void test_geom_histogram(void)
+{
+    ccplot_clear_error();
+    golden_plot("geom_histogram_hwy",
+                ccplot(mpg, aes("hwy"))->geom_histogram(.binwidth = 2)->render(400, 300));
+    /* default 30 bins, stacked by fill, white borders */
+    golden_plot("geom_histogram_stacked",
+                ccplot(mpg, aes("displ", .fill = "drv"))
+                    ->geom_histogram(.colour = "white", .linewidth = 0.2)
+                    ->render(480, 360));
+}
+
 TEST_MAIN(TEST_CASE(test_geom_point),
+          TEST_CASE(test_geom_histogram),
           TEST_CASE(test_geom_col_bar),
           TEST_CASE(test_geom_line_path))

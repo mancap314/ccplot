@@ -3,6 +3,7 @@
 #include "geom/geom.h"
 #include "grammar/build.h"
 #include "layout/gtable.h"
+#include "layout/legend.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -229,20 +230,44 @@ CcImage *cc_plot_render(const cc_plot_impl *p, int width, int height, double dpi
     const char *xt = p->aes_label[CC_A_X] ? p->aes_label[CC_A_X] : (b.title[CC_A_X] ? b.title[CC_A_X] : "x");
     const char *yt = p->aes_label[CC_A_Y] ? p->aes_label[CC_A_Y] : (b.title[CC_A_Y] ? b.title[CC_A_Y] : "y");
 
+    /* --- legends ----------------------------------------------------------- */
+    cc_legend legends[CC_LEGEND_MAX];
+    int nleg = th->legend_position == CC_LEGEND_NONE ? 0 : cc_legends_build(p, &b, legends, CC_LEGEND_MAX);
+    int lpos = th->legend_position;
+    int horiz = lpos == CC_LEGEND_TOP || lpos == CC_LEGEND_BOTTOM;
+    if (th->legend_direction) horiz = th->legend_direction == 2;
+    cc_size lsz[CC_LEGEND_MAX], block = { 0, 0 };
+    double lspacing = th->legend_spacing * pt, lbox = th->legend_box_spacing * pt;
+    for (int i = 0; i < nleg; i++) {
+        lsz[i] = cc_legend_measure(fs, th, p, &b, &legends[i], dpi, horiz);
+        if (lpos == CC_LEGEND_TOP || lpos == CC_LEGEND_BOTTOM) { /* side by side */
+            block.w += lsz[i].w + (i ? lspacing : 0);
+            block.h = fmax(block.h, lsz[i].h);
+        } else { /* stacked */
+            block.h += lsz[i].h + (i ? lspacing : 0);
+            block.w = fmax(block.w, lsz[i].w);
+        }
+    }
+    int have_leg = nleg > 0 && lpos != CC_LEGEND_INSIDE;
+
     /* --- layout table ------------------------------------------------------ */
     cc_gtable g;
     cc_gt_init(&g);
     int c_ml = cc_gt_add_col(&g, th->plot_margin[3] * pt);
+    int c_legl = cc_gt_add_col(&g, have_leg && lpos == CC_LEGEND_LEFT ? block.w + lbox : 0);
     int c_ytitle = cc_gt_add_col(&g, cc_text_cell(fs, &r.axis_title_y, yt, pt).w);
     int c_yaxis = cc_gt_add_col(&g, y_axis_width(fs, &r, &b.yb, pt, ndy));
     int c_panel = cc_gt_add_null_col(&g, 1);
+    int c_legr = cc_gt_add_col(&g, have_leg && lpos == CC_LEGEND_RIGHT ? block.w + lbox : 0);
     int c_mr = cc_gt_add_col(&g, th->plot_margin[1] * pt);
     int r_mt = cc_gt_add_row(&g, th->plot_margin[0] * pt);
     int r_title = cc_gt_add_row(&g, cc_text_cell(fs, &r.title, title, pt).h);
     int r_sub = cc_gt_add_row(&g, cc_text_cell(fs, &r.subtitle, subtitle, pt).h);
+    int r_legt = cc_gt_add_row(&g, have_leg && lpos == CC_LEGEND_TOP ? block.h + lbox : 0);
     int r_panel = cc_gt_add_null_row(&g, 1);
     int r_xaxis = cc_gt_add_row(&g, x_axis_height(fs, &r, &b.xb, pt, ndx));
     int r_xtitle = cc_gt_add_row(&g, cc_text_cell(fs, &r.axis_title_x, xt, pt).h);
+    int r_legb = cc_gt_add_row(&g, have_leg && lpos == CC_LEGEND_BOTTOM ? block.h + lbox : 0);
     int r_cap = cc_gt_add_row(&g, cc_text_cell(fs, &r.caption, caption, pt).h);
     int r_mb = cc_gt_add_row(&g, th->plot_margin[2] * pt);
     (void)c_ml; (void)c_mr; (void)r_mt; (void)r_mb;
@@ -290,6 +315,41 @@ CcImage *cc_plot_render(const cc_plot_impl *p, int width, int height, double dpi
     cc_text_in_cell(cv, fs, &r.title, title, pt, cc_gt_cell(&g, r_title, tl, r_title, c_panel));
     cc_text_in_cell(cv, fs, &r.subtitle, subtitle, pt, cc_gt_cell(&g, r_sub, tl, r_sub, c_panel));
     cc_text_in_cell(cv, fs, &r.caption, caption, pt, cc_gt_cell(&g, r_cap, tl, r_cap, c_panel));
+
+    /* --- legends ------------------------------------------------------------ */
+    if (nleg > 0) {
+        double bx = 0, by = 0, pcx = 0.5 * (panel.x0 + panel.x1), pcy = 0.5 * (panel.y0 + panel.y1);
+        switch (lpos) {
+        case CC_LEGEND_RIGHT:
+            bx = cc_gt_cell(&g, r_panel, c_legr, r_panel, c_legr).x0 + lbox;
+            by = pcy - block.h / 2;
+            break;
+        case CC_LEGEND_LEFT:
+            bx = cc_gt_cell(&g, r_panel, c_legl, r_panel, c_legl).x0;
+            by = pcy - block.h / 2;
+            break;
+        case CC_LEGEND_TOP:
+            bx = pcx - block.w / 2;
+            by = cc_gt_cell(&g, r_legt, c_panel, r_legt, c_panel).y0;
+            break;
+        case CC_LEGEND_BOTTOM:
+            bx = pcx - block.w / 2;
+            by = cc_gt_cell(&g, r_legb, c_panel, r_legb, c_panel).y0 + lbox;
+            break;
+        default: { /* inside: justification follows the position */
+            double fx = th->legend_inside[0], fy = th->legend_inside[1];
+            bx = panel.x0 + fx * (panel.x1 - panel.x0) - fx * block.w;
+            by = panel.y1 - fy * (panel.y1 - panel.y0) - (1 - fy) * block.h;
+            break;
+        }
+        }
+        for (int i = 0; i < nleg; i++) {
+            cc_box lb = { bx, by, bx + lsz[i].w, by + lsz[i].h };
+            cc_legend_draw(&ctx, th, p, &b, &legends[i], lb, horiz);
+            if (lpos == CC_LEGEND_TOP || lpos == CC_LEGEND_BOTTOM) bx += lsz[i].w + lspacing;
+            else by += lsz[i].h + lspacing;
+        }
+    }
 
     img = cc_canvas_to_image(cv);
     if (!img) snprintf(err, errsz, "render(): out of memory");

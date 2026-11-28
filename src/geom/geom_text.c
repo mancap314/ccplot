@@ -73,6 +73,7 @@ const cc_geom CC_GEOM_TEXT = {
     .nrequired = 2,
     .setup_data = setup_text,
     .draw = draw_text,
+    .draw_key = cc_draw_key_text,
     .def = { .colour = "black", .fill = "NA", .linetype = "solid", .size = 3.88,
              .linewidth = NAN, .alpha = NAN, .shape = NAN, .stroke = NAN },
 };

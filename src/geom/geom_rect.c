@@ -104,6 +104,7 @@ const cc_geom CC_GEOM_COL = {
     .nrequired = 2,
     .setup_data = setup_bar,
     .draw = draw_rect,
+    .draw_key = cc_draw_key_polygon,
     .def = BAR_DEFAULTS,
 };
 
@@ -116,6 +117,7 @@ const cc_geom CC_GEOM_HISTOGRAM = {
     .nrequired = 2,
     .setup_data = setup_bar,
     .draw = draw_rect,
+    .draw_key = cc_draw_key_polygon,
     .def = BAR_DEFAULTS,
 };
 
@@ -127,5 +129,6 @@ const cc_geom CC_GEOM_BAR = {
     .nrequired = 2,
     .setup_data = setup_bar,
     .draw = draw_rect,
+    .draw_key = cc_draw_key_polygon,
     .def = BAR_DEFAULTS,
 };

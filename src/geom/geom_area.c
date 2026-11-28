@@ -110,6 +110,7 @@ const cc_geom CC_GEOM_AREA = {
     .nrequired = 2,
     .setup_data = setup_area,
     .draw = draw_area,
+    .draw_key = cc_draw_key_rect,
     .def = { .colour = "NA", .fill = "grey20", .linetype = "solid", .size = NAN,
              .linewidth = 0.5, .alpha = NAN, .shape = NAN, .stroke = NAN },
 };

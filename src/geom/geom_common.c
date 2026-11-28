@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "geom/geom.h"
+#include "raster/shapes.h"
 #include "raster/stroke.h"
 
 #include <math.h>
@@ -92,4 +93,101 @@ void cc_draw_polyline(CcCanvas *cv, const double *x, const double *y, int n, cc_
     }
     cc_canvas_stroke_path(cv, &p, &st, col);
     cc_path_free(&p);
+}
+
+/* ------------------------------------------------------------------------ */
+/* Legend keys (ggplot2's draw_key_*)                                        */
+/* ------------------------------------------------------------------------ */
+
+cc_key_data cc_geom_key_defaults(const cc_layer *l)
+{
+    cc_ldata none;
+    memset(&none, 0, sizeof none);
+    cc_key_data k;
+    memset(&k, 0, sizeof k);
+    k.colour = cc_geom_colour(&none, l, 0);
+    k.fill = cc_geom_fill(&none, l, 0);
+    k.size = cc_geom_size(&none, l, 0);
+    k.alpha = cc_geom_alpha(&none, l, 0);
+    k.shape = cc_geom_shape(&none, l, 0);
+    k.stroke = cc_geom_stroke(l);
+    k.linewidth = cc_geom_linewidth(&none, l, 0);
+    k.linetype = cc_geom_linetype(&none, l, 0);
+    k.label = "a";
+    k.face = CC_FACE_PLAIN;
+    return k;
+}
+
+void cc_draw_key_point(const cc_draw_ctx *c, const cc_key_data *k, double x0, double y0, double x1, double y1)
+{
+    if (!(k->shape == k->shape) || !(k->size == k->size)) return;
+    double st = k->stroke == k->stroke ? k->stroke : 0.5;
+    cc_canvas_point(c->cv, (int)k->shape, 0.5 * (x0 + x1), 0.5 * (y0 + y1),
+                    cc_pt_px(c, k->size * CC_PT + st * CC_STROKE / 2), cc_lwd_px(c, st * CC_STROKE / 2),
+                    cc_with_alpha(k->colour, k->alpha), cc_with_alpha(k->fill, k->alpha));
+}
+
+void cc_draw_key_path(const cc_draw_ctx *c, const cc_key_data *k, double x0, double y0, double x1, double y1)
+{
+    double y = 0.5 * (y0 + y1), w = x1 - x0;
+    double xs[2] = { x0 + 0.1 * w, x0 + 0.9 * w }, ys[2] = { y, y };
+    double lwv = k->linewidth == k->linewidth ? k->linewidth : 0.5;
+    cc_draw_polyline(c->cv, xs, ys, 2, cc_with_alpha(k->colour, k->alpha), cc_lwd_px(c, lwv * CC_PT),
+                     k->linetype, 0);
+}
+
+void cc_draw_key_vline(const cc_draw_ctx *c, const cc_key_data *k, double x0, double y0, double x1, double y1)
+{
+    double x = 0.5 * (x0 + x1), h = y1 - y0;
+    double xs[2] = { x, x }, ys[2] = { y0 + 0.1 * h, y0 + 0.9 * h };
+    double lwv = k->linewidth == k->linewidth ? k->linewidth : 0.5;
+    cc_draw_polyline(c->cv, xs, ys, 2, cc_with_alpha(k->colour, k->alpha), cc_lwd_px(c, lwv * CC_PT),
+                     k->linetype, 0);
+}
+
+void cc_draw_key_abline(const cc_draw_ctx *c, const cc_key_data *k, double x0, double y0, double x1, double y1)
+{
+    double xs[2] = { x0, x1 }, ys[2] = { y1, y0 };
+    double lwv = k->linewidth == k->linewidth ? k->linewidth : 0.5;
+    cc_draw_polyline(c->cv, xs, ys, 2, cc_with_alpha(k->colour, k->alpha), cc_lwd_px(c, lwv * CC_PT),
+                     k->linetype, 0);
+}
+
+/* draw_key_polygon: a rectangle inset by the line width (in mm). */
+void cc_draw_key_polygon(const cc_draw_ctx *c, const cc_key_data *k, double x0, double y0, double x1, double y1)
+{
+    double lwv = k->linewidth == k->linewidth ? k->linewidth : 0.5;
+    double inset = 0.5 * lwv / 25.4 * c->dpi; /* unit(lwd, "mm") off the full size */
+    cc_rgba fill = cc_with_alpha(k->fill, k->alpha);
+    CcPath p;
+    cc_path_init(&p);
+    cc_path_rect(&p, x0 + inset, y0 + inset, x1 - x0 - 2 * inset, y1 - y0 - 2 * inset);
+    if (fill.a > 0) cc_canvas_fill_path(c->cv, &p, CC_FILL_NONZERO, fill);
+    if (k->colour.a > 0 && lwv > 0) {
+        cc_stroke_style st = cc_stroke_style_default(cc_lwd_px(c, lwv * CC_PT));
+        st.join = CC_JOIN_MITER;
+        if (!k->linetype || cc_stroke_set_linetype(&st, k->linetype) != 1)
+            cc_canvas_stroke_path(c->cv, &p, &st, k->colour);
+    }
+    cc_path_free(&p);
+}
+
+/* draw_key_rect: the whole key filled with fill (or colour), no border. */
+void cc_draw_key_rect(const cc_draw_ctx *c, const cc_key_data *k, double x0, double y0, double x1, double y1)
+{
+    cc_rgba f = k->fill.a > 0 ? k->fill : k->colour;
+    f = cc_with_alpha(f, k->alpha);
+    if (f.a <= 0) return;
+    CcPath p;
+    cc_path_init(&p);
+    cc_path_rect(&p, x0, y0, x1 - x0, y1 - y0);
+    cc_canvas_fill_path(c->cv, &p, CC_FILL_NONZERO, f);
+    cc_path_free(&p);
+}
+
+void cc_draw_key_text(const cc_draw_ctx *c, const cc_key_data *k, double x0, double y0, double x1, double y1)
+{
+    double size = k->size == k->size ? k->size : 3.88;
+    cc_canvas_text(c->cv, c->fs, k->face, cc_pt_px(c, size * CC_PT), 1.2, k->label ? k->label : "a",
+                   0.5 * (x0 + x1), 0.5 * (y0 + y1), 0.5, 0.5, 0, cc_with_alpha(k->colour, k->alpha));
 }

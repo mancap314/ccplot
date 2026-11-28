@@ -46,6 +46,15 @@ typedef struct {
     double size, linewidth, alpha, shape, stroke;
 } cc_geom_defaults;
 
+/* Aesthetics of one legend key (ggplot2's draw_key_*() data). */
+typedef struct {
+    cc_rgba colour, fill;
+    double size, alpha, shape, stroke, linewidth;
+    const char *linetype;
+    const char *label;          /* draw_key_text */
+    cc_font_face face;
+} cc_key_data;
+
 typedef struct cc_geom {
     const char *name;
     const cc_stat *stat;          /* default stat */
@@ -58,6 +67,9 @@ typedef struct cc_geom {
     /* Prepares data before the position adjustment. Optional. */
     int (*setup_data)(cc_ldata *d, const cc_layer *l, char *err, size_t errsz);
     void (*draw)(const cc_draw_ctx *ctx, const cc_ldata *d, const cc_layer *l);
+    /* Draws one legend key glyph in box (x0, y0)-(x1, y1), device px. */
+    void (*draw_key)(const cc_draw_ctx *ctx, const cc_key_data *k, double x0, double y0, double x1,
+                     double y1);
     cc_geom_defaults def;
 } cc_geom;
 
@@ -79,6 +91,18 @@ cc_rgba cc_with_alpha(cc_rgba c, double alpha);
  * `lwd_px` is the width in pixels; NULL/"solid" linetype is solid. */
 void cc_draw_polyline(CcCanvas *cv, const double *x, const double *y, int n, cc_rgba col,
                       double lwd_px, const char *linetype, int round_ends);
+
+/* Key data from the layer's constants and the geom's defaults. */
+cc_key_data cc_geom_key_defaults(const cc_layer *l);
+
+/* ggplot2's draw_key_point / path / polygon / rect / text / vline / abline. */
+void cc_draw_key_point(const cc_draw_ctx *c, const cc_key_data *k, double x0, double y0, double x1, double y1);
+void cc_draw_key_path(const cc_draw_ctx *c, const cc_key_data *k, double x0, double y0, double x1, double y1);
+void cc_draw_key_polygon(const cc_draw_ctx *c, const cc_key_data *k, double x0, double y0, double x1, double y1);
+void cc_draw_key_rect(const cc_draw_ctx *c, const cc_key_data *k, double x0, double y0, double x1, double y1);
+void cc_draw_key_text(const cc_draw_ctx *c, const cc_key_data *k, double x0, double y0, double x1, double y1);
+void cc_draw_key_vline(const cc_draw_ctx *c, const cc_key_data *k, double x0, double y0, double x1, double y1);
+void cc_draw_key_abline(const cc_draw_ctx *c, const cc_key_data *k, double x0, double y0, double x1, double y1);
 
 /* Looks a geom up by name ("point", "line", ...); NULL if unknown. */
 const cc_geom *cc_geom_find(const char *name);

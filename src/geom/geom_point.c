@@ -34,6 +34,7 @@ const cc_geom CC_GEOM_POINT = {
     .required = { CC_A_X, CC_A_Y },
     .nrequired = 2,
     .draw = draw_point,
+    .draw_key = cc_draw_key_point,
     .def = { .colour = "black", .fill = "NA", .linetype = "solid", .size = 1.5,
              .linewidth = 0.5, .alpha = NAN, .shape = 19, .stroke = 0.5 },
 };

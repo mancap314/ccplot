@@ -117,6 +117,7 @@ const cc_geom CC_GEOM_PATH = {
     .required = { CC_A_X, CC_A_Y },
     .nrequired = 2,
     .draw = draw_path,
+    .draw_key = cc_draw_key_path,
     .def = PATH_DEFAULTS,
 };
 
@@ -128,5 +129,6 @@ const cc_geom CC_GEOM_LINE = {
     .nrequired = 2,
     .setup_data = setup_line,
     .draw = draw_path,
+    .draw_key = cc_draw_key_path,
     .def = PATH_DEFAULTS,
 };

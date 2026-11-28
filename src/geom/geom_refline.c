@@ -98,17 +98,17 @@ static void draw_abline(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer 
 const cc_geom CC_GEOM_HLINE = {
     .name = "hline", .stat = &CC_STAT_IDENTITY, .position = &CC_POS_IDENTITY,
     .required = { CC_A_YINTERCEPT }, .nrequired = 1, .no_inherit = 1,
-    .params_data = hline_params, .draw = draw_hline, .def = REFLINE_DEFAULTS,
+    .params_data = hline_params, .draw = draw_hline, .draw_key = cc_draw_key_path, .def = REFLINE_DEFAULTS,
 };
 
 const cc_geom CC_GEOM_VLINE = {
     .name = "vline", .stat = &CC_STAT_IDENTITY, .position = &CC_POS_IDENTITY,
     .required = { CC_A_XINTERCEPT }, .nrequired = 1, .no_inherit = 1,
-    .params_data = vline_params, .draw = draw_vline, .def = REFLINE_DEFAULTS,
+    .params_data = vline_params, .draw = draw_vline, .draw_key = cc_draw_key_vline, .def = REFLINE_DEFAULTS,
 };
 
 const cc_geom CC_GEOM_ABLINE = {
     .name = "abline", .stat = &CC_STAT_IDENTITY, .position = &CC_POS_IDENTITY,
     .nrequired = 0, .no_inherit = 1,
-    .params_data = abline_params, .draw = draw_abline, .def = REFLINE_DEFAULTS,
+    .params_data = abline_params, .draw = draw_abline, .draw_key = cc_draw_key_abline, .def = REFLINE_DEFAULTS,
 };

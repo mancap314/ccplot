@@ -48,4 +48,45 @@ static void test_elements(void)
     CHECK(cc_theme_line(&t, CC_EL_AXIS_LINE_X).blank);
 }
 
-TEST_MAIN(TEST_CASE(test_elements))
+static void test_inheritance_and_base_size(void)
+{
+    cc_theme t;
+    char b[10];
+    cc_theme_grey(&t, 11, CC_NA, CC_NA);
+    /* axis.text.x <- axis.text (rel 0.8, grey30) <- text (11) */
+    cc_text_el ax = cc_theme_text(&t, CC_EL_AXIS_TEXT_X);
+    CHECK_NEAR(ax.size, 8.8, 1e-12);
+    hex(ax.colour, b); CHECK_STR_EQ(b, "#4D4D4D");
+    CHECK_NEAR(ax.vjust, 1, 0);
+    CHECK_NEAR(ax.hjust, 0.5, 0);           /* from text */
+    CHECK_NEAR(ax.margin[0], 2.2, 1e-12);   /* 0.8 * half_line / 2 */
+    CHECK_EQ_INT(ax.face, CC_FACE_PLAIN);
+    /* panel.grid.minor.x <- minor (rel 0.5) <- panel.grid (white) <- line */
+    cc_line_el mg = cc_theme_line(&t, CC_EL_PANEL_GRID_MINOR_X);
+    CHECK_NEAR(mg.linewidth, 0.25, 1e-12);
+    hex(mg.colour, b); CHECK_STR_EQ(b, "#FFFFFF");
+    /* nested rel(): a rel(0.5) child of rel(0.8) text */
+    t.el[CC_EL_AXIS_TEXT_X].size = 0.5;
+    t.el[CC_EL_AXIS_TEXT_X].size_rel = 1;
+    t.el[CC_EL_AXIS_TEXT_X].set |= CC_P_SIZE;
+    CHECK_NEAR(cc_theme_text(&t, CC_EL_AXIS_TEXT_X).size, 4.4, 1e-12);
+    /* an absolute size cuts the chain */
+    t.el[CC_EL_AXIS_TEXT_X].size = 9;
+    t.el[CC_EL_AXIS_TEXT_X].size_rel = 0;
+    CHECK_NEAR(cc_theme_text(&t, CC_EL_AXIS_TEXT_X).size, 9, 0);
+
+    /* base_size scales everything relative; base_line_size the lines */
+    cc_theme_grey(&t, 16, 1, CC_NA);
+    CHECK_NEAR(cc_theme_text(&t, CC_EL_AXIS_TEXT_Y).size, 12.8, 1e-12);
+    CHECK_NEAR(cc_theme_text(&t, CC_EL_PLOT_TITLE).size, 19.2, 1e-12);
+    cc_text_el ay = cc_theme_text(&t, CC_EL_AXIS_TEXT_Y);
+    CHECK_NEAR(ay.margin[1], 3.2, 1e-12);
+    CHECK_NEAR(cc_theme_line(&t, CC_EL_PANEL_GRID_MAJOR).linewidth, 1, 0);
+    CHECK_NEAR(cc_theme_line(&t, CC_EL_PANEL_GRID_MINOR).linewidth, 0.5, 0);
+    CHECK_NEAR(cc_theme_rect(&t, CC_EL_RECT).linewidth, 16.0 / 22, 1e-12);
+    CHECK_NEAR(t.axis_ticks_length, 4, 0);
+    CHECK_NEAR(t.plot_margin[0], 8, 0);
+}
+
+TEST_MAIN(TEST_CASE(test_elements),
+          TEST_CASE(test_inheritance_and_base_size))

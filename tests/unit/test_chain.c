@@ -10,12 +10,24 @@
 
 typedef struct Counter Counter;
 
+/* Optional/named arguments for ->scale(): value = value * mul + add.
+ * mul = 0 means the default, 1. */
+typedef struct {
+    int _cc;
+    int mul;
+    int add;
+    const char *label;
+} CounterScaleArgs;
+#define scale(...) scale_(CC_ARGS(CounterScaleArgs, __VA_ARGS__))
+static const char *last_label;
+
 /* Trapped methods: M(return type, name, (params), value returned by the trap) */
 #define COUNTER_METHODS(M)                                                     \
     M(Counter *, keep, (void), &counter_sink)                                  \
     M(Counter *, add, (int k), &counter_sink)                                  \
     M(Counter *, div, (int k), &counter_sink)                                  \
-    M(int, get, (void), -1)
+    M(int, get, (void), -1)                                                    \
+    M(Counter *, scale_, (CounterScaleArgs a), &counter_sink)
 
 struct Counter {
     CcObj obj;
@@ -62,6 +74,14 @@ static Counter *impl_div(int k)
     return self;
 }
 static int impl_get(void) { return self_()->value; }
+static Counter *impl_scale_(CounterScaleArgs a)
+{
+    Counter *self = self_();
+    if (cc_obj_failed(&self->obj)) return self;
+    self->value = self->value * (a.mul ? a.mul : 1) + a.add;
+    last_label = a.label;
+    return self;
+}
 static Counter *m_bind(Counter *self) { return (Counter *)cc_obj_bind(&self->obj); }
 
 static const CounterMethods counter_live = { COUNTER_METHODS(CC_LIVE_ENTRY) };
@@ -79,8 +99,8 @@ static Counter counter_sink = {
 };
 
 /* the method block must be laid out exactly like CounterMethods */
-_Static_assert(offsetof(Counter, get) - offsetof(Counter, keep) ==
-                   offsetof(CounterMethods, get),
+_Static_assert(offsetof(Counter, scale_) - offsetof(Counter, keep) ==
+                   offsetof(CounterMethods, scale_),
                "Counter method block layout");
 
 static Counter *counter_new(int v)
@@ -261,7 +281,29 @@ static void test_wrong_self_is_trapped(void)
     CHECK(ccplot_failed(&counter_sink));
 }
 
+static void test_named_arguments(void)
+{
+    Counter *c = counter_new(2)->$$;
+    c->scale();                          /* all defaults: x * 1 + 0 */
+    CHECK_EQ_INT(c->value, 2);
+    c->scale(3);                         /* positional: mul */
+    CHECK_EQ_INT(c->value, 6);
+    c->scale(.add = 4);                  /* named only */
+    CHECK_EQ_INT(c->value, 10);
+    c->scale(2, 1);                      /* two positional */
+    CHECK_EQ_INT(c->value, 21);
+    c->scale(1, .label = "lbl", .add = -1); /* positional then named, any order */
+    CHECK_EQ_INT(c->value, 20);
+    CHECK_STR_EQ(last_label, "lbl");
+    /* positional values that contain commas inside braces still work */
+    int k = ((int[]){ 5, 6 })[1];
+    c->scale(.add = ((int[]){ 0, k })[1]);
+    CHECK_EQ_INT(c->value, 26);
+    cc_obj_release(&c->obj);
+}
+
 TEST_MAIN(TEST_CASE(test_self_stack),
+          TEST_CASE(test_named_arguments),
           TEST_CASE(test_wrong_self_is_trapped),
           TEST_CASE(test_sticky_errors),
           TEST_CASE(test_refcount_and_ephemeral),

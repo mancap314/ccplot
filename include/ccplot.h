@@ -51,6 +51,23 @@ typedef struct CcObj {
 #define cc_bind(obj) ((obj)->bind(obj))
 
 /*
+ * Optional and named arguments. Each method or function that takes options
+ * has an argument struct whose first member is `int _cc;`, and a macro that
+ * wraps its arguments in a compound literal:
+ *
+ *   #define geom_point(...) geom_point_(CC_ARGS(CcGeomPointArgs, __VA_ARGS__))
+ *
+ * so all of these work, much like R's arguments:
+ *   ->geom_point()                         all defaults (zero means "default")
+ *   ->geom_point(.size = 3, .alpha = 0.5)  named
+ *   aes("wt", "mpg", .colour = "cyl")      positional first, then named
+ * After the `._cc = 0` designator, positional values fill the members that
+ * follow `_cc`, in order. The leading designator keeps the initializer list
+ * non-empty, so an empty call is valid C11.
+ */
+#define CC_ARGS(Type, ...) ((Type){ ._cc = 0, __VA_ARGS__ })
+
+/*
  * Errors are sticky. A chain cannot stop halfway, so a failing method marks
  * its object as failed and records a message. Later methods on that object do
  * nothing, and functions producing a result (render, ...) return NULL. The

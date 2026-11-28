@@ -284,7 +284,132 @@ static void test_golden_joins(void)
     cc_canvas_free(cv);
 }
 
+static void test_linetype_parsing(void)
+{
+    cc_stroke_style st = cc_stroke_style_default(2);
+    CHECK_EQ_INT(cc_stroke_set_linetype(&st, "dashed"), 0);
+    CHECK_EQ_INT(st.ndash, 2);
+    CHECK_NEAR(st.dashes[0], 8, 0);
+    CHECK_NEAR(st.dashes[1], 8, 0);
+    CHECK_EQ_INT(cc_stroke_set_linetype(&st, "4"), 0); /* "4" = dotdash */
+    CHECK_EQ_INT(st.ndash, 4);
+    CHECK_NEAR(st.dashes[2], 8, 0);
+    st.width = 0.5; /* unit is at least 1 */
+    CHECK_EQ_INT(cc_stroke_set_linetype(&st, "F5"), 0);
+    CHECK_NEAR(st.dashes[0], 15, 0);
+    CHECK_NEAR(st.dashes[1], 5, 0);
+    CHECK_EQ_INT(cc_stroke_set_linetype(&st, "solid"), 0);
+    CHECK_EQ_INT(st.ndash, 0);
+    CHECK_EQ_INT(cc_stroke_set_linetype(&st, "blank"), 1);
+    CHECK_EQ_INT(cc_stroke_set_linetype(&st, "0"), 1);
+    CHECK_EQ_INT(cc_stroke_set_linetype(&st, "4x"), -1);
+    CHECK_EQ_INT(cc_stroke_set_linetype(&st, "123"), -1);  /* odd length */
+    CHECK_EQ_INT(cc_stroke_set_linetype(&st, "40"), -1);   /* zero digit */
+    CHECK_EQ_INT(st.ndash, 0);
+}
+
+static double contour_length(const cc_polyset *s, int c)
+{
+    const cc_pt *p = s->pts + s->starts[c];
+    int n = cc_polyset_contour_len(s, c);
+    double L = 0;
+    for (int i = 0; i + 1 < n; i++) L += hypot(p[i + 1].x - p[i].x, p[i + 1].y - p[i].y);
+    return L;
+}
+
+static void test_dash_geometry(void)
+{
+    cc_polyset s, d;
+    cc_polyset_init(&s);
+    cc_polyset_init(&d);
+    /* polyline of total length 100 with a vertex at 37 */
+    cc_polyset_begin(&s);
+    cc_polyset_add(&s, (cc_pt){ 0, 0 });
+    cc_polyset_add(&s, (cc_pt){ 37, 0 });
+    cc_polyset_add(&s, (cc_pt){ 37, 63 });
+    double pat[2] = { 10, 5 };
+    cc_dash_polyset(&s, pat, 2, 0, &d);
+    CHECK_EQ_INT(d.ncont, 7); /* dashes start at 0, 15, ..., 90 */
+    double on = 0;
+    for (int c = 0; c < d.ncont; c++) on += contour_length(&d, c);
+    CHECK_NEAR(on, 70, 1e-9);
+    /* the dash covering 30..40 bends round the vertex at 37 */
+    CHECK_EQ_INT(cc_polyset_contour_len(&d, 2), 3);
+
+    /* offset 12: starts 3 units into the gap */
+    cc_polyset_reset(&d);
+    cc_dash_polyset(&s, pat, 2, 12, &d);
+    CHECK_NEAR(d.pts[d.starts[0]].x, 3, 1e-9);
+
+    /* closed square of perimeter 40 with [10,10]: 2 dashes of 10 */
+    cc_polyset_reset(&s);
+    cc_polyset_reset(&d);
+    cc_pt sq[4] = { { 0, 0 }, { 10, 0 }, { 10, 10 }, { 0, 10 } };
+    cc_polyset_begin(&s);
+    for (int i = 0; i < 4; i++) cc_polyset_add(&s, sq[i]);
+    cc_polyset_set_closed(&s, 1);
+    double pat2[2] = { 10, 10 };
+    cc_dash_polyset(&s, pat2, 2, 0, &d);
+    CHECK_EQ_INT(d.ncont, 2);
+    CHECK_EQ_INT(d.closed[0], 0);
+    cc_polyset_free(&s);
+    cc_polyset_free(&d);
+}
+
+static void test_golden_dashes(void)
+{
+    CcCanvas *cv = cc_canvas_new(260, 190);
+    REQUIRE(cv != NULL);
+    cc_canvas_clear(cv, WHITE);
+    CcPath p;
+    cc_path_init(&p);
+    cc_rgba ink = { 0.1f, 0.1f, 0.1f, 1 };
+    const char *ltys[6] = { "solid", "dashed", "dotted", "dotdash", "longdash", "twodash" };
+    double widths[4] = { 0.5, 1, 2, 4 };
+    /* every R line type at four widths, butt caps (ggplot's line default) */
+    for (int i = 0; i < 6; i++) {
+        for (int w = 0; w < 4; w++) {
+            cc_stroke_style st = cc_stroke_style_default(widths[w]);
+            st.cap = CC_CAP_BUTT;
+            REQUIRE(cc_stroke_set_linetype(&st, ltys[i]) == 0);
+            double y = 10 + 22 * i + 4.5 * w;
+            cc_path_reset(&p);
+            cc_path_move_to(&p, 8, y);
+            cc_path_line_to(&p, 160, y);
+            cc_canvas_stroke_path(cv, &p, &st, ink);
+        }
+    }
+    /* dashed circle and a dotted zig-zag with round caps (dots) */
+    cc_rgba blue = { 0.1f, 0.3f, 0.8f, 1 };
+    cc_stroke_style st = cc_stroke_style_default(2);
+    REQUIRE(cc_stroke_set_linetype(&st, "dashed") == 0);
+    cc_path_reset(&p);
+    cc_path_circle(&p, 210, 50, 35);
+    cc_canvas_stroke_path(cv, &p, &st, blue);
+
+    cc_stroke_style dots = cc_stroke_style_default(3);
+    REQUIRE(cc_stroke_set_linetype(&dots, "13") == 0);
+    dots.dashes[0] = 0.001; /* near-zero dash + round cap = dot */
+    cc_path_reset(&p);
+    cc_path_move_to(&p, 175, 170);
+    cc_path_line_to(&p, 195, 115);
+    cc_path_line_to(&p, 215, 170);
+    cc_path_line_to(&p, 235, 115);
+    cc_path_line_to(&p, 252, 170);
+    cc_canvas_stroke_path(cv, &p, &dots, blue);
+
+    CcImage *img = cc_canvas_to_image(cv);
+    REQUIRE(img != NULL);
+    CHECK_GOLDEN("stroke_dashes", img->pixels, img->width, img->height, img->stride);
+    cc_image_free(img);
+    cc_path_free(&p);
+    cc_canvas_free(cv);
+}
+
 TEST_MAIN(TEST_CASE(test_cap_areas),
+          TEST_CASE(test_linetype_parsing),
+          TEST_CASE(test_dash_geometry),
+          TEST_CASE(test_golden_dashes),
           TEST_CASE(test_join_areas),
           TEST_CASE(test_closed_ring_areas),
           TEST_CASE(test_no_double_alpha),

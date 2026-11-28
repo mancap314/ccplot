@@ -276,6 +276,114 @@ void cc_stroke_polyset(const cc_polyset *in, double width, cc_line_cap cap,
     free(q);
 }
 
+/* ------------------------------------------------------------------------ */
+/* Dashes                                                                    */
+/* ------------------------------------------------------------------------ */
+
+static int hexval(char c)
+{
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+int cc_stroke_set_linetype(cc_stroke_style *st, const char *lty)
+{
+    static const char *names[] = { "blank", "solid", "dashed", "dotted",
+                                   "dotdash", "longdash", "twodash" };
+    static const char *codes[] = { NULL, "", "44", "13", "1343", "73", "2262" };
+    st->ndash = 0;
+    if (!lty) return -1;
+    const char *hex = NULL;
+    for (int i = 0; i < 7; i++) {
+        char num[2] = { (char)('0' + i), 0 };
+        if (strcmp(lty, names[i]) == 0 || strcmp(lty, num) == 0) {
+            if (i == 0) return 1;
+            hex = codes[i];
+            break;
+        }
+    }
+    if (!hex) hex = lty;
+    size_t n = strlen(hex);
+    if (n == 0) return 0; /* solid */
+    if (n % 2 != 0 || n > 8) return -1;
+    double unit = st->width > 1.0 ? st->width : 1.0;
+    double d[8];
+    for (size_t i = 0; i < n; i++) {
+        int v = hexval(hex[i]);
+        if (v <= 0) return -1; /* R rejects 0 digits too */
+        d[i] = v * unit;
+    }
+    for (size_t i = 0; i < n; i++) st->dashes[i] = d[i];
+    st->ndash = (int)n;
+    return 0;
+}
+
+void cc_dash_polyset(const cc_polyset *in, const double *dashes, int ndash, double offset,
+                     cc_polyset *out)
+{
+    double total = 0;
+    for (int i = 0; i < ndash; i++) total += dashes[i] > 0 ? dashes[i] : 0;
+    if (ndash <= 0 || !(total > 1e-6)) { /* degenerate pattern: solid */
+        for (int c = 0; c < in->ncont; c++) {
+            cc_polyset_begin(out);
+            const cc_pt *p = in->pts + in->starts[c];
+            int n = cc_polyset_contour_len(in, c);
+            for (int i = 0; i < n; i++) cc_polyset_add(out, p[i]);
+            cc_polyset_set_closed(out, in->closed[c]);
+        }
+        return;
+    }
+    for (int c = 0; c < in->ncont; c++) {
+        const cc_pt *p = in->pts + in->starts[c];
+        int n = cc_polyset_contour_len(in, c);
+        int nseg = in->closed[c] ? n : n - 1;
+        if (n < 2) continue;
+
+        /* phase: which dash we are in and how much of it remains */
+        int k = 0, on = 1;
+        double rem = dashes[0] > 0 ? dashes[0] : 0;
+        double off = fmod(offset, total);
+        if (off < 0) off += total;
+        while (off > 0) {
+            if (off >= rem) {
+                off -= rem;
+                k = (k + 1) % ndash;
+                rem = dashes[k] > 0 ? dashes[k] : 0;
+                on = !on;
+            } else {
+                rem -= off;
+                off = 0;
+            }
+        }
+        if (on) {
+            cc_polyset_begin(out);
+            cc_polyset_add(out, p[0]);
+        }
+        for (int i = 0; i < nseg; i++) {
+            cc_pt a = p[i], b = p[(i + 1) % n];
+            double len = hypot(b.x - a.x, b.y - a.y), pos = 0;
+            while (len - pos > rem) { /* strict: no empty dash at a contour end */
+                pos += rem;
+                double t = len > 0 ? pos / len : 0;
+                cc_pt q = { a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t };
+                if (on) {
+                    cc_polyset_add(out, q); /* end of an "on" dash */
+                } else {
+                    cc_polyset_begin(out); /* start of the next "on" dash */
+                    cc_polyset_add(out, q);
+                }
+                on = !on;
+                k = (k + 1) % ndash;
+                rem = dashes[k] > 0 ? dashes[k] : 0;
+            }
+            rem -= len - pos;
+            if (on) cc_polyset_add(out, b);
+        }
+    }
+}
+
 void cc_canvas_stroke_path(CcCanvas *cv, const CcPath *p, const cc_stroke_style *st,
                            cc_rgba c)
 {
@@ -286,6 +394,19 @@ void cc_canvas_stroke_path(CcCanvas *cv, const CcPath *p, const cc_stroke_style 
     cc_polyset_reset(flat);
     cc_polyset_reset(outline);
     cc_path_flatten(p, gs->m, CC_FLATTEN_TOL, flat);
-    cc_stroke_polyset(flat, st->width * scale, st->cap, st->join, st->miter_limit, outline);
+    if (st->ndash > 0) {
+        double d[CC_MAX_DASHES];
+        int nd = st->ndash < CC_MAX_DASHES ? st->ndash : CC_MAX_DASHES;
+        for (int i = 0; i < nd; i++) d[i] = st->dashes[i] * scale;
+        cc_polyset dashed;
+        cc_polyset_init(&dashed);
+        cc_dash_polyset(flat, d, nd, st->dash_offset * scale, &dashed);
+        cc_stroke_polyset(&dashed, st->width * scale, st->cap, st->join, st->miter_limit,
+                          outline);
+        cc_polyset_free(&dashed);
+    } else {
+        cc_stroke_polyset(flat, st->width * scale, st->cap, st->join, st->miter_limit,
+                          outline);
+    }
     cc_canvas_fill_polyset(cv, outline, CC_FILL_NONZERO, c);
 }

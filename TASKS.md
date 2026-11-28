@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 20 / 136 tasks done. Current phase: Phase 1 (Phase 0 complete).
+**Status:** 21 / 136 tasks done. Current phase: Phase 1 (Phase 0 complete).
 
 ---
 
@@ -30,7 +30,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [x] Polygon fill with alpha compositing
 - [x] Stroker: butt, round and square caps
 - [x] Stroker: miter (with limit), round and bevel joins
-- [ ] Dash patterns, matching R `linetype` 0–6
+- [x] Dash patterns, matching R `linetype` 0–6
 - [ ] Colour parsing: `#RRGGBB[AA]` and all R `colors()` names
 - [ ] HCL → sRGB conversion
 - [ ] Embed Liberation Sans as a C array

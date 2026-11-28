@@ -31,6 +31,22 @@ typedef struct {
 /* A solid style with the given width and R defaults. */
 cc_stroke_style cc_stroke_style_default(double width);
 
+/*
+ * Sets the dash pattern from an R line type: "solid", "dashed", "dotted",
+ * "dotdash", "longdash", "twodash", "blank", "0".."6", or a string of 2, 4, 6
+ * or 8 hex digits giving on/off lengths ("44", "13", "F5"...). As in R, each
+ * digit is a multiple of the line width, with a unit of at least 1.
+ * Returns 0 on success, 1 for "blank" (draw nothing), -1 if invalid (the
+ * style is left solid).
+ */
+int cc_stroke_set_linetype(cc_stroke_style *st, const char *lty);
+
+/* Splits device-space contours into dashes (open contours appended to `out`).
+ * `dashes` holds on/off lengths. The pattern restarts at each contour, shifted
+ * by `offset`. */
+void cc_dash_polyset(const cc_polyset *in, const double *dashes, int ndash, double offset,
+                     cc_polyset *out);
+
 /* Strokes the device-space contours of `in` with device-space `width`,
  * appending closed pieces to `out`. Ignores the dash fields. */
 void cc_stroke_polyset(const cc_polyset *in, double width, cc_line_cap cap,

@@ -92,5 +92,69 @@ static void test_title_caption_placement(void)
     ccplot_free(p);
 }
 
+/* Panel box from the grey92 background along the middle row/column. */
+static void panel_box(const Image *img, int *x0, int *x1, int *y0, int *y1)
+{
+    int my = img->height / 2, mx = img->width / 2;
+    *x0 = *x1 = *y0 = *y1 = -1;
+    for (int x = 0; x < img->width; x++) {
+        const uint8_t *p = img->pixels + (size_t)my * img->stride + x * 4;
+        if (p[0] == 0xEB && p[1] == 0xEB && p[2] == 0xEB) {
+            if (*x0 < 0) *x0 = x;
+            *x1 = x;
+        }
+    }
+    for (int y = 0; y < img->height; y++) {
+        const uint8_t *p = img->pixels + (size_t)y * img->stride + mx * 4;
+        if (p[0] == 0xEB && p[1] == 0xEB && p[2] == 0xEB) {
+            if (*y0 < 0) *y0 = y;
+            *y1 = y;
+        }
+    }
+}
+
+static void test_axis_geometry(void)
+{
+    ccplot_clear_error();
+    const double px = 96.0 / 72; /* px per point */
+    Plot *p = ccplot(mtcars, aes("wt", "mpg"))->geom_point(.alpha = 0)->$$;
+    Image *img = $(p)->render(400, 300);
+    REQUIRE(img != NULL);
+    int x0, x1, y0, y1;
+    panel_box(img, &x0, &x1, &y0, &y1);
+    CHECK(x0 > 0 && y1 > 0);
+    /* a tick (grey20) hangs below the panel at the break nearest the
+     * middle; 2.75 pt long */
+    int tick_rows = 0, tick_x = -1;
+    for (int x = x0; x < x1 && tick_x < 0; x++)
+        if (dark(img, x, y1 + 2, 120)) tick_x = x;
+    REQUIRE(tick_x > 0);
+    for (int y = y1 + 1; y < y1 + 10; y++) tick_rows += dark(img, tick_x, y, 120);
+    CHECK_NEAR(tick_rows, 2.75 * px, 1.0);
+    /* x labels: their top 2.2 pt below the ticks (digits reach M's height) */
+    int lab_top = first_dark_row(img, x0, x1, y1 + 2 + (int)ceil(2.75 * px), img->height);
+    CHECK_NEAR(lab_top, y1 + 1 + (2.75 + 2.2) * px, 1.5);
+    /* y labels: right-aligned 2.2 pt before the ticks */
+    int lab_right = first_dark_col(img, 0, x0 - (int)(2.75 * px) - 1, y0, y1, -1);
+    CHECK_NEAR(lab_right, x0 - 1 - (2.75 + 2.2) * px, 1.5);
+    /* x title centred on the panel */
+    int t0 = first_dark_col(img, x0, x1, img->height - 20, img->height, 1);
+    int t1 = first_dark_col(img, x0, x1, img->height - 20, img->height, -1);
+    CHECK_NEAR(0.5 * (t0 + t1), 0.5 * (x0 + x1), 2.0);
+    image_free(img);
+
+    /* blank ticks take no space: labels move up by the tick length */
+    p->impl_->theme.el[CC_EL_AXIS_TICKS] = cc_el_blank();
+    img = $(p)->render(400, 300);
+    REQUIRE(img != NULL);
+    int bx0, bx1, by0, by1;
+    panel_box(img, &bx0, &bx1, &by0, &by1);
+    int top2 = first_dark_row(img, bx0, bx1, by1 + 1, img->height);
+    CHECK_NEAR(top2, by1 + 1 + 2.2 * px, 1.5);
+    image_free(img);
+    ccplot_free(p);
+}
+
 TEST_MAIN(TEST_CASE(test_gtable),
+          TEST_CASE(test_axis_geometry),
           TEST_CASE(test_title_caption_placement))

@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 67 / 136 tasks done. Current phase: Phase 4 (Phases 0–3 complete).
+**Status:** 68 / 136 tasks done. Current phase: Phase 4 (Phases 0–3 complete).
 
 ---
 
@@ -80,7 +80,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 ## Phase 4 — Layout, guides, themes
 - [x] gtable-like layout engine with text-driven margins
 - [x] Title, subtitle and caption placement
-- [ ] Axis titles, ticks and tick labels
+- [x] Axis titles, ticks and tick labels
 - [ ] `guide_axis(angle=)` and label overlap avoidance
 - [ ] Discrete legend with per-geom `draw_key_*`
 - [ ] Continuous colour bar legend

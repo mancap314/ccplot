@@ -19,3 +19,12 @@ if(SDL3_FOUND)
 else()
     message(STATUS "ccplot: SDL3 not found, skipping the SDL3 viewer example")
 endif()
+
+# Gallery: renders docs/gallery/*.png and docs/gallery/README.md.
+add_executable(ccplot_gallery gallery.c)
+target_link_libraries(ccplot_gallery PRIVATE ccplot ccplot_warnings)
+set_target_properties(ccplot_gallery PROPERTIES OUTPUT_NAME gallery)
+add_custom_target(gallery_docs
+    COMMAND ccplot_gallery ${PROJECT_SOURCE_DIR}/docs/gallery ${CMAKE_CURRENT_SOURCE_DIR}/gallery.c
+    COMMENT "Regenerating docs/gallery"
+    VERBATIM)

@@ -100,3 +100,24 @@ if(TARGET ccplot_sdl3_viewer)
              COMMAND ccplot_sdl3_viewer --screenshot ${CCPLOT_TEST_OUTPUT_DIR}/sdl3_viewer.png)
     set_tests_properties(example_sdl3_viewer PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen")
 endif()
+
+# The gallery runs, and docs/gallery is up to date with examples/gallery.c
+# (regenerate with: cmake --build <dir> --target gallery_docs).
+if(TARGET ccplot_gallery)
+    set(_gallery_out ${CCPLOT_TEST_OUTPUT_DIR}/gallery)
+    file(MAKE_DIRECTORY ${_gallery_out})
+    add_test(NAME example_gallery
+             COMMAND ccplot_gallery ${_gallery_out} ${PROJECT_SOURCE_DIR}/examples/gallery.c)
+    set_tests_properties(example_gallery PROPERTIES FIXTURES_SETUP gallery)
+    add_test(NAME gallery_docs_page
+             COMMAND ${CMAKE_COMMAND} -E compare_files --ignore-eol
+                     ${PROJECT_SOURCE_DIR}/docs/gallery/README.md ${_gallery_out}/README.md)
+    set_tests_properties(gallery_docs_page PROPERTIES FIXTURES_REQUIRED gallery)
+    file(GLOB _gallery_pngs CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/docs/gallery/*.png)
+    foreach(_png ${_gallery_pngs})
+        get_filename_component(_n ${_png} NAME_WE)
+        add_test(NAME gallery_docs_${_n}
+                 COMMAND imgdiff ${_png} ${_gallery_out}/${_n}.png --tol 2)
+        set_tests_properties(gallery_docs_${_n} PROPERTIES FIXTURES_REQUIRED gallery)
+    endforeach()
+endif()

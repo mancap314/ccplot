@@ -52,6 +52,7 @@ typedef struct cc_geom {
     const cc_position *position;  /* default position */
     cc_aes_id required[4];        /* required after the stat */
     int nrequired;
+    int no_inherit;               /* never inherits the plot mapping */
     /* Builds layer data from parameters (reference lines). Optional. */
     int (*params_data)(cc_ldata *d, const cc_layer *l, char *err, size_t errsz);
     /* Prepares data before the position adjustment. Optional. */
@@ -90,5 +91,8 @@ extern const cc_geom CC_GEOM_BAR;
 extern const cc_geom CC_GEOM_HISTOGRAM;
 extern const cc_geom CC_GEOM_AREA;
 extern const cc_geom CC_GEOM_TEXT;
+extern const cc_geom CC_GEOM_HLINE;
+extern const cc_geom CC_GEOM_VLINE;
+extern const cc_geom CC_GEOM_ABLINE;
 
 #endif /* CC_GEOM_GEOM_H */

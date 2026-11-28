@@ -93,6 +93,9 @@ static CcPlot *impl_geom_bar_(CcLayerArgs a);
 static CcPlot *impl_geom_histogram_(CcLayerArgs a);
 static CcPlot *impl_geom_area_(CcLayerArgs a);
 static CcPlot *impl_geom_text_(CcLayerArgs a);
+static CcPlot *impl_geom_hline_(CcLayerArgs a);
+static CcPlot *impl_geom_vline_(CcLayerArgs a);
+static CcPlot *impl_geom_abline_(CcLayerArgs a);
 static CcImage *impl_render(int width, int height);
 static CcImage *impl_render_dpi(int width, int height, double dpi);
 
@@ -211,6 +214,7 @@ static CcPlot *add_geom(const cc_geom *g, CcLayerArgs a)
         cc_obj_fail(&p->obj, "geom_%s(): invalid or failed layer data", g->name);
         return p;
     }
+    if (g->no_inherit) a.inherit_aes = 0; /* reference lines never inherit */
     cc_plot_add_layer(p, g, stat, pos, &a);
     return p;
 }
@@ -223,6 +227,9 @@ static CcPlot *impl_geom_bar_(CcLayerArgs a) { return add_geom(&CC_GEOM_BAR, a);
 static CcPlot *impl_geom_histogram_(CcLayerArgs a) { return add_geom(&CC_GEOM_HISTOGRAM, a); }
 static CcPlot *impl_geom_area_(CcLayerArgs a) { return add_geom(&CC_GEOM_AREA, a); }
 static CcPlot *impl_geom_text_(CcLayerArgs a) { return add_geom(&CC_GEOM_TEXT, a); }
+static CcPlot *impl_geom_hline_(CcLayerArgs a) { return add_geom(&CC_GEOM_HLINE, a); }
+static CcPlot *impl_geom_vline_(CcLayerArgs a) { return add_geom(&CC_GEOM_VLINE, a); }
+static CcPlot *impl_geom_abline_(CcLayerArgs a) { return add_geom(&CC_GEOM_ABLINE, a); }
 
 /* ------------------------------------------------------------------------ */
 /* Rendering                                                                 */

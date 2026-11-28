@@ -129,7 +129,25 @@ static void test_geom_text(void)
     df_free(cars);
 }
 
+static void test_geom_reference_lines(void)
+{
+    ccplot_clear_error();
+    /* parameter intercepts (an explicit 0 is honoured), a mapped vline
+     * layer, abline default and with parameters */
+    DataFrame *cuts = df_new()->col_d("w", (double[]){ 2.5, 4.5 }, 2)->$$;
+    golden_plot("geom_reflines",
+                ccplot(mtcars, aes("wt", "mpg"))
+                    ->geom_point()
+                    ->geom_hline(.yintercept = 20, .colour = "firebrick", .linetype = "dashed")
+                    ->geom_vline(aes(.xintercept = "w"), cuts, .colour = "steelblue", .linewidth = 1)
+                    ->geom_abline(.intercept = 37.285, .slope = -5.344, .colour = "darkgreen")
+                    ->geom_hline(.yintercept = 0) /* outside the data: extends the axis */
+                    ->render(480, 360));
+    df_free(cuts);
+}
+
 TEST_MAIN(TEST_CASE(test_geom_point),
+          TEST_CASE(test_geom_reference_lines),
           TEST_CASE(test_geom_text),
           TEST_CASE(test_geom_area),
           TEST_CASE(test_geom_histogram),

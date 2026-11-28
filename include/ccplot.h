@@ -324,6 +324,9 @@ typedef struct {
     M(CcPlot *, geom_histogram_, (CcLayerArgs a), CC_PLOT_SINK)                \
     M(CcPlot *, geom_area_, (CcLayerArgs a), CC_PLOT_SINK)                     \
     M(CcPlot *, geom_text_, (CcLayerArgs a), CC_PLOT_SINK)                     \
+    M(CcPlot *, geom_hline_, (CcLayerArgs a), CC_PLOT_SINK)                    \
+    M(CcPlot *, geom_vline_, (CcLayerArgs a), CC_PLOT_SINK)                    \
+    M(CcPlot *, geom_abline_, (CcLayerArgs a), CC_PLOT_SINK)                   \
     M(CcImage *, render, (int width, int height), NULL)                        \
     M(CcImage *, render_dpi, (int width, int height, double dpi), NULL)
 
@@ -382,6 +385,9 @@ typedef CcPlot Plot;
 #define geom_histogram(...) geom_histogram_(CC_LAYER_ARGS(__VA_ARGS__))
 #define geom_area(...) geom_area_(CC_LAYER_ARGS(__VA_ARGS__))
 #define geom_text(...) geom_text_(CC_LAYER_ARGS(__VA_ARGS__))
+#define geom_hline(...) geom_hline_(CC_LAYER_ARGS(__VA_ARGS__))
+#define geom_vline(...) geom_vline_(CC_LAYER_ARGS(__VA_ARGS__))
+#define geom_abline(...) geom_abline_(CC_LAYER_ARGS(__VA_ARGS__))
 /* datasets (object-like, as in R: ccplot(mtcars, ...)); define
  * CCPLOT_NO_DATASET_NAMES if these names clash with your own variables */
 #ifndef CCPLOT_NO_DATASET_NAMES

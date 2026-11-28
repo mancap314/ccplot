@@ -62,6 +62,46 @@ static void test_table_complete_and_sorted(void)
     CHECK_EQ_INT(CC_NUM_COLOR_NAMES, 657); /* length(colors()) in R */
 }
 
+/* scales::hue_pal()(n): hues seq(15, 375, length.out = n + 1)[-(n+1)],
+ * c = 100, l = 65. Expected values are ggplot2's well-known defaults. */
+static void check_hue_pal(int n, const char *const *expected)
+{
+    for (int i = 0; i < n; i++) {
+        double h = 15.0 + 360.0 * i / n;
+        char b[10];
+        cc_color_to_hex(cc_hcl(h, 100, 65, 1), b);
+        CHECK_STR_EQ(b, expected[i]);
+    }
+}
+
+static void test_hcl_matches_ggplot_hue_palette(void)
+{
+    const char *p2[] = { "#F8766D", "#00BFC4" };
+    const char *p3[] = { "#F8766D", "#00BA38", "#619CFF" };
+    const char *p4[] = { "#F8766D", "#7CAE00", "#00BFC4", "#C77CFF" };
+    const char *p5[] = { "#F8766D", "#A3A500", "#00BF7D", "#00B0F6", "#E76BF3" };
+    const char *p6[] = { "#F8766D", "#B79F00", "#00BA38", "#00BFC4", "#619CFF", "#F564E3" };
+    check_hue_pal(2, p2);
+    check_hue_pal(3, p3);
+    check_hue_pal(4, p4);
+    check_hue_pal(5, p5);
+    check_hue_pal(6, p6);
+}
+
+static void test_hcl_edge_cases(void)
+{
+    char b[10];
+    cc_color_to_hex(cc_hcl(0, 0, 0, 1), b);     CHECK_STR_EQ(b, "#000000");
+    cc_color_to_hex(cc_hcl(0, 0, 100, 1), b);   CHECK_STR_EQ(b, "#FFFFFF");
+    cc_color_to_hex(cc_hcl(0, 0, 50, 1), b);    CHECK_STR_EQ(b, "#777777"); /* hcl(0,0,50) */
+    cc_color_to_hex(cc_hcl(15, 100, 65, 0.5), b); CHECK_STR_EQ(b, "#F8766D80");
+    /* out-of-gamut chroma is clamped (fixup = TRUE), never NaN or wrapped */
+    cc_rgba c = cc_hcl(120, 300, 50, 1);
+    CHECK(c.r >= 0 && c.r <= 1 && c.g >= 0 && c.g <= 1 && c.b >= 0 && c.b <= 1);
+}
+
 TEST_MAIN(TEST_CASE(test_named_colors),
+          TEST_CASE(test_hcl_matches_ggplot_hue_palette),
+          TEST_CASE(test_hcl_edge_cases),
           TEST_CASE(test_hex_forms),
           TEST_CASE(test_table_complete_and_sorted))

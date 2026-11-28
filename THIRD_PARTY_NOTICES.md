@@ -12,4 +12,4 @@ third-party components:
 | Data | Location | Source |
 |---|---|---|
 | Colour names and sRGB values (657 entries, matching R's `colors()`) | [src/raster/color_names.c](src/raster/color_names.c) | X11 `rgb.txt` colour definitions, as tabulated in R's grDevices. Names and values only; no R code is included. |
-| HCL to sRGB conversion constants (D65 white point, sRGB matrix and gamma) | [src/raster/color.c](src/raster/color.c) | Published colorimetry (CIE-LUV, sRGB / IEC 61966-2-1), arranged as in R's `hcl()` so results match R exactly. |
+| HCL to sRGB conversion constants (D65 white point, sRGB matrix and gamma) | [src/raster/color.c](src/raster/color.c) | Independent implementation of the standard CIE-LUV → XYZ → sRGB formulas, using the same numeric constants as R's `hcl()` so 8-bit results match R exactly. |

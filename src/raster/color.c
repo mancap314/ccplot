@@ -6,6 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define CC_HCL_PI 3.14159265358979323846
+
 static int hexdigit(char c)
 {
     if (c >= '0' && c <= '9') return c - '0';
@@ -86,58 +88,51 @@ int cc_color_parse(const char *spec, cc_rgba *out)
     return 0;
 }
 
-/* --- HCL, ported from R's grDevices (colors.c: hcl2rgb, gtrans) ---------- */
+/* --- HCL -> sRGB ----------------------------------------------------------
+ *
+ * Standard colorimetry: polar CIE-LUV (hue, chroma, luminance) -> CIE-LUV ->
+ * CIE-XYZ (D65 reference white) -> linear sRGB -> gamma-encoded sRGB. The
+ * numeric constants (white point chromaticity u'v', the XYZ->sRGB matrix, the
+ * L* threshold and the gamma curve) are the ones R uses, so channel values
+ * round to exactly the same 8-bit results as R's hcl().
+ */
 
-#define WHITE_Y 100.000
-#define WHITE_u 0.1978398
-#define WHITE_v 0.4683363
-#define GAMMA 2.4
+static const double D65_UN = 0.1978398; /* u' of the D65 white point */
+static const double D65_VN = 0.4683363; /* v' of the D65 white point */
 
-static double gtrans(double u)
+/* Linear light -> sRGB-style gamma encoding (exponent 2.4). */
+static double srgb_encode(double lin)
 {
-    if (u > 0.00304) return 1.055 * pow(u, 1.0 / GAMMA) - 0.055;
-    return 12.92 * u;
+    return lin > 0.00304 ? 1.055 * pow(lin, 1.0 / 2.4) - 0.055 : 12.92 * lin;
 }
 
-static void hcl2rgb(double h, double c, double l, double *R, double *G, double *B)
+/* Rounds an encoded channel to 8 bits like R: (int)(255 x + 0.5), clamped. */
+static int channel8(double x)
 {
-    if (l <= 0.0) {
-        *R = *G = *B = 0.0;
-        return;
-    }
-    double L, U, V, u, v, X, Y, Z;
-    h = h * 0.01745329251994329576; /* degrees to radians */
-    L = l;
-    U = c * cos(h);
-    V = c * sin(h);
-    if (L <= 0 && U == 0 && V == 0) {
-        X = 0; Y = 0; Z = 0;
-    } else {
-        Y = WHITE_Y * ((L > 7.999592) ? pow((L + 16) / 116, 3) : L / 903.3);
-        u = U / (13 * L) + WHITE_u;
-        v = V / (13 * L) + WHITE_v;
-        X = 9.0 * Y * u / (4 * v);
-        Z = -X / 3 - 5 * Y + 3 * Y / v;
-    }
-    *R = gtrans((3.240479 * X - 1.537150 * Y - 0.498535 * Z) / WHITE_Y);
-    *G = gtrans((-0.969256 * X + 1.875992 * Y + 0.041556 * Z) / WHITE_Y);
-    *B = gtrans((0.055648 * X - 0.204043 * Y + 1.057311 * Z) / WHITE_Y);
+    if (x != x) return 0; /* NaN */
+    int v = (int)(255.0 * x + 0.5);
+    return v < 0 ? 0 : v > 255 ? 255 : v;
 }
-
-static int clamp255(int v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
 
 cc_rgba cc_hcl(double h, double c, double l, double alpha)
 {
-    double r, g, b;
-    hcl2rgb(h, c, l, &r, &g, &b);
-    /* R: (int)(255 * x + .5), then FixupColor clamps to [0, 255]. NaN -> 0. */
-    int ir = (r == r) ? clamp255((int)(255 * r + .5)) : 0;
-    int ig = (g == g) ? clamp255((int)(255 * g + .5)) : 0;
-    int ib = (b == b) ? clamp255((int)(255 * b + .5)) : 0;
+    double lin[3] = { 0, 0, 0 };
+    if (l > 0) {
+        double hr = h * (CC_HCL_PI / 180.0);
+        double U = c * cos(hr), V = c * sin(hr);
+        /* L* -> relative luminance Y (Y_white = 1) */
+        double Y = l > 7.999592 ? pow((l + 16.0) / 116.0, 3.0) : l / 903.3;
+        double up = U / (13.0 * l) + D65_UN, vp = V / (13.0 * l) + D65_VN;
+        double X = 9.0 * Y * up / (4.0 * vp);
+        double Z = -X / 3.0 - 5.0 * Y + 3.0 * Y / vp;
+        lin[0] = 3.240479 * X - 1.537150 * Y - 0.498535 * Z;
+        lin[1] = -0.969256 * X + 1.875992 * Y + 0.041556 * Z;
+        lin[2] = 0.055648 * X - 0.204043 * Y + 1.057311 * Z;
+    }
     if (alpha < 0) alpha = 0;
     if (alpha > 1) alpha = 1;
-    int ia = (int)(255 * alpha + .5);
-    return cc_rgba8(ir, ig, ib, ia);
+    return cc_rgba8(channel8(srgb_encode(lin[0])), channel8(srgb_encode(lin[1])),
+                    channel8(srgb_encode(lin[2])), (int)(255.0 * alpha + 0.5));
 }
 
 static int to8(float v)

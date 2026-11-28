@@ -48,3 +48,32 @@ int cc_obj_stack_depth(const cc_type *t)
     for (CcObj *o = *t->top(); o; o = o->prev_self_) n++;
     return n;
 }
+
+void cc_obj_retain(CcObj *o)
+{
+    if (o) o->refs_++;
+}
+
+void cc_obj_destroy(CcObj *o)
+{
+    if (!o || o->magic_ == 0) return;
+    cc_obj_remove(o);
+    o->magic_ = 0;
+    o->type_->destroy(o);
+}
+
+void cc_obj_release(CcObj *o)
+{
+    if (!o || o->magic_ == 0) return;
+    if (--o->refs_ <= 0) cc_obj_destroy(o);
+}
+
+void cc_obj_consume(CcObj *o)
+{
+    if (o && o->magic_ != 0 && o->refs_ <= 0) cc_obj_destroy(o);
+}
+
+int cc_obj_is(const CcObj *o, const cc_type *t)
+{
+    return o && t && o->magic_ == t->magic && o->type_ == t;
+}

@@ -45,6 +45,24 @@ void cc_obj_remove(CcObj *o);
 /* The current object of type `t`, or NULL. */
 CcObj *cc_obj_current(const cc_type *t);
 
+/*
+ * Ownership. A new object has refs = 0 and is *ephemeral*: it belongs to the
+ * chain that created it. A method that consumes an ephemeral object (stores
+ * it, or finishes the chain) frees it. Anyone who keeps an object retains it.
+ *
+ *   cc_obj_retain      refs++
+ *   cc_obj_release     refs--, destroys the object at <= 0 (NULL is ok)
+ *   cc_obj_consume     destroys the object if it is ephemeral (refs <= 0)
+ *   cc_obj_destroy     unlinks from the self stack and frees, whatever refs is
+ */
+void cc_obj_retain(CcObj *o);
+void cc_obj_release(CcObj *o);
+void cc_obj_consume(CcObj *o);
+void cc_obj_destroy(CcObj *o);
+
+/* True if `o` is a live object of type `t`. */
+int cc_obj_is(const CcObj *o, const cc_type *t);
+
 /* Number of objects in the current thread's stack for `t` (for tests). */
 int cc_obj_stack_depth(const cc_type *t);
 

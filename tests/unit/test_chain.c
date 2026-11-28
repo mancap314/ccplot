@@ -66,4 +66,41 @@ static void test_self_stack(void)
     free(c);
 }
 
-TEST_MAIN(TEST_CASE(test_self_stack))
+static void test_refcount_and_ephemeral(void)
+{
+    destroyed = 0;
+    /* ephemeral: consumed by the end of a chain */
+    Counter *e = counter_new(1);
+    CHECK(cc_obj_is(&e->obj, &COUNTER));
+    cc_obj_consume(&e->obj);
+    CHECK_EQ_INT(destroyed, 1);
+    CHECK(current() == NULL); /* destroying unlinks from the self stack */
+
+    /* kept: survives consumption, freed by the last release */
+    Counter *k = counter_new(2);
+    cc_obj_retain(&k->obj);          /* the user keeps it ($$) */
+    cc_obj_retain(&k->obj);          /* a container stores it too */
+    cc_obj_consume(&k->obj);         /* not ephemeral: stays */
+    CHECK_EQ_INT(destroyed, 1);
+    cc_obj_release(&k->obj);         /* container drops it */
+    CHECK_EQ_INT(destroyed, 1);
+    CHECK(current() == k);
+    cc_obj_release(&k->obj);         /* user frees it */
+    CHECK_EQ_INT(destroyed, 2);
+    CHECK(current() == NULL);
+
+    /* releasing an ephemeral object frees it immediately */
+    Counter *f = counter_new(3);
+    cc_obj_release(&f->obj);
+    CHECK_EQ_INT(destroyed, 3);
+
+    /* NULL is accepted everywhere */
+    cc_obj_release(NULL);
+    cc_obj_consume(NULL);
+    cc_obj_retain(NULL);
+    cc_obj_destroy(NULL);
+    CHECK(!cc_obj_is(NULL, &COUNTER));
+}
+
+TEST_MAIN(TEST_CASE(test_self_stack),
+          TEST_CASE(test_refcount_and_ephemeral))

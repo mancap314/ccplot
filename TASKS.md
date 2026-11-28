@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 89 / 136 tasks done. Current phase: Phase 6 (Phases 0–5 complete; v0.1.0 MVP tagged).
+**Status:** 90 / 136 tasks done. Current phase: Phase 6 (Phases 0–5 complete; v0.1.0 MVP tagged).
 
 ---
 
@@ -145,7 +145,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 ## Phase 8 — Coordinates
 - [ ] `coord_flip`
 - [ ] `coord_fixed`
-- [ ] `coord_cartesian(xlim, ylim)` zoom without dropping data
+- [x] `coord_cartesian(xlim, ylim)` zoom without dropping data
 - [ ] `coord_trans`
 - [ ] `coord_polar` / `coord_radial` with geometry subdivision
 

@@ -319,7 +319,16 @@ static void test_themes_bw_minimal_classic(void)
     golden_plot("theme_classic", theme_demo()->theme_classic()->render(480, 360));
 }
 
+static void test_themes_light_dark_void(void)
+{
+    ccplot_clear_error();
+    golden_plot("theme_light", theme_demo()->theme_light()->render(480, 360));
+    golden_plot("theme_dark", theme_demo()->theme_dark()->render(480, 360));
+    golden_plot("theme_void", theme_demo()->theme_void()->render(480, 360));
+}
+
 TEST_MAIN(TEST_CASE(test_geom_point),
+          TEST_CASE(test_themes_light_dark_void),
           TEST_CASE(test_themes_bw_minimal_classic),
           TEST_CASE(test_theme_overrides),
           TEST_CASE(test_theme_grey_sizes),

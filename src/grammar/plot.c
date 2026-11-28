@@ -107,6 +107,9 @@ static CcPlot *impl_theme_(CcThemeArgs a);
 static CcPlot *impl_theme_bw_(CcThemeBaseArgs a);
 static CcPlot *impl_theme_minimal_(CcThemeBaseArgs a);
 static CcPlot *impl_theme_classic_(CcThemeBaseArgs a);
+static CcPlot *impl_theme_light_(CcThemeBaseArgs a);
+static CcPlot *impl_theme_dark_(CcThemeBaseArgs a);
+static CcPlot *impl_theme_void_(CcThemeBaseArgs a);
 static CcImage *impl_render(int width, int height);
 static CcImage *impl_render_dpi(int width, int height, double dpi);
 
@@ -382,3 +385,6 @@ static CcPlot *impl_theme_(CcThemeArgs a)
 static CcPlot *impl_theme_bw_(CcThemeBaseArgs a) { return set_theme(cc_theme_bw, a); }
 static CcPlot *impl_theme_minimal_(CcThemeBaseArgs a) { return set_theme(cc_theme_minimal, a); }
 static CcPlot *impl_theme_classic_(CcThemeBaseArgs a) { return set_theme(cc_theme_classic, a); }
+static CcPlot *impl_theme_light_(CcThemeBaseArgs a) { return set_theme(cc_theme_light, a); }
+static CcPlot *impl_theme_dark_(CcThemeBaseArgs a) { return set_theme(cc_theme_dark, a); }
+static CcPlot *impl_theme_void_(CcThemeBaseArgs a) { return set_theme(cc_theme_void, a); }

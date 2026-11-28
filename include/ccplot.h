@@ -476,6 +476,9 @@ typedef struct {
     M(CcPlot *, theme_bw_, (CcThemeBaseArgs a), CC_PLOT_SINK)                  \
     M(CcPlot *, theme_minimal_, (CcThemeBaseArgs a), CC_PLOT_SINK)             \
     M(CcPlot *, theme_classic_, (CcThemeBaseArgs a), CC_PLOT_SINK)             \
+    M(CcPlot *, theme_light_, (CcThemeBaseArgs a), CC_PLOT_SINK)               \
+    M(CcPlot *, theme_dark_, (CcThemeBaseArgs a), CC_PLOT_SINK)                \
+    M(CcPlot *, theme_void_, (CcThemeBaseArgs a), CC_PLOT_SINK)                \
     M(CcImage *, render, (int width, int height), NULL)                        \
     M(CcImage *, render_dpi, (int width, int height, double dpi), NULL)
 
@@ -548,6 +551,9 @@ typedef CcPlot Plot;
 #define theme_bw(...) theme_bw_(CC_THEME_BASE_ARGS(__VA_ARGS__))
 #define theme_minimal(...) theme_minimal_(CC_THEME_BASE_ARGS(__VA_ARGS__))
 #define theme_classic(...) theme_classic_(CC_THEME_BASE_ARGS(__VA_ARGS__))
+#define theme_light(...) theme_light_(CC_THEME_BASE_ARGS(__VA_ARGS__))
+#define theme_dark(...) theme_dark_(CC_THEME_BASE_ARGS(__VA_ARGS__))
+#define theme_void(...) theme_void_(CC_THEME_BASE_ARGS(__VA_ARGS__))
 #define theme(...) theme_(CC_THEME_ARGS(__VA_ARGS__))
 #define element_text(...) cc_element_text(__VA_ARGS__)
 #define element_line(...) cc_element_line(__VA_ARGS__)

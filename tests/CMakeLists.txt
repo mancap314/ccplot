@@ -28,6 +28,7 @@ ccplot_add_test(test_csv unit/test_csv.c)
 ccplot_add_test(test_datasets unit/test_datasets.c)
 ccplot_add_test(test_lifetime unit/test_lifetime.c)
 ccplot_add_test(test_plot unit/test_plot.c)
+ccplot_add_test(test_eval unit/test_eval.c)
 
 ccplot_add_test(test_image unit/test_image.c)
 target_link_libraries(test_image PRIVATE ccplot_imgio)

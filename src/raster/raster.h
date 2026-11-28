@@ -11,6 +11,8 @@
 #ifndef CC_RASTER_RASTER_H
 #define CC_RASTER_RASTER_H
 
+#include <stddef.h>
+
 #include "raster/path.h"
 
 typedef enum { CC_FILL_NONZERO = 0, CC_FILL_EVENODD = 1 } cc_fill_rule;

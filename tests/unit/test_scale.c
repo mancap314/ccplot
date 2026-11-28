@@ -130,5 +130,71 @@ static void test_discrete_scale(void)
     cc_scale_free(&s);
 }
 
+/* --- breaks --------------------------------------------------------------- */
+
+static void check_breaks(double lo, double hi, const double *expect, int n)
+{
+    double b[CC_MAX_BREAKS];
+    int got = cc_extended_breaks(lo, hi, 5, b, CC_MAX_BREAKS);
+    CHECK_EQ_INT(got, n);
+    for (int i = 0; i < n && i < got; i++) CHECK_NEAR(b[i], expect[i], 1e-12);
+}
+
+/* Scale breaks: extended breaks on the 5%-expanded range, then censored to
+ * it, as ggplot does. Expectations are the axes ggplot draws. */
+static void check_scale_breaks(double lo, double hi, const double *expect, int n)
+{
+    cc_scale s;
+    cc_scale_init(&s, CC_A_X);
+    s.kind = CC_SCALE_CONT;
+    double r[2] = { lo, hi };
+    cc_breaks br;
+    cc_scale_breaks(&s, r, &br);
+    CHECK_EQ_INT(br.n, n);
+    for (int i = 0; i < n && i < br.n; i++) CHECK_NEAR(br.pos[i], expect[i], 1e-12);
+    cc_scale_free(&s);
+}
+
+static void test_extended_breaks(void)
+{
+    /* the raw algorithm may label beyond the data (wt: 1..6) ... */
+    check_breaks(1.513 - 0.19555, 5.424 + 0.19555, (double[]){ 1, 2, 3, 4, 5, 6 }, 6);
+    /* ... the scale censors to the expanded range: mtcars wt -> 2 3 4 5 */
+    check_scale_breaks(1.513 - 0.19555, 5.424 + 0.19555, (double[]){ 2, 3, 4, 5 }, 4);
+    /* mtcars mpg: 10 15 20 25 30 35 */
+    check_scale_breaks(10.4 - 1.175, 33.9 + 1.175, (double[]){ 10, 15, 20, 25, 30, 35 }, 6);
+    /* mpg hwy: 20 30 40 */
+    check_scale_breaks(12 - 1.6, 44 + 1.6, (double[]){ 20, 30, 40 }, 3);
+    /* mpg displ: 2 3 4 5 6 7 */
+    check_scale_breaks(1.6 - 0.27, 7 + 0.27, (double[]){ 2, 3, 4, 5, 6, 7 }, 6);
+    double b[CC_MAX_BREAKS];
+    /* canonical ranges */
+    check_breaks(0, 1, (double[]){ 0, 0.25, 0.5, 0.75, 1 }, 5);
+    check_breaks(0, 100, (double[]){ 0, 25, 50, 75, 100 }, 5);
+    check_breaks(-1, 1, (double[]){ -1, -0.5, 0, 0.5, 1 }, 5);
+    check_breaks(3, 3, (double[]){ 3 }, 1);
+    CHECK_EQ_INT(cc_extended_breaks(NAN, 1, 5, b, 8), 0);
+
+    /* scale breaks: censored to the range, R-formatted labels, minors */
+    cc_scale s;
+    cc_scale_init(&s, CC_A_X);
+    s.kind = CC_SCALE_CONT;
+    double r[2] = { 1.31745, 5.61955 };
+    cc_breaks br;
+    cc_scale_breaks(&s, r, &br);
+    CHECK_EQ_INT(br.n, 4);
+    CHECK_STR_EQ(br.label[0], "2");
+    CHECK_EQ_INT(br.nminor, 5); /* 1.5 2.5 3.5 4.5 5.5 */
+    CHECK_NEAR(br.minor[0], 1.5, 1e-12);
+    CHECK_NEAR(br.minor[4], 5.5, 1e-12);
+    double r2[2] = { -0.05, 1.05 };
+    cc_scale_breaks(&s, r2, &br);
+    CHECK_EQ_INT(br.n, 5);
+    CHECK_STR_EQ(br.label[0], "0.00"); /* common decimals, like R */
+    CHECK_STR_EQ(br.label[1], "0.25");
+    cc_scale_free(&s);
+}
+
 TEST_MAIN(TEST_CASE(test_continuous_expansion),
+          TEST_CASE(test_extended_breaks),
           TEST_CASE(test_discrete_scale))

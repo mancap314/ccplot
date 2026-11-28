@@ -137,6 +137,26 @@ void cc_image_free(CcImage *img);
 /* Writes the image as a PNG file. Returns 0 on success, -1 on failure. */
 int cc_image_save_png(const CcImage *img, const char *path);
 
+/*
+ * Pixel layouts for renderers that do not take RGBA directly. Combine one
+ * byte order with CC_PREMULTIPLIED if needed:
+ *   Cairo CAIRO_FORMAT_ARGB32 (little-endian): CC_FMT_BGRA | CC_PREMULTIPLIED
+ *   Win32 32-bit DIB (BI_RGB):                 CC_FMT_BGRA
+ *   SDL3 SDL_PIXELFORMAT_RGBA32, OpenGL RGBA:   no conversion needed
+ */
+enum {
+    CC_FMT_RGBA = 0,          /* bytes R, G, B, A (the native layout) */
+    CC_FMT_BGRA = 1,          /* bytes B, G, R, A */
+    CC_FMT_ARGB = 2,          /* bytes A, R, G, B */
+    CC_FMT_ABGR = 3,          /* bytes A, B, G, R */
+    CC_PREMULTIPLIED = 0x100  /* colour channels multiplied by alpha */
+};
+
+/* A new image with the pixels of `src` (RGBA, straight alpha, as rendered)
+ * converted to `format`. Only the byte layout differs; do not pass the
+ * result to cc_image_save_png(). NULL on failure or an unknown format. */
+CcImage *cc_image_convert(const CcImage *src, int format);
+
 /* ------------------------------------------------------------------------ */
 /* Data frames                                                               */
 /* ------------------------------------------------------------------------ */
@@ -500,7 +520,8 @@ typedef struct {
     M(CcPlot *, facet_wrap_, (CcFacetWrapArgs a), CC_PLOT_SINK)                \
     M(CcPlot *, facet_grid_, (CcFacetGridArgs a), CC_PLOT_SINK)                \
     M(CcImage *, render, (int width, int height), NULL)                        \
-    M(CcImage *, render_dpi, (int width, int height, double dpi), NULL)
+    M(CcImage *, render_dpi, (int width, int height, double dpi), NULL)        \
+    M(int, save_png, (const char *path, int width, int height), -1)
 
 /*
  * ->render(width, height) draws the plot at 96 dpi and returns a new image
@@ -534,6 +555,7 @@ typedef CcImage Image;
 #define image_new      cc_image_new
 #define image_free     cc_image_free
 #define image_save_png cc_image_save_png
+#define image_convert cc_image_convert
 
 typedef CcDataFrame DataFrame;
 #define df_new cc_df_new

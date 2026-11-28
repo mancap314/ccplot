@@ -114,6 +114,7 @@ static CcPlot *impl_facet_wrap_(CcFacetWrapArgs a);
 static CcPlot *impl_facet_grid_(CcFacetGridArgs a);
 static CcImage *impl_render(int width, int height);
 static CcImage *impl_render_dpi(int width, int height, double dpi);
+static int impl_save_png(const char *path, int width, int height);
 
 typedef struct { CC_PLOT_METHODS(CC_METHOD_MEMBER) } CcPlotMethods;
 static const CcPlotMethods plot_live = { CC_PLOT_METHODS(CC_LIVE_ENTRY) };
@@ -431,4 +432,22 @@ static CcPlot *impl_facet_grid_(CcFacetGridArgs a)
     }
     p->impl_->facet = f;
     return p;
+}
+
+static int impl_save_png(const char *path, int width, int height)
+{
+    CcPlot *p = cc_plot_self();
+    if (p == &plot_sink) return -1;
+    if (!path) {
+        cc_obj_fail(&p->obj, "save_png(): path is NULL");
+        cc_obj_consume(&p->obj);
+        return -1;
+    }
+    CcImage *img = impl_render_dpi(width, height, 96); /* consumes a one-shot plot */
+    if (!img) return -1;
+    int rc = cc_image_save_png(img, path);
+    cc_image_free(img);
+    /* a write failure is reported but leaves a kept plot usable */
+    if (rc) cc_error("Plot: save_png(): cannot write \"%s\"", path);
+    return rc;
 }

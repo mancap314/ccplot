@@ -107,6 +107,49 @@ static void test_golden_text_basic(void)
     cc_fontset_free(fs);
 }
 
+/* At size 2048 px one font unit is one pixel (Liberation Sans has 2048 units
+ * per em). Liberation Sans is metric-compatible with Arial, so these are
+ * Arial's published metrics. */
+static void test_measurement(void)
+{
+    cc_fontset *fs = cc_fontset_new();
+    REQUIRE(fs != NULL);
+    CHECK_NEAR(cc_text_width(fs, CC_FACE_PLAIN, 2048, "Hello"), 4667, 1e-6);
+    CHECK_NEAR(cc_text_width(fs, CC_FACE_PLAIN, 12, "Hello"), 4667.0 * 12 / 2048, 1e-9);
+    CHECK_NEAR(cc_text_width(fs, CC_FACE_PLAIN, 2048, "AV"), 1366 + 1366 - 152, 1e-6); /* kerned */
+    CHECK_NEAR(cc_text_width(fs, CC_FACE_PLAIN, 2048, ""), 0, 0);
+    CHECK_NEAR(cc_text_width(fs, CC_FACE_PLAIN, 2048, "ab\ncdef"), cc_text_width(fs, CC_FACE_PLAIN, 2048, "ab"), 0);
+
+    cc_font_vmetrics vm = cc_font_metrics(fs, CC_FACE_PLAIN, 2048);
+    CHECK_NEAR(vm.ascent, 1854, 1e-6);
+    CHECK_NEAR(vm.descent, 434, 1e-6);
+    CHECK_NEAR(vm.line_gap, 67, 1e-6);
+
+    cc_text_metrics m = cc_text_measure(fs, CC_FACE_PLAIN, 2048, 1.0, "H");
+    CHECK_NEAR(m.ascent, 1409, 1e-6); /* cap height (ink) */
+    CHECK_NEAR(m.descent, 0, 1e-9);
+    CHECK_EQ_INT(m.nlines, 1);
+    m = cc_text_measure(fs, CC_FACE_PLAIN, 2048, 1.0, "Hg");
+    CHECK_NEAR(m.descent, 425, 1e-6);
+
+    /* two lines, 1.2 x size apart: block ascent = line step + first-line ascent */
+    m = cc_text_measure(fs, CC_FACE_PLAIN, 100, 1.2, "Hx\nab");
+    CHECK_EQ_INT(m.nlines, 2);
+    CHECK_NEAR(m.ascent, 120 + 1409.0 * 100 / 2048, 1e-6);
+    CHECK_NEAR(m.width, cc_text_width(fs, CC_FACE_PLAIN, 100, "Hx") > cc_text_width(fs, CC_FACE_PLAIN, 100, "ab")
+                            ? cc_text_width(fs, CC_FACE_PLAIN, 100, "Hx")
+                            : cc_text_width(fs, CC_FACE_PLAIN, 100, "ab"),
+               1e-9);
+
+    m = cc_text_measure(fs, CC_FACE_PLAIN, 12, 1.0, "");
+    CHECK_EQ_INT(m.nlines, 1);
+    CHECK_NEAR(m.width, 0, 0);
+    /* bold is wider than plain */
+    CHECK(cc_text_width(fs, CC_FACE_BOLD, 12, "Hello") > cc_text_width(fs, CC_FACE_PLAIN, 12, "Hello"));
+    cc_fontset_free(fs);
+}
+
 TEST_MAIN(TEST_CASE(test_utf8_decoding),
+          TEST_CASE(test_measurement),
           TEST_CASE(test_glyph_rendering_and_cache),
           TEST_CASE(test_golden_text_basic))

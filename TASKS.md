@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 25 / 136 tasks done. Current phase: Phase 1 (Phase 0 complete).
+**Status:** 26 / 136 tasks done. Current phase: Phase 1 (Phase 0 complete).
 
 ---
 
@@ -35,7 +35,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [x] HCL → sRGB conversion
 - [x] Embed Liberation Sans as a C array
 - [x] Text: glyph rasterization and cache via `stb_truetype`
-- [ ] Text: measurement (width, ascent, descent, line height)
+- [x] Text: measurement (width, ascent, descent, line height)
 - [ ] Text: hjust and vjust alignment, plus rotation
 - [ ] Point shapes: R `pch` 0–25 (stroke, fill and stroke+fill variants)
 - [ ] Golden tests: lines, joins, dashes, polygons, shapes, rotated text

@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 61 / 136 tasks done. Current phase: Phase 3 (Phases 0–2 complete).
+**Status:** 62 / 136 tasks done. Current phase: Phase 3 (Phases 0–2 complete).
 
 ---
 
@@ -75,7 +75,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [x] Default size, shape and alpha scales
 - [x] `labs()`, `xlab()`, `ylab()`, `ggtitle()`
 - [x] `coord_cartesian`
-- [ ] Golden tests: scatter, line, bar and histogram (`mtcars`, `mpg`)
+- [x] Golden tests: scatter, line, bar and histogram (`mtcars`, `mpg`)
 
 ## Phase 4 — Layout, guides, themes
 - [ ] gtable-like layout engine with text-driven margins

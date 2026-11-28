@@ -268,6 +268,13 @@ static cc_column *prepare(CcDataFrame *df, const char *fn, const char *name, int
 /* After a successful fill: the first column fixes nrow. */
 static void commit(CcDataFrame *df, int n) { df->impl_->nrow = n; }
 
+/* Element count for an allocation: at least 1, and visibly non-negative to
+ * the optimiser (callers have already rejected n < 0). */
+static size_t alloc_count(int n)
+{
+    return n > 0 ? (size_t)n : 1;
+}
+
 /* Undoes a half-built column after an allocation failure. */
 static int oom(CcDataFrame *df, cc_column *c, int n, const char *fn)
 {
@@ -284,7 +291,7 @@ int cc_df_add_num(CcDataFrame *df, const char *name, const double *v, int n)
     cc_column *c = prepare(df, "col_d", name, n, v);
     if (!c) return -1;
     c->type = CC_COL_NUM;
-    c->num = malloc((size_t)(n ? n : 1) * sizeof(double));
+    c->num = malloc(alloc_count(n) * sizeof(double));
     if (!c->num) return oom(df, c, n, "col_d");
     for (int i = 0; i < n; i++) c->num[i] = v[i];
     commit(df, n);
@@ -296,7 +303,7 @@ int cc_df_add_str(CcDataFrame *df, const char *name, const char *const *v, int n
     cc_column *c = prepare(df, "col_s", name, n, v);
     if (!c) return -1;
     c->type = CC_COL_STR;
-    c->str = calloc((size_t)(n ? n : 1), sizeof(char *));
+    c->str = calloc(alloc_count(n), sizeof(char *));
     if (!c->str) return oom(df, c, n, "col_s");
     for (int i = 0; i < n; i++) {
         if (v[i] && !(c->str[i] = dupstr(v[i]))) return oom(df, c, n, "col_s");
@@ -312,7 +319,7 @@ static int cmp_collate(const void *a, const void *b)
 
 static int set_levels(cc_column *c, const char *const *levels, int nlevels)
 {
-    c->levels = calloc((size_t)(nlevels ? nlevels : 1), sizeof(char *));
+    c->levels = calloc(alloc_count(nlevels), sizeof(char *));
     if (!c->levels) return -1;
     c->nlevels = nlevels;
     for (int k = 0; k < nlevels; k++)
@@ -348,7 +355,7 @@ int cc_df_add_factor(CcDataFrame *df, const char *name, const char *const *v, in
         if (set_levels(c, levels, nlevels)) return oom(df, c, n, "col_f");
     } else {
         /* sorted unique non-NA values */
-        const char **u = malloc((size_t)(n ? n : 1) * sizeof(char *));
+        const char **u = malloc(alloc_count(n) * sizeof(char *));
         if (!u) return oom(df, c, n, "col_f");
         int nu = 0;
         for (int i = 0; i < n; i++)
@@ -361,7 +368,7 @@ int cc_df_add_factor(CcDataFrame *df, const char *name, const char *const *v, in
         free(u);
         if (rc) return oom(df, c, n, "col_f");
     }
-    c->codes = malloc((size_t)(n ? n : 1) * sizeof(int));
+    c->codes = malloc(alloc_count(n) * sizeof(int));
     if (!c->codes) return oom(df, c, n, "col_f");
     for (int i = 0; i < n; i++) c->codes[i] = v[i] ? level_index(c, v[i]) : -1;
     commit(df, n);
@@ -379,7 +386,7 @@ int cc_df_add_codes(CcDataFrame *df, const char *name, const int *codes, int n,
         return -1;
     }
     if (set_levels(c, levels, nlevels)) return oom(df, c, n, "col_f");
-    c->codes = malloc((size_t)(n ? n : 1) * sizeof(int));
+    c->codes = malloc(alloc_count(n) * sizeof(int));
     if (!c->codes) return oom(df, c, n, "col_f");
     for (int i = 0; i < n; i++) c->codes[i] = codes[i] >= 0 && codes[i] < nlevels ? codes[i] : -1;
     commit(df, n);
@@ -397,7 +404,7 @@ int cc_df_set_rownames(CcDataFrame *df, const char *const *names, int n)
     if (d->rownames)
         for (int i = 0; i < d->nrow; i++) free(d->rownames[i]);
     free(d->rownames);
-    d->rownames = calloc((size_t)(n ? n : 1), sizeof(char *));
+    d->rownames = calloc(alloc_count(n), sizeof(char *));
     if (!d->rownames) {
         cc_obj_fail(&df->obj, "rownames: out of memory");
         return -1;

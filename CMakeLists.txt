@@ -71,6 +71,11 @@ if(NOT MSVC)
     endif()
 endif()
 
+# --- Tools (imgdiff, PNG I/O helpers shared with tests) ---------------------
+if(CCPLOT_BUILD_TOOLS OR CCPLOT_BUILD_TESTS)
+    add_subdirectory(tools)
+endif()
+
 # --- Tests ------------------------------------------------------------------
 if(CCPLOT_BUILD_TESTS)
     enable_testing()

@@ -1,10 +1,39 @@
+set(CCPLOT_TEST_OUTPUT_DIR ${CMAKE_CURRENT_BINARY_DIR}/output)
+file(MAKE_DIRECTORY ${CCPLOT_TEST_OUTPUT_DIR})
+
 # ccplot_add_test(<name> <sources...>)
 # Builds one test executable and registers it with ctest.
 function(ccplot_add_test name)
     add_executable(${name} ${ARGN})
     target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(${name} PRIVATE ccplot ccplot_warnings)
+    target_compile_definitions(${name} PRIVATE
+        CCPLOT_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
+        CCPLOT_TEST_OUTPUT_DIR="${CCPLOT_TEST_OUTPUT_DIR}")
     add_test(NAME ${name} COMMAND ${name})
 endfunction()
 
 ccplot_add_test(test_version unit/test_version.c)
+
+ccplot_add_test(test_imgcmp unit/test_imgcmp.c)
+target_link_libraries(test_imgcmp PRIVATE ccplot_imgio)
+set_tests_properties(test_imgcmp PROPERTIES FIXTURES_SETUP imgcmp_pngs)
+
+# imgdiff CLI smoke tests, on the PNGs written by test_imgcmp.
+if(TARGET imgdiff)
+    add_test(NAME imgdiff_match
+             COMMAND imgdiff ${CCPLOT_TEST_OUTPUT_DIR}/imgcmp_a.png
+                             ${CCPLOT_TEST_OUTPUT_DIR}/imgcmp_a.png)
+    add_test(NAME imgdiff_within_tol
+             COMMAND imgdiff ${CCPLOT_TEST_OUTPUT_DIR}/imgcmp_a.png
+                             ${CCPLOT_TEST_OUTPUT_DIR}/imgcmp_b.png --tol 40)
+    add_test(NAME imgdiff_differ
+             COMMAND imgdiff ${CCPLOT_TEST_OUTPUT_DIR}/imgcmp_a.png
+                             ${CCPLOT_TEST_OUTPUT_DIR}/imgcmp_b.png
+                             --diff ${CCPLOT_TEST_OUTPUT_DIR}/imgcmp_ab.diff.png)
+    # imgdiff exits 1 on "images differ"; anything else (2 = I/O error) fails.
+    set_tests_properties(imgdiff_differ PROPERTIES
+        PASS_REGULAR_EXPRESSION "^DIFFER: 1 / ")
+    set_tests_properties(imgdiff_match imgdiff_within_tol imgdiff_differ
+        PROPERTIES FIXTURES_REQUIRED imgcmp_pngs)
+endif()

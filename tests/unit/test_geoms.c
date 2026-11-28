@@ -216,7 +216,17 @@ static void test_colourbar(void)
                 ccplot(mtcars, aes("wt", "mpg", .size = "hp"))->geom_point(.alpha = 0.6)->render(480, 360));
 }
 
+static void test_legend_merge_golden(void)
+{
+    ccplot_clear_error();
+    golden_plot("legend_merged",
+                ccplot(mtcars, aes("wt", "mpg", .colour = "factor(cyl)", .shape = "factor(cyl)"))
+                    ->geom_point(.size = 2.5)->labs(.colour = "Cylinders", .shape = "Cylinders")
+                    ->render(480, 360));
+}
+
 TEST_MAIN(TEST_CASE(test_geom_point),
+          TEST_CASE(test_legend_merge_golden),
           TEST_CASE(test_colourbar),
           TEST_CASE(test_guide_axis),
           TEST_CASE(test_coord_cartesian),

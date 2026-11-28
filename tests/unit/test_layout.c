@@ -4,6 +4,8 @@
  */
 #include "grammar/plot.h"
 #include "layout/gtable.h"
+#include "layout/legend.h"
+#include "grammar/build.h"
 #include "test.h"
 
 #include <math.h>
@@ -155,6 +157,49 @@ static void test_axis_geometry(void)
     ccplot_free(p);
 }
 
+static int legends_of(Plot *p, cc_legend *out)
+{
+    cc_built b;
+    char err[200];
+    if (cc_build(p->impl_, &b, err, sizeof err)) return -1;
+    int n = cc_legends_build(p->impl_, &b, out, CC_LEGEND_MAX);
+    cc_built_free(&b);
+    return n;
+}
+
+static void test_legend_merging(void)
+{
+    static cc_legend lg[CC_LEGEND_MAX];
+    /* same variable for colour and shape: one legend showing both */
+    Plot *p = ccplot(mtcars, aes("wt", "mpg", .colour = "factor(cyl)", .shape = "factor(cyl)"))
+                  ->geom_point()->$$;
+    CHECK_EQ_INT(legends_of(p, lg), 1);
+    CHECK_STR_EQ(lg[0].title, "factor(cyl)");
+    CHECK(lg[0].has[0] && lg[0].has[4]); /* colour and shape */
+    CHECK_EQ_INT(lg[0].nkeys, 3);
+    CHECK_NEAR(lg[0].shape[1], 17, 0);
+    ccplot_free(p);
+
+    /* different titles: two legends; a shared labs() title merges again */
+    p = ccplot(mtcars, aes("wt", "mpg", .colour = "factor(cyl)", .shape = "factor(gear)"))
+            ->geom_point()->$$;
+    CHECK_EQ_INT(legends_of(p, lg), 2);
+    ccplot_free(p);
+    p = ccplot(mtcars, aes("wt", "mpg", .colour = "factor(cyl)", .shape = "factor(cyl)"))
+            ->geom_point()->labs(.colour = "Cylinders")->$$;
+    CHECK_EQ_INT(legends_of(p, lg), 2); /* titles now differ */
+    $(p)->labs(.shape = "Cylinders");
+    CHECK_EQ_INT(legends_of(p, lg), 1);
+    CHECK_STR_EQ(lg[0].title, "Cylinders");
+    ccplot_free(p);
+
+    /* show.legend = FALSE removes a layer's legend */
+    p = ccplot(mtcars, aes("wt", "mpg", .colour = "factor(cyl)"))->geom_point(.show_legend = 0)->$$;
+    CHECK_EQ_INT(legends_of(p, lg), 0);
+    ccplot_free(p);
+}
+
 TEST_MAIN(TEST_CASE(test_gtable),
+          TEST_CASE(test_legend_merging),
           TEST_CASE(test_axis_geometry),
           TEST_CASE(test_title_caption_placement))

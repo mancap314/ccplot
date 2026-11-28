@@ -10,8 +10,10 @@
  * at `dpi` is pt * dpi / 72 pixels.
  *
  * Justification follows R's grid. hjust is a fraction of the text width.
- * vjust is a fraction of the ink ascent above the bottom baseline, so 0 puts
- * the baseline on the anchor and descenders hang below.
+ * vjust is a fraction of a font-wide box: from the last baseline up to the
+ * ascent of "M" (plus the line steps of a multi-line block). 0 puts the
+ * baseline on the anchor (descenders hang below), and all strings of one size
+ * align the same way.
  */
 #ifndef CC_RASTER_TEXT_H
 #define CC_RASTER_TEXT_H
@@ -66,6 +68,11 @@ void cc_canvas_text(CcCanvas *cv, cc_fontset *fs, cc_font_face face, double size
  * (0,0) in y-down pixel units, to `p`. Returns the advance width. */
 double cc_text_path(cc_fontset *fs, cc_font_face face, double size, const char *utf8,
                     CcPath *p);
+
+/* Font-wide text extents used for layout, as grid/ggplot2 measure them:
+ * the ascent of "M" and the descent of "gjpqyQ" (both >= 0). */
+double cc_text_m_ascent(cc_fontset *fs, cc_font_face face, double size);
+double cc_text_g_descent(cc_fontset *fs, cc_font_face face, double size);
 
 /* Decodes one UTF-8 code point and advances *s. Invalid bytes give U+FFFD. */
 unsigned int cc_utf8_next(const char **s);

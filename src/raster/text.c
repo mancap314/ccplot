@@ -316,11 +316,24 @@ void cc_canvas_text(CcCanvas *cv, cc_fontset *fs, cc_font_face face, double size
         s = *end == '\n' ? end + 1 : end;
     }
 
+    /* grid justifies vertically against a box from the last baseline up to
+     * (nlines - 1) line steps plus the ascent of "M", whatever the string */
+    double box = (m.nlines - 1) * step + cc_text_m_ascent(fs, face, size);
     cc_canvas_save(cv);
     cc_canvas_translate(cv, x, y);
     if (angle != 0) cc_canvas_rotate_deg(cv, angle);
-    cc_canvas_translate(cv, -hjust * m.width, vjust * m.ascent);
+    cc_canvas_translate(cv, -hjust * m.width, vjust * box);
     cc_canvas_fill_path(cv, &p, CC_FILL_NONZERO, col);
     cc_canvas_restore(cv);
     cc_path_free(&p);
+}
+
+double cc_text_m_ascent(cc_fontset *fs, cc_font_face face, double size)
+{
+    return cc_text_measure(fs, face, size, 1.0, "M").ascent;
+}
+
+double cc_text_g_descent(cc_fontset *fs, cc_font_face face, double size)
+{
+    return cc_text_measure(fs, face, size, 1.0, "gjpqyQ").descent;
 }

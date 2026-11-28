@@ -20,12 +20,16 @@ CcCanvas *cc_canvas_new(int width, int height)
     cv->st[0].m = cc_affine_identity();
     cc_rect full = { 0, 0, width, height };
     cv->st[0].clip = full;
+    cc_polyset_init(&cv->scratch_poly);
+    cc_mask_init(&cv->scratch_mask);
     return cv;
 }
 
 void cc_canvas_free(CcCanvas *cv)
 {
     if (!cv) return;
+    cc_polyset_free(&cv->scratch_poly);
+    cc_mask_free(&cv->scratch_mask);
     free(cv->px);
     free(cv);
 }
@@ -119,4 +123,43 @@ CcImage *cc_canvas_to_image(const CcCanvas *cv)
         }
     }
     return img;
+}
+
+void cc_canvas_paint_mask(CcCanvas *cv, const cc_mask *m, cc_rgba c)
+{
+    if (c.a <= 0.0f || m->w <= 0) return;
+    const float sr = c.r * c.a, sg = c.g * c.a, sb = c.b * c.a, sa = c.a;
+    for (int y = 0; y < m->h; y++) {
+        int py = m->y0 + y;
+        if (py < 0 || py >= cv->height) continue;
+        const float *cov = m->cov + (size_t)y * m->stride;
+        for (int x = 0; x < m->w; x++) {
+            float k = cov[x];
+            if (k <= 0.0f) continue;
+            int px = m->x0 + x;
+            if (px < 0 || px >= cv->width) continue;
+            float *d = cv->px + ((size_t)py * cv->width + px) * 4;
+            float a = sa * k, inv = 1.0f - a;
+            d[0] = sr * k + d[0] * inv;
+            d[1] = sg * k + d[1] * inv;
+            d[2] = sb * k + d[2] * inv;
+            d[3] = a + d[3] * inv;
+        }
+    }
+}
+
+void cc_canvas_fill_polyset(CcCanvas *cv, const cc_polyset *s, cc_fill_rule rule, cc_rgba c)
+{
+    cc_rect canvas_rect = { 0, 0, cv->width, cv->height };
+    cc_rect clip = cc_rect_intersect(cc_canvas_state(cv)->clip, canvas_rect);
+    if (cc_raster_coverage(s, clip, rule, &cv->scratch_mask) == 1)
+        cc_canvas_paint_mask(cv, &cv->scratch_mask, c);
+}
+
+void cc_canvas_fill_path(CcCanvas *cv, const CcPath *p, cc_fill_rule rule, cc_rgba c)
+{
+    cc_polyset *s = &cv->scratch_poly;
+    cc_polyset_reset(s);
+    cc_path_flatten(p, cc_canvas_state(cv)->m, CC_FLATTEN_TOL, s);
+    cc_canvas_fill_polyset(cv, s, rule, c);
 }

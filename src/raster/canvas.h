@@ -12,6 +12,8 @@
 
 #include "ccplot.h"
 #include "raster/geom.h"
+#include "raster/path.h"
+#include "raster/raster.h"
 
 /* Straight-alpha colour, components in [0,1], sRGB. */
 typedef struct { float r, g, b, a; } cc_rgba;
@@ -28,6 +30,9 @@ typedef struct CcCanvas {
     float *px; /* width*height*4 premultiplied RGBA */
     cc_gstate st[CC_CANVAS_MAX_DEPTH];
     int depth; /* index of the current state */
+    /* scratch buffers reused across draw calls */
+    cc_polyset scratch_poly;
+    cc_mask scratch_mask;
 } CcCanvas;
 
 CcCanvas *cc_canvas_new(int width, int height);
@@ -51,6 +56,16 @@ void cc_canvas_rotate_deg(CcCanvas *cv, double deg);
 void cc_canvas_clip_rect(CcCanvas *cv, double x0, double y0, double x1, double y1);
 
 static inline const cc_gstate *cc_canvas_state(const CcCanvas *cv) { return &cv->st[cv->depth]; }
+
+/* Composites `c` (straight alpha) through a coverage mask, source-over. */
+void cc_canvas_paint_mask(CcCanvas *cv, const cc_mask *m, cc_rgba c);
+
+/* Fills device-space contours (open ones closed implicitly) with the
+ * current clip. */
+void cc_canvas_fill_polyset(CcCanvas *cv, const cc_polyset *s, cc_fill_rule rule, cc_rgba c);
+
+/* Fills a user-space path with the current transform and clip. */
+void cc_canvas_fill_path(CcCanvas *cv, const CcPath *p, cc_fill_rule rule, cc_rgba c);
 
 /* Converts to a new RGBA8 straight-alpha image. */
 CcImage *cc_canvas_to_image(const CcCanvas *cv);

@@ -11,12 +11,10 @@
 #define CC_RASTER_CANVAS_H
 
 #include "ccplot.h"
+#include "raster/color.h"
 #include "raster/geom.h"
 #include "raster/path.h"
 #include "raster/raster.h"
-
-/* Straight-alpha colour, components in [0,1], sRGB. */
-typedef struct { float r, g, b, a; } cc_rgba;
 
 #define CC_CANVAS_MAX_DEPTH 64
 

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 #include "ccplot.h"
+#include "grammar/plot.h"
 #include "test.h"
 #include "golden.h"
 
@@ -146,7 +147,27 @@ static void test_geom_reference_lines(void)
     df_free(cuts);
 }
 
+static void test_labels(void)
+{
+    ccplot_clear_error();
+    golden_plot("labs_all",
+                ccplot(mtcars, aes("wt", "mpg"))
+                    ->geom_point()
+                    ->labs(.title = "Fuel economy declines with weight",
+                           .subtitle = "Motor Trend 1974 road tests",
+                           .caption = "Source: mtcars", .x = "Weight (1000 lbs)")
+                    ->ylab("Miles per gallon")
+                    ->render(480, 360));
+    /* "" removes titles; ggtitle sets title and subtitle */
+    Plot *p = ccplot(mtcars, aes("wt", "mpg"))->geom_point()->xlab("")->ylab("")->$$;
+    $(p)->ggtitle("Only a title");
+    CHECK_STR_EQ(p->impl_->title, "Only a title");
+    golden_plot("labs_none", $(p)->render(320, 240));
+    ccplot_free(p);
+}
+
 TEST_MAIN(TEST_CASE(test_geom_point),
+          TEST_CASE(test_labels),
           TEST_CASE(test_geom_reference_lines),
           TEST_CASE(test_geom_text),
           TEST_CASE(test_geom_area),

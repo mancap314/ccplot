@@ -96,6 +96,10 @@ static CcPlot *impl_geom_text_(CcLayerArgs a);
 static CcPlot *impl_geom_hline_(CcLayerArgs a);
 static CcPlot *impl_geom_vline_(CcLayerArgs a);
 static CcPlot *impl_geom_abline_(CcLayerArgs a);
+static CcPlot *impl_labs_(CcLabsArgs a);
+static CcPlot *impl_xlab_(CcLabelArg a);
+static CcPlot *impl_ylab_(CcLabelArg a);
+static CcPlot *impl_ggtitle_(CcTitleArgs a);
 static CcImage *impl_render(int width, int height);
 static CcImage *impl_render_dpi(int width, int height, double dpi);
 
@@ -250,3 +254,60 @@ static CcImage *impl_render_dpi(int width, int height, double dpi)
 }
 
 static CcImage *impl_render(int width, int height) { return impl_render_dpi(width, height, 96); }
+
+/* ------------------------------------------------------------------------ */
+/* Labels                                                                    */
+/* ------------------------------------------------------------------------ */
+
+/* Replaces *slot with a copy of `v` when `v` is given. */
+static void set_label(char **slot, const char *v)
+{
+    if (!v) return;
+    free(*slot);
+    *slot = dupstr(v);
+}
+
+static CcPlot *impl_labs_(CcLabsArgs a)
+{
+    CcPlot *p = cc_plot_self();
+    if (p == &plot_sink || cc_obj_failed(&p->obj)) return p;
+    cc_plot_impl *d = p->impl_;
+    set_label(&d->title, a.title);
+    set_label(&d->subtitle, a.subtitle);
+    set_label(&d->caption, a.caption);
+    set_label(&d->aes_label[CC_A_X], a.x);
+    set_label(&d->aes_label[CC_A_Y], a.y);
+    set_label(&d->aes_label[CC_A_COLOUR], a.colour ? a.colour : a.color);
+    set_label(&d->aes_label[CC_A_FILL], a.fill);
+    set_label(&d->aes_label[CC_A_SIZE], a.size);
+    set_label(&d->aes_label[CC_A_SHAPE], a.shape);
+    set_label(&d->aes_label[CC_A_ALPHA], a.alpha);
+    set_label(&d->aes_label[CC_A_LINETYPE], a.linetype);
+    set_label(&d->aes_label[CC_A_LINEWIDTH], a.linewidth);
+    return p;
+}
+
+static CcPlot *impl_xlab_(CcLabelArg a)
+{
+    CcLabsArgs l;
+    memset(&l, 0, sizeof l);
+    l.x = a.label ? a.label : "";
+    return impl_labs_(l);
+}
+
+static CcPlot *impl_ylab_(CcLabelArg a)
+{
+    CcLabsArgs l;
+    memset(&l, 0, sizeof l);
+    l.y = a.label ? a.label : "";
+    return impl_labs_(l);
+}
+
+static CcPlot *impl_ggtitle_(CcTitleArgs a)
+{
+    CcLabsArgs l;
+    memset(&l, 0, sizeof l);
+    l.title = a.title ? a.title : "";
+    l.subtitle = a.subtitle;
+    return impl_labs_(l);
+}

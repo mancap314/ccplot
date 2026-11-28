@@ -7,6 +7,10 @@
 
 #include <math.h>
 #include <stdint.h>
+/* Included before the short names below: labs() (ggplot2's) shares its name
+ * with C's long labs(long), so <stdlib.h> must be processed before the labs
+ * macro exists. To call C's labs(), #undef labs or use CCPLOT_NO_SHORT_NAMES. */
+#include <stdlib.h>
 
 /*
  * Argument defaults. Optional arguments are compound literals in which the
@@ -311,6 +315,20 @@ typedef struct {
                     .show_legend = -1, ._cc = 0, __VA_ARGS__ })
 
 /*
+ * Labels (ggplot2's labs(), xlab(), ylab(), ggtitle()). Fields left out keep
+ * their current value; an empty string "" removes that title.
+ *   labs(.title = "Fuel economy", .x = "Weight", .colour = "Cylinders")
+ *   xlab("Weight (1000 lbs)")      ggtitle("Title", "Subtitle")
+ */
+typedef struct {
+    int _cc;
+    const char *title, *subtitle, *caption;
+    const char *x, *y, *colour, *color, *fill, *size, *shape, *alpha, *linetype, *linewidth;
+} CcLabsArgs;
+typedef struct { int _cc; const char *label; } CcLabelArg;
+typedef struct { int _cc; const char *title, *subtitle; } CcTitleArgs;
+
+/*
  * Plot methods (fluent; they act on the current plot). See the short names
  * below for the ggplot2-style spellings.
  */
@@ -327,6 +345,10 @@ typedef struct {
     M(CcPlot *, geom_hline_, (CcLayerArgs a), CC_PLOT_SINK)                    \
     M(CcPlot *, geom_vline_, (CcLayerArgs a), CC_PLOT_SINK)                    \
     M(CcPlot *, geom_abline_, (CcLayerArgs a), CC_PLOT_SINK)                   \
+    M(CcPlot *, labs_, (CcLabsArgs a), CC_PLOT_SINK)                           \
+    M(CcPlot *, xlab_, (CcLabelArg a), CC_PLOT_SINK)                           \
+    M(CcPlot *, ylab_, (CcLabelArg a), CC_PLOT_SINK)                           \
+    M(CcPlot *, ggtitle_, (CcTitleArgs a), CC_PLOT_SINK)                       \
     M(CcImage *, render, (int width, int height), NULL)                        \
     M(CcImage *, render_dpi, (int width, int height, double dpi), NULL)
 
@@ -388,6 +410,10 @@ typedef CcPlot Plot;
 #define geom_hline(...) geom_hline_(CC_LAYER_ARGS(__VA_ARGS__))
 #define geom_vline(...) geom_vline_(CC_LAYER_ARGS(__VA_ARGS__))
 #define geom_abline(...) geom_abline_(CC_LAYER_ARGS(__VA_ARGS__))
+#define labs(...) labs_(CC_ARGS(CcLabsArgs, __VA_ARGS__))
+#define xlab(...) xlab_(CC_ARGS(CcLabelArg, __VA_ARGS__))
+#define ylab(...) ylab_(CC_ARGS(CcLabelArg, __VA_ARGS__))
+#define ggtitle(...) ggtitle_(CC_ARGS(CcTitleArgs, __VA_ARGS__))
 /* datasets (object-like, as in R: ccplot(mtcars, ...)); define
  * CCPLOT_NO_DATASET_NAMES if these names clash with your own variables */
 #ifndef CCPLOT_NO_DATASET_NAMES

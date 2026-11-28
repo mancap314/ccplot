@@ -85,6 +85,9 @@ CcImage *cc_plot_render(const cc_plot_impl *p, int width, int height, double dpi
 
     /* --- titles and labels ------------------------------------------------ */
     const char *title = p->title, *subtitle = p->subtitle, *caption = p->caption;
+    if (title && !*title) title = NULL; /* "" removes a title */
+    if (subtitle && !*subtitle) subtitle = NULL;
+    if (caption && !*caption) caption = NULL;
     const char *xtitle = p->aes_label[CC_A_X] ? p->aes_label[CC_A_X] : b.title[CC_A_X];
     const char *ytitle = p->aes_label[CC_A_Y] ? p->aes_label[CC_A_Y] : b.title[CC_A_Y];
     if (!xtitle) xtitle = "x";

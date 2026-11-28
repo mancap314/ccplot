@@ -13,25 +13,29 @@
       "name": "gcc-debug",
       "displayName": "gcc Debug",
       "inherits": "base",
-      "cacheVariables": { "CMAKE_C_COMPILER": "gcc", "CMAKE_BUILD_TYPE": "Debug" }
+      "environment": { "CC": "gcc" },
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
     },
     {
       "name": "gcc-release",
       "displayName": "gcc Release",
       "inherits": "base",
-      "cacheVariables": { "CMAKE_C_COMPILER": "gcc", "CMAKE_BUILD_TYPE": "Release" }
+      "environment": { "CC": "gcc" },
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
     },
     {
       "name": "msvc-debug",
       "displayName": "MSVC Debug (run from a VS developer shell)",
       "inherits": "base",
-      "cacheVariables": { "CMAKE_C_COMPILER": "cl", "CMAKE_BUILD_TYPE": "Debug" }
+      "environment": { "CC": "cl" },
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
     },
     {
       "name": "msvc-release",
       "displayName": "MSVC Release (run from a VS developer shell)",
       "inherits": "base",
-      "cacheVariables": { "CMAKE_C_COMPILER": "cl", "CMAKE_BUILD_TYPE": "Release" }
+      "environment": { "CC": "cl" },
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
     }
   ],
   "buildPresets": [

@@ -70,3 +70,9 @@ if(NOT MSVC)
         target_link_libraries(ccplot PUBLIC ${CCPLOT_LIBM})
     endif()
 endif()
+
+# --- Tests ------------------------------------------------------------------
+if(CCPLOT_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+endif()

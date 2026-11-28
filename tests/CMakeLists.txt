@@ -88,3 +88,8 @@ ccplot_add_test(test_gallery unit/test_gallery.c)
 target_link_libraries(test_gallery PRIVATE ccplot_golden)
 ccplot_add_test(test_themes unit/test_themes.c)
 target_link_libraries(test_themes PRIVATE ccplot_golden)
+
+# The basic example must run and write its PNGs.
+if(TARGET ccplot_basic)
+    add_test(NAME example_basic COMMAND ccplot_basic ${CCPLOT_TEST_OUTPUT_DIR})
+endif()

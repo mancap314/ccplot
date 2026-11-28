@@ -7,6 +7,7 @@ project(ccplot
 
 option(CCPLOT_BUILD_TESTS "Build ccplot tests"           ${PROJECT_IS_TOP_LEVEL})
 option(CCPLOT_BUILD_TOOLS "Build developer tools"        ${PROJECT_IS_TOP_LEVEL})
+option(CCPLOT_BUILD_EXAMPLES "Build the examples"         ${PROJECT_IS_TOP_LEVEL})
 option(CCPLOT_WERROR      "Treat compiler warnings as errors" OFF)
 option(CCPLOT_SANITIZE    "Build with AddressSanitizer + UndefinedBehaviorSanitizer" OFF)
 
@@ -104,6 +105,11 @@ endif()
 # --- Tools (imgdiff, PNG I/O helpers shared with tests) ---------------------
 if(CCPLOT_BUILD_TOOLS OR CCPLOT_BUILD_TESTS)
     add_subdirectory(tools)
+endif()
+
+# --- Examples ---------------------------------------------------------------
+if(CCPLOT_BUILD_EXAMPLES)
+    add_subdirectory(examples)
 endif()
 
 # --- Tests ------------------------------------------------------------------

@@ -65,6 +65,11 @@ target_include_directories(ccplot
     PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(ccplot PRIVATE ccplot_warnings ccplot_stb)
 if(NOT MSVC)
+    # No fused multiply-add contraction: keeps rendering bit-identical across
+    # compilers/CPUs so golden images match (clang contracts by default).
+    target_compile_options(ccplot PRIVATE -ffp-contract=off)
+endif()
+if(NOT MSVC)
     find_library(CCPLOT_LIBM m)
     if(CCPLOT_LIBM)
         target_link_libraries(ccplot PUBLIC ${CCPLOT_LIBM})

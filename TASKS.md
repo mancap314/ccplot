@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 12 / 136 tasks done. Current phase: Phase 1 (Phase 0 complete).
+**Status:** 13 / 136 tasks done. Current phase: Phase 1 (Phase 0 complete).
 
 ---
 
@@ -22,7 +22,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [x] `.gitignore`, `git init`, initial commit
 
 ## Phase 1 — Raster core
-- [ ] `Image` type (RGBA8), `image_new`, `image_free`, `image_save_png`
+- [x] `Image` type (RGBA8), `image_new`, `image_free`, `image_save_png`
 - [ ] `Canvas` with premultiplied internal buffer, clip-rect stack and affine transform
 - [ ] Path builder: move, line, cubic, arc, close
 - [ ] Curve flattening with a tolerance

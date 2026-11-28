@@ -3,12 +3,12 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 3 / 136 tasks done. Current phase: Phase 0.
+**Status:** 4 / 136 tasks done. Current phase: Phase 0.
 
 ---
 
 ## Phase 0 — Scaffolding
-- [ ] Create directory layout (`include/`, `src/`, `third_party/`, `assets/`, `examples/`, `tests/`, `tools/`)
+- [x] Create directory layout (`include/`, `src/`, `third_party/`, `assets/`, `examples/`, `tests/`, `tools/`)
 - [x] `LICENSE` (MIT)
 - [x] Private GitHub repo `mancap314/ccplot`, push to `main`
 - [ ] CI workflow: Linux gcc/clang, macOS clang, Windows MSVC/MinGW, ASan (ticked when green on real code)

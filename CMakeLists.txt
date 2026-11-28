@@ -8,11 +8,28 @@ project(ccplot
 option(CCPLOT_BUILD_TESTS "Build ccplot tests"           ${PROJECT_IS_TOP_LEVEL})
 option(CCPLOT_BUILD_TOOLS "Build developer tools"        ${PROJECT_IS_TOP_LEVEL})
 option(CCPLOT_WERROR      "Treat compiler warnings as errors" OFF)
+option(CCPLOT_SANITIZE    "Build with AddressSanitizer + UndefinedBehaviorSanitizer" OFF)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+# --- Sanitizers (applied to every target, including tests) ------------------
+if(CCPLOT_SANITIZE)
+    if(MSVC)
+        # MSVC supports ASan only (no UBSan).
+        add_compile_options(/fsanitize=address /Zi)
+        message(STATUS "ccplot: AddressSanitizer enabled (MSVC)")
+    elseif(MINGW)
+        message(WARNING "ccplot: sanitizers are not supported by MinGW; CCPLOT_SANITIZE ignored")
+    else()
+        set(_ccplot_san -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all)
+        add_compile_options(${_ccplot_san})
+        add_link_options(${_ccplot_san})
+        message(STATUS "ccplot: AddressSanitizer + UBSan enabled")
+    endif()
+endif()
 
 # --- Warning flags (applied to our own code only, never to third_party) ----
 add_library(ccplot_warnings INTERFACE)

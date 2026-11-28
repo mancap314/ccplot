@@ -25,6 +25,7 @@ ccplot_add_test(test_version unit/test_version.c)
 ccplot_add_test(test_chain unit/test_chain.c)
 ccplot_add_test(test_frame unit/test_frame.c)
 ccplot_add_test(test_csv unit/test_csv.c)
+ccplot_add_test(test_datasets unit/test_datasets.c)
 
 ccplot_add_test(test_image unit/test_image.c)
 target_link_libraries(test_image PRIVATE ccplot_imgio)

@@ -215,6 +215,15 @@ typedef struct {
 CcDataFrame *cc_read_csv_(CcCsvArgs a);
 #define cc_read_csv(...) cc_read_csv_(CC_ARGS(CcCsvArgs, __VA_ARGS__))
 
+/*
+ * Built-in datasets, as in R: each call returns a new (ephemeral) copy.
+ *   "mtcars"  32 x 11, numeric; car names as row names
+ *   "iris"    150 x 5; Species is a factor (setosa, versicolor, virginica)
+ *   "mpg"     234 x 11 (ggplot2); character and numeric columns
+ * Unknown names give a failed data frame. Short names: mtcars, iris, mpg.
+ */
+CcDataFrame *cc_dataset(const char *name);
+
 /* ------------------------------------------------------------------------ */
 /* Short names (define CCPLOT_NO_SHORT_NAMES to disable)                     */
 /* ------------------------------------------------------------------------ */
@@ -234,6 +243,13 @@ typedef CcDataFrame DataFrame;
 #define rownames(...) rownames_(CC_ARGS(CcRownamesArgs, __VA_ARGS__))
 #define read_csv(...) cc_read_csv(__VA_ARGS__)
 #define df_from_csv(...) cc_read_csv(__VA_ARGS__)
+/* datasets (object-like, as in R: ccplot(mtcars, ...)); define
+ * CCPLOT_NO_DATASET_NAMES if these names clash with your own variables */
+#ifndef CCPLOT_NO_DATASET_NAMES
+#define mtcars cc_dataset("mtcars")
+#define iris cc_dataset("iris")
+#define mpg cc_dataset("mpg")
+#endif
 #endif
 
 #ifdef __cplusplus

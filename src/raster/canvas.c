@@ -21,6 +21,7 @@ CcCanvas *cc_canvas_new(int width, int height)
     cc_rect full = { 0, 0, width, height };
     cv->st[0].clip = full;
     cc_polyset_init(&cv->scratch_poly);
+    cc_polyset_init(&cv->scratch_poly2);
     cc_mask_init(&cv->scratch_mask);
     return cv;
 }
@@ -29,6 +30,7 @@ void cc_canvas_free(CcCanvas *cv)
 {
     if (!cv) return;
     cc_polyset_free(&cv->scratch_poly);
+    cc_polyset_free(&cv->scratch_poly2);
     cc_mask_free(&cv->scratch_mask);
     free(cv->px);
     free(cv);

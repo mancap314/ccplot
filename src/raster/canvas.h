@@ -32,6 +32,7 @@ typedef struct CcCanvas {
     int depth; /* index of the current state */
     /* scratch buffers reused across draw calls */
     cc_polyset scratch_poly;
+    cc_polyset scratch_poly2;
     cc_mask scratch_mask;
 } CcCanvas;
 

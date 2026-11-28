@@ -1,0 +1,267 @@
+/* SPDX-License-Identifier: MIT */
+#include "raster/stroke.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+/*
+ * Outline stroker. Each open contour becomes one closed outline: the left
+ * offset forwards, the end cap, the right offset backwards, the start cap.
+ * Each closed contour becomes two loops, outer and inner, traversed in
+ * opposite directions. Every outline has the same rotational sense whatever
+ * the drawing direction, so crossings and overlapping sub-paths sum to
+ * |winding| >= 1 and a non-zero fill gives their union. Inner joins pivot
+ * through the vertex, which keeps the winding positive there too.
+ *
+ * Outlines have negative shoelace area. Dots are emitted the same way.
+ */
+
+cc_stroke_style cc_stroke_style_default(double width)
+{
+    cc_stroke_style st;
+    memset(&st, 0, sizeof st);
+    st.width = width;
+    st.cap = CC_CAP_ROUND;
+    st.join = CC_JOIN_ROUND;
+    st.miter_limit = 10.0;
+    return st;
+}
+
+static inline cc_pt pt(double x, double y)
+{
+    cc_pt p = { x, y };
+    return p;
+}
+
+static inline cc_pt add_scaled(cc_pt a, cc_pt v, double k) { return pt(a.x + v.x * k, a.y + v.y * k); }
+
+static inline cc_pt normal_of(cc_pt d) { return pt(-d.y, d.x); }
+
+static cc_pt unit_dir(cc_pt a, cc_pt b)
+{
+    double dx = b.x - a.x, dy = b.y - a.y, len = sqrt(dx * dx + dy * dy);
+    return pt(dx / len, dy / len);
+}
+
+/* Number of chords for an arc of radius r and |sweep| radians. */
+static int arc_segments(double r, double sweep)
+{
+    double tol = CC_FLATTEN_TOL;
+    double step = r > tol ? 2.0 * acos(1.0 - tol / r) : CC_PI / 2;
+    int n = (int)ceil(sweep / step);
+    int nmin = (int)ceil(sweep / (CC_PI / 4));
+    if (n < nmin) n = nmin;
+    if (n < 1) n = 1;
+    if (n > 1024) n = 1024;
+    return n;
+}
+
+/*
+ * Emits an arc around c from direction `from` to direction `to` (unit
+ * vectors). The shorter way is taken unless the sweep is ~180 degrees; then
+ * the arc passes through direction `through`. Intermediate vertices sit on an
+ * area-preserving radius, so the chord polygon has the true sector area.
+ */
+static void emit_arc(cc_polyset *out, cc_pt c, double r, cc_pt from, cc_pt to, cc_pt through)
+{
+    double a0 = atan2(from.y, from.x), a1 = atan2(to.y, to.x);
+    double sweep = a1 - a0;
+    while (sweep > CC_PI) sweep -= 2 * CC_PI;
+    while (sweep <= -CC_PI) sweep += 2 * CC_PI;
+    if (fabs(sweep) > CC_PI - 1e-3) {
+        double am = a0 + sweep / 2;
+        if (cos(am) * through.x + sin(am) * through.y < 0)
+            sweep += sweep > 0 ? -2 * CC_PI : 2 * CC_PI;
+    }
+    int n = arc_segments(r, fabs(sweep));
+    double step = sweep / n;
+    double rr = fabs(step) > 1e-9 ? r * sqrt(fabs(step) / sin(fabs(step))) : r;
+    cc_polyset_add(out, add_scaled(c, from, r));
+    for (int i = 1; i < n; i++) {
+        double a = a0 + step * i;
+        cc_polyset_add(out, pt(c.x + rr * cos(a), c.y + rr * sin(a)));
+    }
+    cc_polyset_add(out, add_scaled(c, to, r));
+}
+
+/* A full dot (zero-length sub-path), negative shoelace area like outlines. */
+static void emit_dot(cc_polyset *out, cc_pt c, double hw, cc_line_cap cap)
+{
+    if (cap == CC_CAP_BUTT) return;
+    cc_polyset_begin(out);
+    if (cap == CC_CAP_SQUARE) {
+        cc_polyset_add(out, pt(c.x - hw, c.y - hw));
+        cc_polyset_add(out, pt(c.x - hw, c.y + hw));
+        cc_polyset_add(out, pt(c.x + hw, c.y + hw));
+        cc_polyset_add(out, pt(c.x + hw, c.y - hw));
+    } else {
+        int n = arc_segments(hw, 2 * CC_PI);
+        if (n < 8) n = 8;
+        double step = 2 * CC_PI / n;
+        double rr = hw * sqrt(step / sin(step));
+        for (int i = 0; i < n; i++) {
+            double a = -step * i; /* decreasing angle: negative area */
+            cc_polyset_add(out, pt(c.x + rr * cos(a), c.y + rr * sin(a)));
+        }
+    }
+    cc_polyset_set_closed(out, 1);
+}
+
+/* Join at v on the +normal side of travel (din -> dout). Emits the end of the
+ * incoming offset, the join geometry, and the start of the outgoing offset. */
+static void emit_join(cc_polyset *out, cc_pt v, cc_pt din, cc_pt dout, double hw,
+                      cc_line_join join, double miter_limit)
+{
+    cc_pt nin = normal_of(din), nout = normal_of(dout);
+    cc_pt A = add_scaled(v, nin, hw), B = add_scaled(v, nout, hw);
+    double cross = din.x * dout.y - din.y * dout.x;
+    double dot = din.x * dout.x + din.y * dout.y;
+    if (fabs(cross) < 1e-12 && dot > 0) { /* collinear */
+        cc_polyset_add(out, A);
+        return;
+    }
+    if (cross > 0) { /* turning towards +normal: inner side, pivot */
+        cc_polyset_add(out, A);
+        cc_polyset_add(out, v);
+        cc_polyset_add(out, B);
+        return;
+    }
+    switch (join) {
+    case CC_JOIN_ROUND:
+        emit_arc(out, v, hw, nin, nout, din);
+        break;
+    case CC_JOIN_MITER: {
+        double cos_half = sqrt(0.5 * (1.0 + dot));
+        cc_polyset_add(out, A);
+        if (cos_half > 1e-9 && 1.0 / cos_half <= miter_limit) {
+            cc_pt m = pt(nin.x + nout.x, nin.y + nout.y);
+            double ml = sqrt(m.x * m.x + m.y * m.y);
+            cc_polyset_add(out, add_scaled(v, pt(m.x / ml, m.y / ml), hw / cos_half));
+        }
+        cc_polyset_add(out, B);
+        break;
+    }
+    case CC_JOIN_BEVEL:
+        cc_polyset_add(out, A);
+        cc_polyset_add(out, B);
+        break;
+    }
+}
+
+/* Cap at end point e, travel direction d (pointing out of the line). Goes
+ * from the +normal offset to the -normal offset. */
+static void emit_cap(cc_polyset *out, cc_pt e, cc_pt d, double hw, cc_line_cap cap)
+{
+    cc_pt n = normal_of(d), mn = pt(-n.x, -n.y);
+    switch (cap) {
+    case CC_CAP_BUTT:
+        cc_polyset_add(out, add_scaled(e, n, hw));
+        cc_polyset_add(out, add_scaled(e, mn, hw));
+        break;
+    case CC_CAP_SQUARE: {
+        cc_pt f = add_scaled(e, d, hw);
+        cc_polyset_add(out, add_scaled(e, n, hw));
+        cc_polyset_add(out, add_scaled(f, n, hw));
+        cc_polyset_add(out, add_scaled(f, mn, hw));
+        cc_polyset_add(out, add_scaled(e, mn, hw));
+        break;
+    }
+    case CC_CAP_ROUND:
+        emit_arc(out, e, hw, n, mn, d);
+        break;
+    }
+}
+
+/* One side of an open polyline q[0..m-1], with offsets on the +normal side of
+ * travel, from the first vertex to the last (exclusive of caps). */
+static void emit_side(cc_polyset *out, const cc_pt *q, int m, int reverse, double hw,
+                      cc_line_join join, double miter_limit)
+{
+#define Q(i) (reverse ? q[m - 1 - (i)] : q[(i)])
+    cc_pt d0 = unit_dir(Q(0), Q(1));
+    cc_polyset_add(out, add_scaled(Q(0), normal_of(d0), hw));
+    for (int i = 1; i < m - 1; i++)
+        emit_join(out, Q(i), unit_dir(Q(i - 1), Q(i)), unit_dir(Q(i), Q(i + 1)), hw, join,
+                  miter_limit);
+#undef Q
+}
+
+/* Copies contour c into *buf without near-duplicate points; returns count. */
+static int clean_contour(const cc_polyset *in, int c, cc_pt **buf, int *cap)
+{
+    int n = cc_polyset_contour_len(in, c);
+    if (n > *cap) {
+        cc_pt *nb = realloc(*buf, (size_t)n * sizeof(cc_pt));
+        if (!nb) return -1;
+        *buf = nb;
+        *cap = n;
+    }
+    const cc_pt *p = in->pts + in->starts[c];
+    int m = 0;
+    for (int i = 0; i < n; i++) {
+        if (m > 0 && fabs(p[i].x - (*buf)[m - 1].x) < 1e-9 && fabs(p[i].y - (*buf)[m - 1].y) < 1e-9)
+            continue;
+        (*buf)[m++] = p[i];
+    }
+    if (in->closed[c])
+        while (m > 1 && fabs((*buf)[m - 1].x - (*buf)[0].x) < 1e-9 &&
+               fabs((*buf)[m - 1].y - (*buf)[0].y) < 1e-9)
+            m--;
+    return m;
+}
+
+void cc_stroke_polyset(const cc_polyset *in, double width, cc_line_cap cap,
+                       cc_line_join join, double miter_limit, cc_polyset *out)
+{
+    if (!(width > 0)) return;
+    double hw = 0.5 * width;
+    if (miter_limit <= 0) miter_limit = 10.0;
+    cc_pt *q = NULL;
+    int qcap = 0;
+
+    for (int c = 0; c < in->ncont; c++) {
+        int m = clean_contour(in, c, &q, &qcap);
+        if (m <= 0) continue;
+        if (m == 1) {
+            emit_dot(out, q[0], hw, cap);
+            continue;
+        }
+        if (in->closed[c] && m > 2) {
+            /* two loops in opposite directions: outer and inner offsets */
+            for (int side = 0; side < 2; side++) {
+                cc_polyset_begin(out);
+                for (int i = 0; i < m; i++) {
+                    int ip = side ? (m - i + 1) % m : (i + m - 1) % m; /* prev */
+                    int ic = side ? (m - i) % m : i;                   /* current */
+                    int in_ = side ? (m - i - 1 + m) % m : (i + 1) % m; /* next */
+                    emit_join(out, q[ic], unit_dir(q[ip], q[ic]), unit_dir(q[ic], q[in_]), hw,
+                              join, miter_limit);
+                }
+                cc_polyset_set_closed(out, 1);
+            }
+            continue;
+        }
+        /* open: left side, end cap, right side (backwards), start cap */
+        cc_polyset_begin(out);
+        emit_side(out, q, m, 0, hw, join, miter_limit);
+        emit_cap(out, q[m - 1], unit_dir(q[m - 2], q[m - 1]), hw, cap);
+        emit_side(out, q, m, 1, hw, join, miter_limit);
+        emit_cap(out, q[0], unit_dir(q[1], q[0]), hw, cap);
+        cc_polyset_set_closed(out, 1);
+    }
+    free(q);
+}
+
+void cc_canvas_stroke_path(CcCanvas *cv, const CcPath *p, const cc_stroke_style *st,
+                           cc_rgba c)
+{
+    const cc_gstate *gs = cc_canvas_state(cv);
+    double scale = cc_affine_scale_factor(gs->m);
+    cc_polyset *flat = &cv->scratch_poly;
+    cc_polyset *outline = &cv->scratch_poly2;
+    cc_polyset_reset(flat);
+    cc_polyset_reset(outline);
+    cc_path_flatten(p, gs->m, CC_FLATTEN_TOL, flat);
+    cc_stroke_polyset(flat, st->width * scale, st->cap, st->join, st->miter_limit, outline);
+    cc_canvas_fill_polyset(cv, outline, CC_FILL_NONZERO, c);
+}

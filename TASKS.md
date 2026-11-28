@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 28 / 136 tasks done. Current phase: Phase 1 (Phase 0 complete).
+**Status:** 29 / 136 tasks done. Current phase: Phase 1 (Phase 0 complete).
 
 ---
 
@@ -38,7 +38,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [x] Text: measurement (width, ascent, descent, line height)
 - [x] Text: hjust and vjust alignment, plus rotation
 - [x] Point shapes: R `pch` 0–25 (stroke, fill and stroke+fill variants)
-- [ ] Golden tests: lines, joins, dashes, polygons, shapes, rotated text
+- [x] Golden tests: lines, joins, dashes, polygons, shapes, rotated text
 
 ## Phase 2 — Fluent runtime and data frame
 - [ ] `chain.c`: generic header struct, `self()` stack (`_Thread_local`)

@@ -250,7 +250,81 @@ static void test_colour_scales(void)
     cc_scale_free(&ds);
 }
 
+/* --- size, shape, alpha, linetype ---------------------------------------- */
+
+static void test_size_shape_alpha_scales(void)
+{
+    char err[100];
+    cc_scale s;
+    cc_ldata d;
+
+    /* continuous size: area palette over 1..6 */
+    cc_scale_init(&s, CC_A_SIZE);
+    s.kind = CC_SCALE_CONT;
+    memset(&d, 0, sizeof d);
+    d.n = 4;
+    double *v = cc_ldata_set_num(&d, CC_A_SIZE);
+    v[0] = 0, v[1] = 100, v[2] = 25, v[3] = NAN;
+    cc_scale_train_num(&s, v, 4);
+    REQUIRE(cc_scale_map(&s, &d, err, sizeof err) == 0);
+    CHECK_NEAR(d.size_v[0], 1, 1e-12);
+    CHECK_NEAR(d.size_v[1], 6, 1e-12);
+    CHECK_NEAR(d.size_v[2], 1 + 5 * 0.5, 1e-12); /* sqrt(0.25) */
+    CHECK(d.size_v[3] != d.size_v[3]);            /* NA stays NA */
+    cc_ldata_free(&d);
+    cc_scale_free(&s);
+
+    /* continuous alpha: 0.1..1 linear */
+    cc_scale_init(&s, CC_A_ALPHA);
+    s.kind = CC_SCALE_CONT;
+    memset(&d, 0, sizeof d);
+    d.n = 3;
+    v = cc_ldata_set_num(&d, CC_A_ALPHA);
+    v[0] = 2, v[1] = 4, v[2] = 3;
+    cc_scale_train_num(&s, v, 3);
+    REQUIRE(cc_scale_map(&s, &d, err, sizeof err) == 0);
+    CHECK_NEAR(d.alpha_v[0], 0.1, 1e-12);
+    CHECK_NEAR(d.alpha_v[1], 1.0, 1e-12);
+    CHECK_NEAR(d.alpha_v[2], 0.55, 1e-12);
+    /* shape cannot be continuous */
+    cc_scale sh;
+    cc_scale_init(&sh, CC_A_SHAPE);
+    sh.kind = CC_SCALE_CONT;
+    d.aes[CC_A_SHAPE] = d.aes[CC_A_ALPHA];
+    memset(&d.aes[CC_A_ALPHA], 0, sizeof d.aes[CC_A_ALPHA]);
+    CHECK_EQ_INT(cc_scale_map(&sh, &d, err, sizeof err), -1);
+    CHECK_STR_EQ(err, "a continuous variable cannot be mapped to shape");
+    cc_ldata_free(&d);
+    cc_scale_free(&s);
+    cc_scale_free(&sh);
+
+    /* discrete shape: 16 17 15 3 7 8, then NA; discrete size: ordinal areas */
+    const char *lv[7] = { "a", "b", "c", "d", "e", "f", "g" };
+    int codes[7] = { 0, 1, 2, 3, 4, 5, 6 };
+    cc_scale_init(&s, CC_A_SHAPE);
+    s.kind = CC_SCALE_DISC;
+    memset(&d, 0, sizeof d);
+    d.n = 7;
+    disc_vec(&d.aes[CC_A_SHAPE], lv, 7, codes, 7, 0);
+    REQUIRE(cc_scale_train_disc(&s, &d.aes[CC_A_SHAPE]) == 0);
+    REQUIRE(cc_scale_map(&s, &d, err, sizeof err) == 0);
+    double expect[6] = { 16, 17, 15, 3, 7, 8 };
+    for (int i = 0; i < 6; i++) CHECK_NEAR(d.shape_v[i], expect[i], 0);
+    CHECK(d.shape_v[6] != d.shape_v[6]); /* 7th level: NA, not drawn */
+    cc_ldata_free(&d);
+    cc_scale_free(&s);
+
+    CHECK_NEAR(cc_pal_size_ordinal(0, 3, 2, 6), 2, 1e-12);
+    CHECK_NEAR(cc_pal_size_ordinal(1, 3, 2, 6), sqrt(20), 1e-12);
+    CHECK_NEAR(cc_pal_size_ordinal(2, 3, 2, 6), 6, 1e-12);
+    CHECK_STR_EQ(cc_pal_linetype(0), "solid");
+    CHECK_STR_EQ(cc_pal_linetype(1), "22");
+    CHECK(cc_pal_linetype(13) == NULL);
+    CHECK_NEAR(cc_rescale(5, 5, 5), 0.5, 0); /* zero range */
+}
+
 TEST_MAIN(TEST_CASE(test_continuous_expansion),
+          TEST_CASE(test_size_shape_alpha_scales),
           TEST_CASE(test_colour_scales),
           TEST_CASE(test_extended_breaks),
           TEST_CASE(test_discrete_scale))

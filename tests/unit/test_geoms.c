@@ -5,6 +5,7 @@
 #include "ccplot.h"
 #include "grammar/plot.h"
 #include "theme/theme.h"
+#include "grammar/build.h"
 #include "test.h"
 #include "golden.h"
 
@@ -396,7 +397,46 @@ static void test_facet_strips(void)
                     ->render(480, 260));
 }
 
+static void test_facet_free_scales(void)
+{
+    ccplot_clear_error();
+    golden_plot("facet_free",
+                ccplot(mpg, aes("displ", "hwy"))->geom_point()
+                    ->facet_wrap("~ drv", .scales = "free")->render(560, 260));
+    golden_plot("facet_free_y",
+                ccplot(mpg, aes("displ", "hwy"))->geom_point()
+                    ->facet_wrap("~ cyl", .scales = "free_y")->render(480, 400));
+    /* discrete x, free per column: each column keeps only its own classes */
+    golden_plot("facet_grid_free_x",
+                ccplot(mpg, aes("class"))->geom_bar()
+                    ->facet_grid(". ~ drv", .scales = "free_x")
+                    ->guides(.x = guide_axis(.angle = 90))->render(560, 360));
+    /* slots: free wrap -> one per panel; grid free_x -> one per column */
+    Plot *p = ccplot(mpg, aes("displ", "hwy"))->geom_point()->facet_wrap("~ drv", .scales = "free_x")->$$;
+    cc_built b;
+    char err[200];
+    REQUIRE(cc_build(p->impl_, &b, err, sizeof err) == 0);
+    CHECK_EQ_INT(b.npanels, 3);
+    CHECK_EQ_INT(b.nxs, 3);
+    CHECK_EQ_INT(b.nys, 1);
+    CHECK(b.xr[0][1] < b.xr[2][1]); /* 4wd vs rwd displacement ranges differ */
+    cc_built_free(&b);
+    ccplot_free(p);
+    p = ccplot(mpg, aes("class"))->geom_bar()->facet_grid("year ~ drv", .scales = "free_x")->$$;
+    REQUIRE(cc_build(p->impl_, &b, err, sizeof err) == 0);
+    CHECK_EQ_INT(b.npanels, 6);
+    CHECK_EQ_INT(b.nxs, 3);           /* one per column */
+    CHECK_EQ_INT(b.xs[2].nlevels, 3); /* rwd: 2seater, subcompact, suv */
+    cc_built_free(&b);
+    ccplot_free(p);
+    p = ccplot(mpg, aes("displ", "hwy"))->facet_wrap("~ drv", .scales = "loose")->$$;
+    CHECK(strstr(ccplot_last_error(), "unknown scales") != NULL);
+    ccplot_free(p);
+    ccplot_clear_error();
+}
+
 TEST_MAIN(TEST_CASE(test_geom_point),
+          TEST_CASE(test_facet_free_scales),
           TEST_CASE(test_facet_strips),
           TEST_CASE(test_facet_grid),
           TEST_CASE(test_facet_wrap),

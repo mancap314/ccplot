@@ -103,6 +103,7 @@ static CcPlot *impl_ggtitle_(CcTitleArgs a);
 static CcPlot *impl_coord_cartesian_(CcCoordArgs a);
 static CcPlot *impl_guides_(CcGuidesArgs a);
 static CcPlot *impl_theme_grey_(CcThemeBaseArgs a);
+static CcPlot *impl_theme_(CcThemeArgs a);
 static CcImage *impl_render(int width, int height);
 static CcImage *impl_render_dpi(int width, int height, double dpi);
 
@@ -365,3 +366,12 @@ static CcPlot *set_theme(theme_fn fn, CcThemeBaseArgs a)
 }
 
 static CcPlot *impl_theme_grey_(CcThemeBaseArgs a) { return set_theme(cc_theme_grey, a); }
+
+static CcPlot *impl_theme_(CcThemeArgs a)
+{
+    CcPlot *p = cc_plot_self();
+    if (p == &plot_sink || cc_obj_failed(&p->obj)) return p;
+    char err[256];
+    if (cc_theme_apply(&p->impl_->theme, &a, err, sizeof err)) cc_obj_fail(&p->obj, "%s", err);
+    return p;
+}

@@ -380,6 +380,75 @@ typedef struct {
                         .base_rect_size = CC_NA, ._cc = 0, __VA_ARGS__ })
 
 /*
+ * Theme elements for theme() (ggplot2's element_text(), element_line(),
+ * element_rect(), element_blank(), rel()):
+ *   element_text(.size = rel(1.2), .face = "bold", .colour = "grey20",
+ *                .angle = 45, .hjust = 1, .margin = { 5, 0, 0, 0 })
+ *   element_line(.colour = "grey80", .linewidth = 0.3, .linetype = "dashed")
+ *   element_rect(.fill = "white", .colour = "black")
+ * Fields left out are inherited. Sizes are points, line widths are ggplot
+ * linewidth units (mm), margins are top, right, bottom, left in points.
+ * rel(x) makes a size or line width relative to the parent element.
+ */
+typedef struct {
+    double size, linewidth, hjust, vjust, angle, lineheight;
+    double margin[4];
+    int kind_;          /* private: 0 not given, 1 text, 2 line, 3 rect, 4 blank */
+    int inherit_blank;
+    const char *colour, *color, *fill, *linetype, *face, *lineend;
+    int _cc;
+} CcElement;
+#define CC_ELEMENT_(k, ...)                                                    \
+    ((CcElement){ .size = CC_NA, .linewidth = CC_NA, .hjust = CC_NA,           \
+                  .vjust = CC_NA, .angle = CC_NA, .lineheight = CC_NA,         \
+                  .margin = { CC_NA, CC_NA, CC_NA, CC_NA }, .kind_ = k,        \
+                  ._cc = 0, __VA_ARGS__ })
+#define cc_element_text(...) CC_ELEMENT_(1, __VA_ARGS__)
+#define cc_element_line(...) CC_ELEMENT_(2, __VA_ARGS__)
+#define cc_element_rect(...) CC_ELEMENT_(3, __VA_ARGS__)
+#define cc_element_blank() ((CcElement){ .kind_ = 4 })
+/* relative size: encoded as a negative value (real sizes are never negative) */
+#define cc_rel(x) (-(double)(x))
+
+/*
+ * theme(): modifies the current theme, as `+ theme(...)` does in ggplot2.
+ * Element fields use ggplot2's names with '.' written '_':
+ *   ->theme(.axis_text_x = element_text(.angle = 45, .hjust = 1),
+ *           .panel_grid_minor = element_blank(), .legend_position = "bottom")
+ * Given elements are merged into the current ones; settings left out keep
+ * their value.
+ */
+typedef struct {
+    int _cc;
+    /* elements, in the order of the theme tree */
+    CcElement line, rect, text, title;
+    CcElement axis_line, axis_line_x, axis_line_y;
+    CcElement axis_text, axis_text_x, axis_text_y;
+    CcElement axis_ticks, axis_ticks_x, axis_ticks_y;
+    CcElement axis_title, axis_title_x, axis_title_y;
+    CcElement legend_background, legend_key, legend_text, legend_title;
+    CcElement panel_background, panel_border;
+    CcElement panel_grid, panel_grid_major, panel_grid_minor;
+    CcElement panel_grid_major_x, panel_grid_major_y, panel_grid_minor_x, panel_grid_minor_y;
+    CcElement plot_background, plot_title, plot_subtitle, plot_caption;
+    CcElement strip_background, strip_text, strip_text_x, strip_text_y;
+    /* settings */
+    const char *legend_position;      /* "right", "left", "top", "bottom", "none", "inside" */
+    double legend_position_inside[2]; /* npc; implies legend_position = "inside" */
+    const char *legend_direction;     /* "vertical", "horizontal" */
+    const char *plot_title_position;  /* "panel", "plot" */
+    double legend_key_size, legend_spacing, legend_box_spacing, axis_ticks_length; /* pt */
+    double plot_margin[4], legend_margin[4];                                     /* pt */
+} CcThemeArgs;
+#define CC_THEME_ARGS(...)                                                     \
+    ((CcThemeArgs){ .legend_position_inside = { CC_NA, CC_NA },                \
+                    .legend_key_size = CC_NA, .legend_spacing = CC_NA,         \
+                    .legend_box_spacing = CC_NA, .axis_ticks_length = CC_NA,   \
+                    .plot_margin = { CC_NA, CC_NA, CC_NA, CC_NA },             \
+                    .legend_margin = { CC_NA, CC_NA, CC_NA, CC_NA },           \
+                    ._cc = 0, __VA_ARGS__ })
+
+/*
  * Plot methods (fluent; they act on the current plot). See the short names
  * below for the ggplot2-style spellings.
  */
@@ -403,6 +472,7 @@ typedef struct {
     M(CcPlot *, coord_cartesian_, (CcCoordArgs a), CC_PLOT_SINK)               \
     M(CcPlot *, guides_, (CcGuidesArgs a), CC_PLOT_SINK)                       \
     M(CcPlot *, theme_grey_, (CcThemeBaseArgs a), CC_PLOT_SINK)                \
+    M(CcPlot *, theme_, (CcThemeArgs a), CC_PLOT_SINK)                         \
     M(CcImage *, render, (int width, int height), NULL)                        \
     M(CcImage *, render_dpi, (int width, int height, double dpi), NULL)
 
@@ -472,6 +542,12 @@ typedef CcPlot Plot;
 #define guides(...) guides_(CC_ARGS(CcGuidesArgs, __VA_ARGS__))
 #define theme_grey(...) theme_grey_(CC_THEME_BASE_ARGS(__VA_ARGS__))
 #define theme_gray(...) theme_grey_(CC_THEME_BASE_ARGS(__VA_ARGS__))
+#define theme(...) theme_(CC_THEME_ARGS(__VA_ARGS__))
+#define element_text(...) cc_element_text(__VA_ARGS__)
+#define element_line(...) cc_element_line(__VA_ARGS__)
+#define element_rect(...) cc_element_rect(__VA_ARGS__)
+#define element_blank() cc_element_blank()
+#define rel(x) cc_rel(x)
 /* datasets (object-like, as in R: ccplot(mtcars, ...)); define
  * CCPLOT_NO_DATASET_NAMES if these names clash with your own variables */
 #ifndef CCPLOT_NO_DATASET_NAMES

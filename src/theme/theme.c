@@ -2,6 +2,7 @@
 #include "theme/theme.h"
 
 #include <math.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -261,4 +262,142 @@ void cc_theme_grey(cc_theme *t, double base_size, double base_line_size, double 
     t->legend_position = CC_LEGEND_RIGHT;
     t->legend_inside[0] = t->legend_inside[1] = 0.5;
     t->panel_spacing = h;
+}
+
+/* ------------------------------------------------------------------------ */
+/* theme() overrides (ggplot2's add_theme / merge_element)                  */
+/* ------------------------------------------------------------------------ */
+
+_Static_assert(offsetof(CcThemeArgs, strip_text_y) - offsetof(CcThemeArgs, line) ==
+                   (CC_EL_COUNT - 1) * sizeof(CcElement),
+               "CcThemeArgs elements must follow the theme tree order");
+
+static int given(double v) { return v == v; }
+
+static const char *const LEGEND_POS[6] = { "right", "left", "top", "bottom", "none", "inside" };
+
+/* A user element converted to the internal form. */
+static int convert(const CcElement *u, cc_el_id id, cc_element *out, char *err, size_t errsz)
+{
+    memset(out, 0, sizeof *out);
+    out->defined = 1;
+    out->inherit_blank = u->inherit_blank;
+    if (u->kind_ == 4) {
+        out->blank = 1;
+        return 0;
+    }
+    int want = TREE[id].kind == CC_KIND_TEXT ? 1 : TREE[id].kind == CC_KIND_LINE ? 2 : 3;
+    if (u->kind_ != want) {
+        snprintf(err, errsz, "theme(): %s needs element_%s()", TREE[id].name,
+                 want == 1 ? "text" : want == 2 ? "line" : "rect");
+        return -1;
+    }
+    const char *col = u->colour ? u->colour : u->color;
+    if (col) {
+        if (cc_color_parse(col, &out->colour)) {
+            snprintf(err, errsz, "theme(): %s: invalid colour \"%s\"", TREE[id].name, col);
+            return -1;
+        }
+        out->set |= CC_P_COLOUR;
+    }
+    if (u->fill) {
+        if (cc_color_parse(u->fill, &out->fill)) {
+            snprintf(err, errsz, "theme(): %s: invalid fill \"%s\"", TREE[id].name, u->fill);
+            return -1;
+        }
+        out->set |= CC_P_FILL;
+    }
+    if (given(u->size)) out->size = fabs(u->size), out->size_rel = u->size < 0, out->set |= CC_P_SIZE;
+    if (given(u->linewidth))
+        out->linewidth = fabs(u->linewidth), out->lw_rel = u->linewidth < 0, out->set |= CC_P_LINEWIDTH;
+    if (given(u->hjust)) out->hjust = u->hjust, out->set |= CC_P_HJUST;
+    if (given(u->vjust)) out->vjust = u->vjust, out->set |= CC_P_VJUST;
+    if (given(u->angle)) out->angle = u->angle, out->set |= CC_P_ANGLE;
+    if (given(u->lineheight)) out->lineheight = u->lineheight, out->set |= CC_P_LINEHEIGHT;
+    if (given(u->margin[0]) || given(u->margin[1]) || given(u->margin[2]) || given(u->margin[3])) {
+        for (int k = 0; k < 4; k++) out->margin[k] = given(u->margin[k]) ? u->margin[k] : 0;
+        out->set |= CC_P_MARGIN;
+    }
+    if (u->linetype) {
+        snprintf(out->linetype, sizeof out->linetype, "%s", u->linetype);
+        out->set |= CC_P_LINETYPE;
+    }
+    if (u->lineend) {
+        out->lineend = strcmp(u->lineend, "round") == 0 ? 1 : strcmp(u->lineend, "square") == 0 ? 2 : 0;
+        out->set |= CC_P_LINEEND;
+    }
+    if (u->face) {
+        const char *f = u->face;
+        out->face = strcmp(f, "bold") == 0          ? CC_FACE_BOLD
+                    : strcmp(f, "italic") == 0      ? CC_FACE_ITALIC
+                    : strcmp(f, "bold.italic") == 0 ? CC_FACE_BOLD_ITALIC
+                                                    : CC_FACE_PLAIN;
+        out->set |= CC_P_FACE;
+    }
+    return 0;
+}
+
+/* merge_element(new, old): new's properties win, old fills the rest. */
+static void merge_into(cc_element *old, const cc_element *nw)
+{
+    if (nw->blank || !old->defined || old->blank) {
+        *old = *nw;
+        return;
+    }
+    cc_element m = *old;
+    unsigned s = nw->set;
+    if (s & CC_P_COLOUR) m.colour = nw->colour;
+    if (s & CC_P_FILL) m.fill = nw->fill;
+    if (s & CC_P_SIZE) m.size = nw->size, m.size_rel = nw->size_rel;
+    if (s & CC_P_LINEWIDTH) m.linewidth = nw->linewidth, m.lw_rel = nw->lw_rel;
+    if (s & CC_P_LINETYPE) memcpy(m.linetype, nw->linetype, sizeof m.linetype);
+    if (s & CC_P_LINEEND) m.lineend = nw->lineend;
+    if (s & CC_P_FACE) m.face = nw->face;
+    if (s & CC_P_HJUST) m.hjust = nw->hjust;
+    if (s & CC_P_VJUST) m.vjust = nw->vjust;
+    if (s & CC_P_ANGLE) m.angle = nw->angle;
+    if (s & CC_P_LINEHEIGHT) m.lineheight = nw->lineheight;
+    if (s & CC_P_MARGIN) memcpy(m.margin, nw->margin, sizeof m.margin);
+    m.set |= s;
+    m.inherit_blank = nw->inherit_blank;
+    *old = m;
+}
+
+int cc_theme_apply(cc_theme *t, const CcThemeArgs *a, char *err, size_t errsz)
+{
+    const CcElement *els = &a->line;
+    cc_element conv[CC_EL_COUNT];
+    for (int id = 0; id < CC_EL_COUNT; id++) /* validate everything first */
+        if (els[id].kind_ && convert(&els[id], (cc_el_id)id, &conv[id], err, errsz)) return -1;
+    int pos = -1;
+    if (a->legend_position) {
+        for (int k = 0; k < 6; k++)
+            if (strcmp(a->legend_position, LEGEND_POS[k]) == 0) pos = k;
+        if (pos < 0) {
+            snprintf(err, errsz, "theme(): unknown legend_position \"%s\"", a->legend_position);
+            return -1;
+        }
+    }
+    for (int id = 0; id < CC_EL_COUNT; id++)
+        if (els[id].kind_) merge_into(&t->el[id], &conv[id]);
+    if (pos >= 0) t->legend_position = (cc_legend_pos)pos;
+    if (given(a->legend_position_inside[0]) && given(a->legend_position_inside[1])) {
+        t->legend_inside[0] = a->legend_position_inside[0];
+        t->legend_inside[1] = a->legend_position_inside[1];
+        if (pos < 0) t->legend_position = CC_LEGEND_INSIDE;
+    }
+    if (a->legend_direction)
+        t->legend_direction = strcmp(a->legend_direction, "horizontal") == 0 ? 2
+                              : strcmp(a->legend_direction, "vertical") == 0 ? 1
+                                                                              : 0;
+    if (a->plot_title_position) t->title_position_plot = strcmp(a->plot_title_position, "plot") == 0;
+    if (given(a->legend_key_size)) t->legend_key_size = a->legend_key_size;
+    if (given(a->legend_spacing)) t->legend_spacing = a->legend_spacing;
+    if (given(a->legend_box_spacing)) t->legend_box_spacing = a->legend_box_spacing;
+    if (given(a->axis_ticks_length)) t->axis_ticks_length = a->axis_ticks_length;
+    for (int k = 0; k < 4; k++) {
+        if (given(a->plot_margin[k])) t->plot_margin[k] = a->plot_margin[k];
+        if (given(a->legend_margin[k])) t->legend_margin[k] = a->legend_margin[k];
+    }
+    return 0;
 }

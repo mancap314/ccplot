@@ -110,6 +110,9 @@ cc_text_el cc_theme_text(const cc_theme *t, cc_el_id id);
 cc_line_el cc_theme_line(const cc_theme *t, cc_el_id id);
 cc_rect_el cc_theme_rect(const cc_theme *t, cc_el_id id);
 
+/* Applies theme() overrides (merge semantics). 0, or -1 with `err` set. */
+int cc_theme_apply(cc_theme *t, const CcThemeArgs *a, char *err, size_t errsz);
+
 /* Element constructors for theme definitions. */
 cc_element cc_el_blank(void);
 

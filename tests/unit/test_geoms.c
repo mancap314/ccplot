@@ -4,6 +4,7 @@
  */
 #include "ccplot.h"
 #include "grammar/plot.h"
+#include "theme/theme.h"
 #include "test.h"
 #include "golden.h"
 
@@ -262,7 +263,48 @@ static void test_theme_grey_sizes(void)
     ccplot_clear_error();
 }
 
+static void test_theme_overrides(void)
+{
+    ccplot_clear_error();
+    golden_plot("theme_overrides",
+                ccplot(mpg, aes("class", "hwy", .colour = "drv"))
+                    ->geom_point()
+                    ->labs(.title = "Highway mileage by class")
+                    ->theme(.axis_text_x = element_text(.angle = 45, .hjust = 1, .vjust = 1),
+                            .panel_grid_minor = element_blank(),
+                            .panel_grid_major_x = element_blank(),
+                            .plot_title = element_text(.size = rel(1.4), .face = "bold", .colour = "navy"),
+                            .panel_background = element_rect(.fill = "white", .colour = "grey50"),
+                            .panel_grid_major_y = element_line(.colour = "grey85", .linetype = "dashed"),
+                            .legend_position = "bottom", .plot_title_position = "plot")
+                    ->render(480, 380));
+    /* theme() merges: a later call only changes what it sets */
+    Plot *p = ccplot(mtcars, aes("wt", "mpg"))->theme(.axis_text = element_text(.colour = "red"))
+                  ->theme(.axis_text = element_text(.size = 14))->$$;
+    cc_text_el at = cc_theme_text(&p->impl_->theme, CC_EL_AXIS_TEXT_X);
+    char b[10];
+    cc_color_to_hex(at.colour, b);
+    CHECK_STR_EQ(b, "#FF0000");
+    CHECK_NEAR(at.size, 14, 0);
+    CHECK_NEAR(cc_theme_line(&p->impl_->theme, CC_EL_PANEL_GRID).linewidth, 0.5, 0); /* untouched */
+    /* errors: wrong element kind, unknown position */
+    $(p)->theme(.panel_grid = element_text(.size = 3));
+    CHECK(ccplot_failed(p));
+    CHECK(strstr(ccplot_last_error(), "panel.grid needs element_line()") != NULL);
+    ccplot_free(p);
+    ccplot_clear_error();
+    p = ccplot(mtcars, aes("wt", "mpg"))->theme(.legend_position = "middle")->$$;
+    CHECK(strstr(ccplot_last_error(), "unknown legend_position") != NULL);
+    ccplot_free(p);
+    ccplot_clear_error();
+    /* legend_position_inside implies "inside" */
+    p = ccplot(mtcars, aes("wt", "mpg"))->theme(.legend_position_inside = { 0.1, 0.9 })->$$;
+    CHECK_EQ_INT(p->impl_->theme.legend_position, CC_LEGEND_INSIDE);
+    ccplot_free(p);
+}
+
 TEST_MAIN(TEST_CASE(test_geom_point),
+          TEST_CASE(test_theme_overrides),
           TEST_CASE(test_theme_grey_sizes),
           TEST_CASE(test_legend_positions),
           TEST_CASE(test_legend_merge_golden),

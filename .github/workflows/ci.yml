@@ -19,6 +19,12 @@ jobs:
           - { name: macos-clang,   os: macos-latest,   cc: clang, shell: bash }
           - { name: windows-msvc,  os: windows-latest, cc: cl,    shell: pwsh }
           - { name: windows-mingw, os: windows-latest, cc: gcc,   shell: "msys2 {0}" }
+          # Release builds: optimisers find warnings (e.g. format-truncation)
+          # that Debug builds miss, and goldens must hold at -O3 / /O2 too.
+          - { name: linux-gcc-release,     os: ubuntu-latest,  cc: gcc,   shell: bash, build_type: Release }
+          - { name: linux-clang-release,   os: ubuntu-latest,  cc: clang, shell: bash, build_type: Release }
+          - { name: windows-msvc-release,  os: windows-latest, cc: cl,    shell: pwsh, build_type: Release }
+          - { name: windows-mingw-release, os: windows-latest, cc: gcc,   shell: "msys2 {0}", build_type: Release }
     defaults:
       run:
         shell: ${{ matrix.shell }}
@@ -35,11 +41,11 @@ jobs:
         run: brew install ninja
 
       - name: Set up MSVC
-        if: matrix.name == 'windows-msvc'
+        if: startsWith(matrix.name, 'windows-msvc')
         uses: ilammy/msvc-dev-cmd@v1
 
       - name: Set up MSYS2 / MinGW
-        if: matrix.name == 'windows-mingw'
+        if: startsWith(matrix.name, 'windows-mingw')
         uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
@@ -53,7 +59,7 @@ jobs:
         if: hashFiles('CMakeLists.txt') != ''
         run: >
           cmake -S . -B build -G Ninja
-          -DCMAKE_BUILD_TYPE=Debug
+          -DCMAKE_BUILD_TYPE=${{ matrix.build_type || 'Debug' }}
           -DCCPLOT_WERROR=ON
           -DCMAKE_C_COMPILER=${{ matrix.cc }}
           -DCCPLOT_SANITIZE=${{ matrix.sanitize || 'OFF' }}

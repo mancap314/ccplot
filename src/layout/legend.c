@@ -47,7 +47,12 @@ static int cont_breaks(const cc_scale *s, double *pos, char (*lab)[CC_LABEL_MAX]
         if (raw[i] >= s->range[0] - eps && raw[i] <= s->range[1] + eps) pos[m++] = raw[i];
     char txt[CC_MAX_BREAKS][CC_NUMBUF];
     cc_format_numbers(pos, m, 7, txt);
-    for (int i = 0; i < m; i++) snprintf(lab[i], CC_LABEL_MAX, "%s", txt[i]);
+    for (int i = 0; i < m; i++) { /* truncating copy (labels are short numbers) */
+        size_t len = strlen(txt[i]);
+        if (len >= CC_LABEL_MAX) len = CC_LABEL_MAX - 1;
+        memcpy(lab[i], txt[i], len);
+        lab[i][len] = '\0';
+    }
     return m;
 }
 

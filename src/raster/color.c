@@ -135,16 +135,17 @@ cc_rgba cc_hcl(double h, double c, double l, double alpha)
                     channel8(srgb_encode(lin[2])), (int)(255.0 * alpha + 0.5));
 }
 
-static int to8(float v)
+/* unsigned char, so that gcc knows each %02X below prints exactly 2 digits */
+static unsigned char to8(float v)
 {
     if (!(v > 0)) return 0;
     if (v >= 1) return 255;
-    return (int)(v * 255.0f + 0.5f);
+    return (unsigned char)(v * 255.0f + 0.5f);
 }
 
 void cc_color_to_hex(cc_rgba c, char buf[10])
 {
-    int a = to8(c.a);
+    unsigned char a = to8(c.a);
     if (a == 255)
         snprintf(buf, 10, "#%02X%02X%02X", to8(c.r), to8(c.g), to8(c.b));
     else

@@ -166,7 +166,31 @@ static void test_labels(void)
     ccplot_free(p);
 }
 
+static void test_coord_cartesian(void)
+{
+    ccplot_clear_error();
+    /* zoom: points outside are clipped, not dropped; the histogram's counts
+     * are unchanged by the zoom (stats see all data) */
+    golden_plot("coord_zoom",
+                ccplot(mtcars, aes("wt", "mpg"))
+                    ->geom_point(.size = 3)
+                    ->geom_line(.colour = "grey50")
+                    ->coord_cartesian(.xlim = { 2, 4 }, .ylim = { 15, 25 })
+                    ->render(400, 300));
+    golden_plot("coord_noexpand",
+                ccplot(mpg, aes("hwy"))
+                    ->geom_histogram(.binwidth = 2, .fill = "grey60", .colour = "white")
+                    ->coord_cartesian(.expand = 0)
+                    ->render(400, 300));
+    Plot *p = ccplot(mtcars, aes("wt", "mpg"))->coord_cartesian(.ylim = { 30, 10 })->$$;
+    CHECK_NEAR(p->impl_->ylim[0], 10, 0);   /* reversed pair accepted */
+    CHECK(p->impl_->xlim[0] != p->impl_->xlim[0]); /* xlim left out: NA */
+    CHECK_EQ_INT(p->impl_->expand, 1);
+    ccplot_free(p);
+}
+
 TEST_MAIN(TEST_CASE(test_geom_point),
+          TEST_CASE(test_coord_cartesian),
           TEST_CASE(test_labels),
           TEST_CASE(test_geom_reference_lines),
           TEST_CASE(test_geom_text),

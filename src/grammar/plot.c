@@ -100,6 +100,7 @@ static CcPlot *impl_labs_(CcLabsArgs a);
 static CcPlot *impl_xlab_(CcLabelArg a);
 static CcPlot *impl_ylab_(CcLabelArg a);
 static CcPlot *impl_ggtitle_(CcTitleArgs a);
+static CcPlot *impl_coord_cartesian_(CcCoordArgs a);
 static CcImage *impl_render(int width, int height);
 static CcImage *impl_render_dpi(int width, int height, double dpi);
 
@@ -310,4 +311,24 @@ static CcPlot *impl_ggtitle_(CcTitleArgs a)
     l.title = a.title ? a.title : "";
     l.subtitle = a.subtitle;
     return impl_labs_(l);
+}
+
+/* ------------------------------------------------------------------------ */
+/* Coordinates                                                               */
+/* ------------------------------------------------------------------------ */
+
+static CcPlot *impl_coord_cartesian_(CcCoordArgs a)
+{
+    CcPlot *p = cc_plot_self();
+    if (p == &plot_sink || cc_obj_failed(&p->obj)) return p;
+    cc_plot_impl *d = p->impl_;
+    for (int k = 0; k < 2; k++) {
+        d->xlim[k] = a.xlim[k];
+        d->ylim[k] = a.ylim[k];
+    }
+    /* a reversed pair is accepted, as in ggplot */
+    if (d->xlim[0] > d->xlim[1]) { double t = d->xlim[0]; d->xlim[0] = d->xlim[1]; d->xlim[1] = t; }
+    if (d->ylim[0] > d->ylim[1]) { double t = d->ylim[0]; d->ylim[0] = d->ylim[1]; d->ylim[1] = t; }
+    d->expand = a.expand != 0;
+    return p;
 }

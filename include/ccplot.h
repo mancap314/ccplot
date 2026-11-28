@@ -329,6 +329,20 @@ typedef struct { int _cc; const char *label; } CcLabelArg;
 typedef struct { int _cc; const char *title, *subtitle; } CcTitleArgs;
 
 /*
+ * coord_cartesian(.xlim = {lo, hi}, .ylim = {lo, hi}, .expand = 0): zooms
+ * without dropping data (stats see every row); limits left out follow the
+ * data. expand = 0 removes the default expansion.
+ */
+typedef struct {
+    double xlim[2], ylim[2];
+    int expand;
+    int _cc;
+} CcCoordArgs;
+#define CC_COORD_ARGS(...)                                                     \
+    ((CcCoordArgs){ .xlim = { CC_NA, CC_NA }, .ylim = { CC_NA, CC_NA },        \
+                    .expand = 1, ._cc = 0, __VA_ARGS__ })
+
+/*
  * Plot methods (fluent; they act on the current plot). See the short names
  * below for the ggplot2-style spellings.
  */
@@ -349,6 +363,7 @@ typedef struct { int _cc; const char *title, *subtitle; } CcTitleArgs;
     M(CcPlot *, xlab_, (CcLabelArg a), CC_PLOT_SINK)                           \
     M(CcPlot *, ylab_, (CcLabelArg a), CC_PLOT_SINK)                           \
     M(CcPlot *, ggtitle_, (CcTitleArgs a), CC_PLOT_SINK)                       \
+    M(CcPlot *, coord_cartesian_, (CcCoordArgs a), CC_PLOT_SINK)               \
     M(CcImage *, render, (int width, int height), NULL)                        \
     M(CcImage *, render_dpi, (int width, int height, double dpi), NULL)
 
@@ -414,6 +429,7 @@ typedef CcPlot Plot;
 #define xlab(...) xlab_(CC_ARGS(CcLabelArg, __VA_ARGS__))
 #define ylab(...) ylab_(CC_ARGS(CcLabelArg, __VA_ARGS__))
 #define ggtitle(...) ggtitle_(CC_ARGS(CcTitleArgs, __VA_ARGS__))
+#define coord_cartesian(...) coord_cartesian_(CC_COORD_ARGS(__VA_ARGS__))
 /* datasets (object-like, as in R: ccplot(mtcars, ...)); define
  * CCPLOT_NO_DATASET_NAMES if these names clash with your own variables */
 #ifndef CCPLOT_NO_DATASET_NAMES

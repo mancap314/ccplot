@@ -1,6 +1,12 @@
 /* SPDX-License-Identifier: MIT */
 #include "runtime/chain.h"
 
+#include <stdarg.h>
+#include <stdio.h>
+
+/* Per-thread last error; the first error wins until cleared. */
+static CC_THREAD_LOCAL char last_error[512];
+
 void cc_obj_init(CcObj *o, const cc_type *t)
 {
     o->magic_ = t->magic;
@@ -89,4 +95,40 @@ CcObj *cc_obj_keep_current(const cc_type *t)
     CcObj *o = *t->top();
     cc_obj_retain(o);
     return o;
+}
+
+static void verror(const char *prefix, const char *fmt, va_list ap)
+{
+    if (last_error[0]) return; /* keep the original cause */
+    int n = 0;
+    if (prefix) n = snprintf(last_error, sizeof last_error, "%s: ", prefix);
+    if (n < 0 || n >= (int)sizeof last_error) n = 0;
+    vsnprintf(last_error + n, sizeof last_error - (size_t)n, fmt, ap);
+}
+
+void cc_obj_fail(CcObj *o, const char *fmt, ...)
+{
+    if (o) o->failed_ = 1;
+    va_list ap;
+    va_start(ap, fmt);
+    verror(o && o->type_ ? o->type_->name : NULL, fmt, ap);
+    va_end(ap);
+}
+
+void cc_error(const char *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    verror(NULL, fmt, ap);
+    va_end(ap);
+}
+
+const char *ccplot_last_error(void) { return last_error; }
+
+void ccplot_clear_error(void) { last_error[0] = '\0'; }
+
+int ccplot_failed(const void *obj)
+{
+    const CcObj *o = (const CcObj *)obj;
+    return !o || o->magic_ == 0 || o->failed_;
 }

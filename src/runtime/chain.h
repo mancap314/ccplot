@@ -67,6 +67,21 @@ CcObj *cc_obj_bind(CcObj *o);
  * and returns it (NULL if none). */
 CcObj *cc_obj_keep_current(const cc_type *t);
 
+#if defined(__GNUC__) || defined(__clang__)
+#define CC_PRINTF(fmt, args) __attribute__((format(printf, fmt, args)))
+#else
+#define CC_PRINTF(fmt, args)
+#endif
+
+/* Marks `o` as failed and records "Type: message" as the last error (unless
+ * an earlier error is still pending). */
+void cc_obj_fail(CcObj *o, const char *fmt, ...) CC_PRINTF(2, 3);
+
+/* Records an error not tied to an object (same first-error rule). */
+void cc_error(const char *fmt, ...) CC_PRINTF(1, 2);
+
+static inline int cc_obj_failed(const CcObj *o) { return !o || o->failed_; }
+
 /* True if `o` is a live object of type `t`. */
 int cc_obj_is(const CcObj *o, const cc_type *t);
 

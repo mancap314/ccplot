@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 32 / 136 tasks done. Current phase: Phase 2 (Phases 0–1 complete).
+**Status:** 33 / 136 tasks done. Current phase: Phase 2 (Phases 0–1 complete).
 
 ---
 
@@ -44,7 +44,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [x] `chain.c`: generic header struct, `self()` stack (`_Thread_local`)
 - [x] Reference counting and freeing of ephemeral objects (`refs == 0`)
 - [x] `$()` bind and `$$` save macros
-- [ ] Sticky-error mechanism and `ccplot_last_error()`
+- [x] Sticky-error mechanism and `ccplot_last_error()`
 - [ ] Debug assertion for a wrong current self
 - [ ] Designated-initializer argument macro pattern (`geom_x(...)` → `geom_x_((Args){...})`)
 - [ ] `DataFrame`: double, string and factor columns, with NA

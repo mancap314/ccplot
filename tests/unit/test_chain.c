@@ -13,6 +13,7 @@ struct Counter {
     Counter *(*bind)(Counter *self);
     Counter *(*keep)(void);
     Counter *(*add)(int k);
+    Counter *(*div)(int k);
     int value;
 };
 
@@ -31,7 +32,19 @@ static Counter *m_keep(void) { return (Counter *)cc_obj_keep_current(&COUNTER); 
 static Counter *m_add(int k)
 {
     Counter *self = (Counter *)cc_obj_current(&COUNTER);
+    if (cc_obj_failed(&self->obj)) return self; /* sticky */
     self->value += k;
+    return self;
+}
+static Counter *m_div(int k)
+{
+    Counter *self = (Counter *)cc_obj_current(&COUNTER);
+    if (cc_obj_failed(&self->obj)) return self;
+    if (k == 0) {
+        cc_obj_fail(&self->obj, "div(): division by zero (value %d)", self->value);
+        return self;
+    }
+    self->value /= k;
     return self;
 }
 
@@ -42,6 +55,7 @@ static Counter *counter_new(int v)
     c->bind = m_bind;
     c->keep = m_keep;
     c->add = m_add;
+    c->div = m_div;
     c->value = v;
     cc_obj_push(&c->obj);
     return c;
@@ -145,6 +159,35 @@ static void test_dollar_macros(void)
     CHECK(current() == NULL);
 }
 
+static void test_sticky_errors(void)
+{
+    ccplot_clear_error();
+    CHECK_STR_EQ(ccplot_last_error(), "");
+    Counter *c = counter_new(10)->div(2)->div(0)->add(100)->div(1)->$$;
+    CHECK(ccplot_failed(c));
+    CHECK_EQ_INT(c->value, 5); /* nothing ran after the failure */
+    CHECK_STR_EQ(ccplot_last_error(), "Counter: div(): division by zero (value 5)");
+
+    /* a second error does not overwrite the first */
+    Counter *d = counter_new(1)->div(0)->$$;
+    CHECK(ccplot_failed(d));
+    CHECK_STR_EQ(ccplot_last_error(), "Counter: div(): division by zero (value 5)");
+    ccplot_clear_error();
+    CHECK_STR_EQ(ccplot_last_error(), "");
+
+    Counter *ok = counter_new(1)->add(1)->$$;
+    CHECK(!ccplot_failed(ok));
+    CHECK(ccplot_failed(NULL));
+
+    cc_obj_release(&ok->obj);
+    cc_obj_release(&d->obj);
+    cc_obj_release(&c->obj);
+    cc_error("plain %s", "message");
+    CHECK_STR_EQ(ccplot_last_error(), "plain message");
+    ccplot_clear_error();
+}
+
 TEST_MAIN(TEST_CASE(test_self_stack),
+          TEST_CASE(test_sticky_errors),
           TEST_CASE(test_refcount_and_ephemeral),
           TEST_CASE(test_dollar_macros))

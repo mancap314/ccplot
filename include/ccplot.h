@@ -49,6 +49,17 @@ typedef struct CcObj {
  * (-Wno-dollar-in-identifier-extension). Define CCPLOT_NO_DOLLAR to omit $.
  */
 #define cc_bind(obj) ((obj)->bind(obj))
+
+/*
+ * Errors are sticky. A chain cannot stop halfway, so a failing method marks
+ * its object as failed and records a message. Later methods on that object do
+ * nothing, and functions producing a result (render, ...) return NULL. The
+ * message is per thread. The first error is kept until cleared, so it names
+ * the original cause.
+ */
+const char *ccplot_last_error(void);   /* "" if no error */
+void ccplot_clear_error(void);
+int ccplot_failed(const void *obj);    /* 1 if a fluent object has failed */
 #ifndef CCPLOT_NO_DOLLAR
 #define $(obj) ((obj)->bind(obj))
 #define $$ keep()

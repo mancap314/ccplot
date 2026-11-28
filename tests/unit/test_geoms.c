@@ -206,7 +206,18 @@ static void test_guide_axis(void)
                     ->guides(.x = guide_axis(.check_overlap = 1))->render(360, 260));
 }
 
+static void test_colourbar(void)
+{
+    ccplot_clear_error();
+    golden_plot("legend_colourbar",
+                ccplot(mtcars, aes("wt", "mpg", .colour = "hp"))->geom_point(.size = 2.5)->render(480, 360));
+    /* continuous size: keys at the breaks, growing with the points */
+    golden_plot("legend_size",
+                ccplot(mtcars, aes("wt", "mpg", .size = "hp"))->geom_point(.alpha = 0.6)->render(480, 360));
+}
+
 TEST_MAIN(TEST_CASE(test_geom_point),
+          TEST_CASE(test_colourbar),
           TEST_CASE(test_guide_axis),
           TEST_CASE(test_coord_cartesian),
           TEST_CASE(test_labels),

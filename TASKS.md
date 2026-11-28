@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 70 / 136 tasks done. Current phase: Phase 4 (Phases 0–3 complete).
+**Status:** 71 / 136 tasks done. Current phase: Phase 4 (Phases 0–3 complete).
 
 ---
 
@@ -83,7 +83,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [x] Axis titles, ticks and tick labels
 - [x] `guide_axis(angle=)` and label overlap avoidance
 - [x] Discrete legend with per-geom `draw_key_*`
-- [ ] Continuous colour bar legend
+- [x] Continuous colour bar legend
 - [ ] Legend merging (same title and breaks)
 - [ ] `legend.position` (right, left, top, bottom, none, inside)
 - [x] Theme elements: `element_text`, `element_line`, `element_rect`, `element_blank`

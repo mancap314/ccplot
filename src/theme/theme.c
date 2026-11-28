@@ -264,6 +264,109 @@ void cc_theme_grey(cc_theme *t, double base_size, double base_line_size, double 
     t->panel_spacing = h;
 }
 
+/* theme_bw: theme_grey with a white panel, grey20 border, grey92 grid. */
+void cc_theme_bw(cc_theme *t, double base_size, double base_line_size, double base_rect_size)
+{
+    cc_theme_grey(t, base_size, base_line_size, base_rect_size);
+    cc_element *e;
+    e = put(t, CC_EL_PANEL_BACKGROUND); fill(e, "white"); colour(e, "NA");
+    e = put(t, CC_EL_PANEL_BORDER); fill(e, "NA"); colour(e, "grey20");
+    e = put(t, CC_EL_PANEL_GRID); colour(e, "grey92");
+    e = put(t, CC_EL_PANEL_GRID_MINOR); lw_rel(e, 0.5);
+    e = put(t, CC_EL_STRIP_BACKGROUND); fill(e, "grey85"); colour(e, "grey20");
+}
+
+/* theme_minimal: theme_bw without ticks, backgrounds or border. */
+void cc_theme_minimal(cc_theme *t, double base_size, double base_line_size, double base_rect_size)
+{
+    cc_theme_bw(t, base_size, base_line_size, base_rect_size);
+    blank(t, CC_EL_AXIS_TICKS);
+    blank(t, CC_EL_LEGEND_BACKGROUND);
+    blank(t, CC_EL_LEGEND_KEY);
+    blank(t, CC_EL_PANEL_BACKGROUND);
+    blank(t, CC_EL_PANEL_BORDER);
+    blank(t, CC_EL_STRIP_BACKGROUND);
+    blank(t, CC_EL_PLOT_BACKGROUND);
+}
+
+/* theme_classic: theme_bw with axis lines and no grid or border. */
+void cc_theme_classic(cc_theme *t, double base_size, double base_line_size, double base_rect_size)
+{
+    cc_theme_bw(t, base_size, base_line_size, base_rect_size);
+    cc_element *e;
+    blank(t, CC_EL_PANEL_BORDER);
+    blank(t, CC_EL_PANEL_GRID_MAJOR);
+    blank(t, CC_EL_PANEL_GRID_MINOR);
+    e = put(t, CC_EL_AXIS_LINE); colour(e, "black"); lw_rel(e, 1);
+    e = put(t, CC_EL_STRIP_BACKGROUND); fill(e, "white"); colour(e, "black"); lw_rel(e, 2);
+}
+
+/* theme_light: light grey border, grid and ticks on a white panel. */
+void cc_theme_light(cc_theme *t, double base_size, double base_line_size, double base_rect_size)
+{
+    cc_theme_grey(t, base_size, base_line_size, base_rect_size);
+    double h = t->base_size / 2;
+    cc_element *e;
+    e = put(t, CC_EL_PANEL_BACKGROUND); fill(e, "white"); colour(e, "NA");
+    e = put(t, CC_EL_PANEL_BORDER); fill(e, "NA"); colour(e, "grey70"); lw_rel(e, 1);
+    e = put(t, CC_EL_PANEL_GRID); colour(e, "grey87");
+    e = put(t, CC_EL_PANEL_GRID_MAJOR); lw_rel(e, 0.5);
+    e = put(t, CC_EL_PANEL_GRID_MINOR); lw_rel(e, 0.25);
+    e = put(t, CC_EL_AXIS_TICKS); colour(e, "grey70"); lw_rel(e, 0.5);
+    e = put(t, CC_EL_STRIP_BACKGROUND); fill(e, "grey70"); colour(e, "NA");
+    e = put(t, CC_EL_STRIP_TEXT); colour(e, "white"); size_rel(e, 0.8);
+    margin(e, 0.8 * h, 0.8 * h, 0.8 * h, 0.8 * h);
+}
+
+/* theme_dark: grey50 panel with darker grid lines. */
+void cc_theme_dark(cc_theme *t, double base_size, double base_line_size, double base_rect_size)
+{
+    cc_theme_grey(t, base_size, base_line_size, base_rect_size);
+    double h = t->base_size / 2;
+    cc_element *e;
+    e = put(t, CC_EL_PANEL_BACKGROUND); fill(e, "grey50"); colour(e, "NA");
+    e = put(t, CC_EL_PANEL_GRID); colour(e, "grey42");
+    e = put(t, CC_EL_PANEL_GRID_MAJOR); lw_rel(e, 0.5);
+    e = put(t, CC_EL_PANEL_GRID_MINOR); lw_rel(e, 0.25);
+    e = put(t, CC_EL_AXIS_TICKS); colour(e, "grey20"); lw_rel(e, 0.5);
+    e = put(t, CC_EL_STRIP_BACKGROUND); fill(e, "grey15"); colour(e, "NA");
+    e = put(t, CC_EL_STRIP_TEXT); colour(e, "grey90"); size_rel(e, 0.8);
+    margin(e, 0.8 * h, 0.8 * h, 0.8 * h, 0.8 * h);
+}
+
+/* theme_void: built from scratch; only text (titles, legend) remains. */
+void cc_theme_void(cc_theme *t, double base_size, double base_line_size, double base_rect_size)
+{
+    memset(t, 0, sizeof *t);
+    double bs = def(base_size, 11), h = bs / 2;
+    (void)base_line_size;
+    (void)base_rect_size;
+    t->base_size = bs;
+    cc_element *e;
+    blank(t, CC_EL_LINE);
+    blank(t, CC_EL_RECT);
+    e = put(t, CC_EL_TEXT); e->face = CC_FACE_PLAIN; e->set |= CC_P_FACE; colour(e, "black");
+    size(e, bs); e->lineheight = 0.9; e->set |= CC_P_LINEHEIGHT; hjust(e, 0.5); vjust(e, 0.5);
+    angle(e, 0); margin(e, 0, 0, 0, 0);
+    blank(t, CC_EL_AXIS_TEXT);
+    blank(t, CC_EL_AXIS_TITLE);
+    e = put(t, CC_EL_LEGEND_TEXT); size_rel(e, 0.8);
+    e = put(t, CC_EL_LEGEND_TITLE); hjust(e, 0);
+    e = put(t, CC_EL_STRIP_TEXT); size_rel(e, 0.8);
+    e = put(t, CC_EL_PLOT_TITLE); size_rel(e, 1.2); hjust(e, 0); vjust(e, 1); margin(e, h, 0, 0, 0);
+    e = put(t, CC_EL_PLOT_SUBTITLE); hjust(e, 0); vjust(e, 1); margin(e, h, 0, 0, 0);
+    e = put(t, CC_EL_PLOT_CAPTION); size_rel(e, 0.8); hjust(e, 1); vjust(e, 1); margin(e, h, 0, 0, 0);
+    t->axis_ticks_length = 0;
+    t->legend_key_size = 1.2 * 12 * 1.2;
+    t->legend_key_spacing = h;
+    t->legend_spacing = 2 * h;
+    t->legend_box_spacing = 2 * h;
+    for (int k = 0; k < 4; k++) t->legend_margin[k] = h, t->plot_margin[k] = 0;
+    t->legend_position = CC_LEGEND_RIGHT;
+    t->legend_inside[0] = t->legend_inside[1] = 0.5;
+    t->panel_spacing = h;
+}
+
 /* ------------------------------------------------------------------------ */
 /* theme() overrides (ggplot2's add_theme / merge_element)                  */
 /* ------------------------------------------------------------------------ */

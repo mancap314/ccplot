@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 75 / 136 tasks done. Current phase: Phase 4 (Phases 0–3 complete).
+**Status:** 76 / 136 tasks done. Current phase: Phase 4 (Phases 0–3 complete).
 
 ---
 
@@ -90,7 +90,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [x] Theme inheritance tree and `base_size` scaling
 - [x] `theme()` overrides
 - [x] `theme_grey` (default)
-- [ ] `theme_bw`, `theme_minimal`, `theme_classic`
+- [x] `theme_bw`, `theme_minimal`, `theme_classic`
 - [ ] `theme_light`, `theme_dark`, `theme_void`
 - [ ] Golden tests: all themes, legend positions
 

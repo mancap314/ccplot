@@ -303,7 +303,24 @@ static void test_theme_overrides(void)
     ccplot_free(p);
 }
 
+/* The same plot with a legend, under a given complete theme. */
+static Plot *theme_demo(void)
+{
+    return ccplot(mpg, aes("displ", "hwy", .colour = "drv"))
+        ->geom_point()
+        ->labs(.title = "Engine size and highway mileage");
+}
+
+static void test_themes_bw_minimal_classic(void)
+{
+    ccplot_clear_error();
+    golden_plot("theme_bw", theme_demo()->theme_bw()->render(480, 360));
+    golden_plot("theme_minimal", theme_demo()->theme_minimal()->render(480, 360));
+    golden_plot("theme_classic", theme_demo()->theme_classic()->render(480, 360));
+}
+
 TEST_MAIN(TEST_CASE(test_geom_point),
+          TEST_CASE(test_themes_bw_minimal_classic),
           TEST_CASE(test_theme_overrides),
           TEST_CASE(test_theme_grey_sizes),
           TEST_CASE(test_legend_positions),

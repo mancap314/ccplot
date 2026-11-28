@@ -149,7 +149,131 @@ static void test_measurement(void)
     cc_fontset_free(fs);
 }
 
+/* Alpha-weighted ink centroid (sub-pixel accurate). */
+static void centroid(const CcCanvas *cv, double *cx, double *cy)
+{
+    double sa = 0, sx = 0, sy = 0;
+    for (int y = 0; y < cv->height; y++)
+        for (int x = 0; x < cv->width; x++) {
+            double a = cv->px[((size_t)y * cv->width + x) * 4 + 3];
+            sa += a;
+            sx += a * (x + 0.5);
+            sy += a * (y + 0.5);
+        }
+    *cx = sx / sa;
+    *cy = sy / sa;
+}
+
+static void draw_centroid(cc_fontset *fs, const char *txt, double x, double y, double hj,
+                          double vj, double angle, double *cx, double *cy)
+{
+    CcCanvas *cv = cc_canvas_new(300, 300);
+    cc_canvas_text(cv, fs, CC_FACE_PLAIN, 100, 1.0, txt, x, y, hj, vj, angle, BLACK);
+    centroid(cv, cx, cy);
+    cc_canvas_free(cv);
+}
+
+static void test_justification_and_rotation(void)
+{
+    cc_fontset *fs = cc_fontset_new();
+    REQUIRE(fs != NULL);
+    double cx, cy;
+
+    /* Absolute: "I" is a plain rectangle, so its ink centroid is the middle
+     * of its ink box. vjust = 0 puts the baseline on y; vjust = 1 puts the
+     * ink top on y; vjust = 0.5 centres it. */
+    cc_text_metrics mi = cc_text_measure(fs, CC_FACE_PLAIN, 100, 1.0, "I");
+    draw_centroid(fs, "I", 150, 200, 0, 0, 0, &cx, &cy);
+    CHECK_NEAR(cy, 200 - mi.ascent / 2, 0.02);
+    draw_centroid(fs, "I", 150, 100, 0, 1, 0, &cx, &cy);
+    CHECK_NEAR(cy, 100 + mi.ascent / 2, 0.02);
+    draw_centroid(fs, "I", 150, 150, 0, 0.5, 0, &cx, &cy);
+    CHECK_NEAR(cy, 150, 0.02);
+
+    /* Relative: measure "Hg" once at hjust = vjust = 0, angle 0, then
+     * predict every other justification and rotation from that offset. */
+    cc_text_metrics m = cc_text_measure(fs, CC_FACE_PLAIN, 100, 1.0, "Hg");
+    double c0x, c0y;
+    draw_centroid(fs, "Hg", 150, 150, 0, 0, 0, &c0x, &c0y);
+    double ox = c0x - 150, oy = c0y - 150; /* offset in text space */
+    CHECK(ox > 0 && oy < 0);
+
+    double hjs[3] = { 0.5, 1, 0.25 }, vjs[3] = { 0.5, 1, 0.75 };
+    for (int i = 0; i < 3; i++) {
+        draw_centroid(fs, "Hg", 150, 150, hjs[i], vjs[i], 0, &cx, &cy);
+        CHECK_NEAR(cx, 150 + ox - hjs[i] * m.width, 0.02);
+        CHECK_NEAR(cy, 150 + oy + vjs[i] * m.ascent, 0.02);
+    }
+    /* Rotation turns the (justified) offset counter-clockwise on screen. */
+    double angles[4] = { 90, 45, -30, 180 };
+    for (int i = 0; i < 4; i++) {
+        double r = angles[i] * CC_PI / 180, c = cos(r), sn = sin(r);
+        double jx = ox - 0.5 * m.width, jy = oy + 0.5 * m.ascent; /* hjust = vjust = 0.5 */
+        draw_centroid(fs, "Hg", 150, 150, 0.5, 0.5, angles[i], &cx, &cy);
+        CHECK_NEAR(cx, 150 + c * jx + sn * jy, 0.03);
+        CHECK_NEAR(cy, 150 - sn * jx + c * jy, 0.03);
+    }
+    cc_fontset_free(fs);
+}
+
+static void crosshair(CcCanvas *cv, double x, double y)
+{
+    cc_rgba red = { 0.9f, 0.1f, 0.1f, 1 };
+    CcPath p;
+    cc_path_init(&p);
+    cc_path_rect(&p, x - 4, y - 0.5, 8, 1);
+    cc_path_rect(&p, x - 0.5, y - 4, 1, 8);
+    cc_canvas_fill_path(cv, &p, CC_FILL_NONZERO, red);
+    cc_path_free(&p);
+}
+
+static void test_golden_text_justify(void)
+{
+    cc_fontset *fs = cc_fontset_new();
+    REQUIRE(fs != NULL);
+    CcCanvas *cv = cc_canvas_new(360, 260);
+    REQUIRE(cv != NULL);
+    cc_canvas_clear(cv, WHITE);
+
+    /* 3x3 grid of (hjust, vjust) combinations */
+    double js[3] = { 0, 0.5, 1 };
+    for (int i = 0; i < 3; i++)
+        for (int j = 0; j < 3; j++) {
+            double x = 40 + 70 * j, y = 30 + 45 * i;
+            cc_canvas_text(cv, fs, CC_FACE_PLAIN, 16, 1.0, "Ag", x, y, js[j], js[2 - i], 0, BLACK);
+            crosshair(cv, x, y);
+        }
+
+    /* rotated labels sharing one anchor */
+    double angles[5] = { 0, 45, 90, 180, -45 };
+    for (int k = 0; k < 5; k++)
+        cc_canvas_text(cv, fs, CC_FACE_PLAIN, 13, 1.0, "rotated", 290, 75, 0, 0.5, angles[k], BLACK);
+    crosshair(cv, 290, 75);
+
+    /* y-axis-title style: 90 degrees, centred */
+    cc_canvas_text(cv, fs, CC_FACE_PLAIN, 14, 1.0, "mpg (miles/gallon)", 20, 200, 0.5, 1, 90, BLACK);
+    crosshair(cv, 20, 200);
+
+    /* multi-line, each line justified (left, centre, right) */
+    const char *ml = "first line\nsecond, longer line\nthird";
+    cc_canvas_text(cv, fs, CC_FACE_PLAIN, 10, 1.2, ml, 45, 240, 0, 0, 0, BLACK);
+    crosshair(cv, 45, 240);
+    cc_canvas_text(cv, fs, CC_FACE_PLAIN, 10, 1.2, ml, 205, 240, 0.5, 0, 0, BLACK);
+    crosshair(cv, 205, 240);
+    cc_canvas_text(cv, fs, CC_FACE_PLAIN, 10, 1.2, ml, 352, 240, 1, 0, 0, BLACK);
+    crosshair(cv, 352, 240);
+
+    CcImage *img = cc_canvas_to_image(cv);
+    REQUIRE(img != NULL);
+    CHECK_GOLDEN("text_justify", img->pixels, img->width, img->height, img->stride);
+    cc_image_free(img);
+    cc_canvas_free(cv);
+    cc_fontset_free(fs);
+}
+
 TEST_MAIN(TEST_CASE(test_utf8_decoding),
+          TEST_CASE(test_justification_and_rotation),
+          TEST_CASE(test_golden_text_justify),
           TEST_CASE(test_measurement),
           TEST_CASE(test_glyph_rendering_and_cache),
           TEST_CASE(test_golden_text_basic))

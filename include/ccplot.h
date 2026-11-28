@@ -317,6 +317,8 @@ typedef struct {
 #define CC_PLOT_METHODS(M)                                                     \
     M(CcPlot *, keep, (void), CC_PLOT_SINK)                                    \
     M(CcPlot *, geom_point_, (CcLayerArgs a), CC_PLOT_SINK)                    \
+    M(CcPlot *, geom_line_, (CcLayerArgs a), CC_PLOT_SINK)                     \
+    M(CcPlot *, geom_path_, (CcLayerArgs a), CC_PLOT_SINK)                     \
     M(CcImage *, render, (int width, int height), NULL)                        \
     M(CcImage *, render_dpi, (int width, int height, double dpi), NULL)
 
@@ -368,6 +370,8 @@ typedef CcPlot Plot;
 #define ccplot(...) cc_ccplot(__VA_ARGS__)
 #define aes(...) CC_ARGS(CcAes, __VA_ARGS__)
 #define geom_point(...) geom_point_(CC_LAYER_ARGS(__VA_ARGS__))
+#define geom_line(...) geom_line_(CC_LAYER_ARGS(__VA_ARGS__))
+#define geom_path(...) geom_path_(CC_LAYER_ARGS(__VA_ARGS__))
 /* datasets (object-like, as in R: ccplot(mtcars, ...)); define
  * CCPLOT_NO_DATASET_NAMES if these names clash with your own variables */
 #ifndef CCPLOT_NO_DATASET_NAMES

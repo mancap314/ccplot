@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 53 / 136 tasks done. Current phase: Phase 3 (Phases 0–2 complete).
+**Status:** 54 / 136 tasks done. Current phase: Phase 3 (Phases 0–2 complete).
 
 ---
 
@@ -62,7 +62,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [x] `stat_identity`, `stat_count`, `stat_bin` (bins and binwidth)
 - [x] `position_identity`, `position_stack`
 - [x] `geom_point`
-- [ ] `geom_line`, `geom_path`
+- [x] `geom_line`, `geom_path`
 - [ ] `geom_col`, `geom_bar`
 - [ ] `geom_histogram`
 - [ ] `geom_area`

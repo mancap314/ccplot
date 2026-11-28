@@ -37,11 +37,3 @@ const cc_geom CC_GEOM_POINT = {
     .def = { .colour = "black", .fill = "NA", .linetype = "solid", .size = 1.5,
              .linewidth = 0.5, .alpha = NAN, .shape = 19, .stroke = 0.5 },
 };
-
-const cc_geom *cc_geom_find(const char *name)
-{
-    const cc_geom *all[] = { &CC_GEOM_POINT };
-    for (size_t i = 0; i < sizeof all / sizeof *all; i++)
-        if (name && strcmp(name, all[i]->name) == 0) return all[i];
-    return NULL;
-}

@@ -83,5 +83,7 @@ void cc_draw_polyline(CcCanvas *cv, const double *x, const double *y, int n, cc_
 const cc_geom *cc_geom_find(const char *name);
 
 extern const cc_geom CC_GEOM_POINT;
+extern const cc_geom CC_GEOM_PATH;
+extern const cc_geom CC_GEOM_LINE;
 
 #endif /* CC_GEOM_GEOM_H */

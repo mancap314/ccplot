@@ -30,20 +30,56 @@ static void unlink_obj(CcObj **top, CcObj *o)
     }
 }
 
+#include <string.h>
+
+/* Copies a method table into the object's method block. */
+static void install(CcObj *o, const void *table)
+{
+    const cc_type *t = o->type_;
+    if (!table || t->methods_size == 0 || o == t->sink) return;
+    memcpy((char *)o + t->methods_offset, table, t->methods_size);
+}
+
 void cc_obj_push(CcObj *o)
 {
-    CcObj **top = o->type_->top();
-    if (*top == o) return;
+    const cc_type *t = o->type_;
+    if (o == t->sink) return;
+    CcObj **top = t->top();
+    if (*top == o) {
+        install(o, t->live_methods);
+        return;
+    }
     if (o->on_stack_) unlink_obj(top, o); /* never in the stack twice */
+    if (*top) install(*top, t->trap_methods);
     o->prev_self_ = *top;
     *top = o;
     o->on_stack_ = 1;
+    install(o, t->live_methods);
 }
 
 void cc_obj_remove(CcObj *o)
 {
     if (!o->on_stack_) return;
-    unlink_obj(o->type_->top(), o);
+    CcObj **top = o->type_->top();
+    int was_top = *top == o;
+    unlink_obj(top, o);
+    install(o, o->type_->trap_methods);
+    if (was_top && *top) install(*top, o->type_->live_methods);
+}
+
+CcObj *cc_obj_self(const cc_type *t)
+{
+    CcObj *o = *t->top();
+    if (o) return o;
+    cc_error("%s: no current %s (it was freed, or never created)", t->name, t->name);
+    return t->sink;
+}
+
+void cc_obj_trap(const cc_type *t, const char *method)
+{
+    cc_error("%s: ->%s() called on a %s that is not the current one; "
+             "re-bind it first with $(obj) or cc_bind(obj)",
+             t->name, method, t->name);
 }
 
 CcObj *cc_obj_current(const cc_type *t) { return *t->top(); }
@@ -62,7 +98,7 @@ void cc_obj_retain(CcObj *o)
 
 void cc_obj_destroy(CcObj *o)
 {
-    if (!o || o->magic_ == 0) return;
+    if (!o || o->magic_ == 0 || o == o->type_->sink) return;
     cc_obj_remove(o);
     o->magic_ = 0;
     o->type_->destroy(o);
@@ -92,8 +128,8 @@ CcObj *cc_obj_bind(CcObj *o)
 
 CcObj *cc_obj_keep_current(const cc_type *t)
 {
-    CcObj *o = *t->top();
-    cc_obj_retain(o);
+    CcObj *o = cc_obj_self(t);
+    if (o != t->sink) cc_obj_retain(o);
     return o;
 }
 

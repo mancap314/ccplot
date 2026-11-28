@@ -6,16 +6,24 @@
 #include "test.h"
 
 #include <stdlib.h>
+#include <string.h>
 
 typedef struct Counter Counter;
+
+/* Trapped methods: M(return type, name, (params), value returned by the trap) */
+#define COUNTER_METHODS(M)                                                     \
+    M(Counter *, keep, (void), &counter_sink)                                  \
+    M(Counter *, add, (int k), &counter_sink)                                  \
+    M(Counter *, div, (int k), &counter_sink)                                  \
+    M(int, get, (void), -1)
+
 struct Counter {
     CcObj obj;
-    Counter *(*bind)(Counter *self);
-    Counter *(*keep)(void);
-    Counter *(*add)(int k);
-    Counter *(*div)(int k);
+    Counter *(*bind)(Counter *self); /* never trapped */
+    COUNTER_METHODS(CC_METHOD_MEMBER)
     int value;
 };
+typedef struct { COUNTER_METHODS(CC_METHOD_MEMBER) } CounterMethods;
 
 static int destroyed;
 static void counter_destroy(CcObj *o)
@@ -25,20 +33,26 @@ static void counter_destroy(CcObj *o)
 }
 
 CC_DEFINE_TOP_SLOT(counter_top)
-static const cc_type COUNTER = { "Counter", 0xC0FFEEu, counter_top, counter_destroy };
+static cc_type COUNTER;  /* tentative definition, completed below (non-const:
+                            * MSVC warns on const tentative definitions) */
+static Counter counter_sink;
 
-static Counter *m_bind(Counter *self) { return (Counter *)cc_obj_bind(&self->obj); }
-static Counter *m_keep(void) { return (Counter *)cc_obj_keep_current(&COUNTER); }
-static Counter *m_add(int k)
+#define M(r, n, p, t) CC_TRAP_FN(COUNTER, r, n, p, t)
+COUNTER_METHODS(M)
+#undef M
+
+static Counter *self_(void) { return (Counter *)cc_obj_self(&COUNTER); }
+static Counter *impl_keep(void) { return (Counter *)cc_obj_keep_current(&COUNTER); }
+static Counter *impl_add(int k)
 {
-    Counter *self = (Counter *)cc_obj_current(&COUNTER);
+    Counter *self = self_();
     if (cc_obj_failed(&self->obj)) return self; /* sticky */
     self->value += k;
     return self;
 }
-static Counter *m_div(int k)
+static Counter *impl_div(int k)
 {
-    Counter *self = (Counter *)cc_obj_current(&COUNTER);
+    Counter *self = self_();
     if (cc_obj_failed(&self->obj)) return self;
     if (k == 0) {
         cc_obj_fail(&self->obj, "div(): division by zero (value %d)", self->value);
@@ -47,17 +61,35 @@ static Counter *m_div(int k)
     self->value /= k;
     return self;
 }
+static int impl_get(void) { return self_()->value; }
+static Counter *m_bind(Counter *self) { return (Counter *)cc_obj_bind(&self->obj); }
+
+static const CounterMethods counter_live = { COUNTER_METHODS(CC_LIVE_ENTRY) };
+static const CounterMethods counter_traps = { COUNTER_METHODS(CC_TRAP_ENTRY) };
+
+static cc_type COUNTER = {
+    "Counter", 0xC0FFEEu, counter_top, counter_destroy,
+    offsetof(Counter, keep), sizeof(CounterMethods),
+    &counter_live, &counter_traps, &counter_sink.obj,
+};
+static Counter counter_sink = {
+    .obj = { .magic_ = 0xC0FFEEu, .refs_ = 1 << 29, .failed_ = 1, .type_ = &COUNTER },
+    .bind = m_bind,
+    COUNTER_METHODS(CC_SINK_ENTRY)
+};
+
+/* the method block must be laid out exactly like CounterMethods */
+_Static_assert(offsetof(Counter, get) - offsetof(Counter, keep) ==
+                   offsetof(CounterMethods, get),
+               "Counter method block layout");
 
 static Counter *counter_new(int v)
 {
     Counter *c = calloc(1, sizeof *c);
     cc_obj_init(&c->obj, &COUNTER);
     c->bind = m_bind;
-    c->keep = m_keep;
-    c->add = m_add;
-    c->div = m_div;
     c->value = v;
-    cc_obj_push(&c->obj);
+    cc_obj_push(&c->obj); /* installs the live methods */
     return c;
 }
 
@@ -187,7 +219,50 @@ static void test_sticky_errors(void)
     ccplot_clear_error();
 }
 
+static void test_wrong_self_is_trapped(void)
+{
+    ccplot_clear_error();
+    Counter *p = counter_new(1)->$$;
+    Counter *q = counter_new(2)->$$;
+    CHECK_EQ_INT(q->get(), 2);
+
+    /* p is stored but not current: its methods are traps */
+    Counter *r = p->add(5)->add(1);
+    CHECK(r == &counter_sink);
+    CHECK_EQ_INT(p->value, 1);
+    CHECK_EQ_INT(q->value, 2);          /* q was not silently modified */
+    CHECK(strstr(ccplot_last_error(), "->add() called on a Counter that is not the current one") != NULL);
+    CHECK(strstr(ccplot_last_error(), "$(obj)") != NULL);
+    CHECK_EQ_INT(p->get(), -1);         /* non-chain return: trap value */
+    ccplot_clear_error();
+
+    /* re-binding makes p live and q trapped */
+    CHECK_EQ_INT($(p)->add(5)->get(), 6);
+    q->add(100);
+    CHECK_EQ_INT(q->value, 2);
+    CHECK(ccplot_last_error()[0] != 0);
+    ccplot_clear_error();
+
+    /* freeing the current object makes the one below live again */
+    $(q);
+    cc_obj_release(&q->obj);
+    CHECK_EQ_INT(p->add(1)->get(), 7);
+    CHECK_STR_EQ(ccplot_last_error(), "");
+    cc_obj_release(&p->obj);
+
+    /* no current object at all: methods return the sink with an error */
+    CHECK(cc_obj_self(&COUNTER) == &counter_sink.obj);
+    CHECK(strstr(ccplot_last_error(), "no current Counter") != NULL);
+    ccplot_clear_error();
+    /* the sink survives release and bind attempts */
+    cc_obj_release(&counter_sink.obj);
+    $(&counter_sink);
+    CHECK(cc_obj_current(&COUNTER) == NULL);
+    CHECK(ccplot_failed(&counter_sink));
+}
+
 TEST_MAIN(TEST_CASE(test_self_stack),
+          TEST_CASE(test_wrong_self_is_trapped),
           TEST_CASE(test_sticky_errors),
           TEST_CASE(test_refcount_and_ephemeral),
           TEST_CASE(test_dollar_macros))

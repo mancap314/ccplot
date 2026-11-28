@@ -19,13 +19,50 @@
 #define CC_THREAD_LOCAL _Thread_local
 #endif
 
-/* Static description of a fluent type. */
+/*
+ * Static description of a fluent type.
+ *
+ * Wrong-object detection: method pointers live in one contiguous block of
+ * the object (methods_offset, methods_size). Only the current object holds
+ * the live table. Every other object holds the trap table, whose functions
+ * record an error and return the type's sink, a permanently failed object
+ * whose methods are all traps. So `p->method()` on a stored but unbound p
+ * is reported ("re-bind it with $(p)") instead of silently acting on another
+ * object. Types without methods leave the table fields 0.
+ */
 typedef struct cc_type {
     const char *name;            /* "Plot", "DataFrame", ... */
     unsigned int magic;          /* non-zero type tag */
     CcObj **(*top)(void);        /* this thread's current-object slot */
     void (*destroy)(CcObj *o);   /* frees the payload and the object */
+    size_t methods_offset;       /* offset of the first method pointer */
+    size_t methods_size;         /* size of the method block */
+    const void *live_methods;    /* table copied into the current object */
+    const void *trap_methods;    /* table copied into the other objects */
+    CcObj *sink;                 /* returned by traps; never destroyed */
 } cc_type;
+
+/*
+ * X-macro helpers. A type lists its trapped methods as
+ *     #define MYTYPE_METHODS(M) M(ret, name, (params), trap_return) ...
+ * and expands:
+ *     MYTYPE_METHODS(CC_METHOD_MEMBER)  in its struct (the method block)
+ *     typedef struct { MYTYPE_METHODS(CC_METHOD_MEMBER) } MyTypeMethods;
+ *     #define M(r, n, p, t) CC_TRAP_FN(MYTYPE, r, n, p, t)   then expand M
+ *     static const MyTypeMethods live = { MYTYPE_METHODS(CC_LIVE_ENTRY) };
+ *     static const MyTypeMethods trap = { MYTYPE_METHODS(CC_TRAP_ENTRY) };
+ * Live implementations are named impl_<name>, traps cc_trap_<name>.
+ */
+#define CC_METHOD_MEMBER(ret, name, params, trapret) ret(*name) params;
+#define CC_LIVE_ENTRY(ret, name, params, trapret) impl_##name,
+#define CC_TRAP_ENTRY(ret, name, params, trapret) cc_trap_##name,
+#define CC_SINK_ENTRY(ret, name, params, trapret) .name = cc_trap_##name,
+#define CC_TRAP_FN(typevar, ret, name, params, trapret)                       \
+    static ret cc_trap_##name params                                           \
+    {                                                                          \
+        cc_obj_trap(&typevar, #name);                                          \
+        return trapret;                                                        \
+    }
 
 /* Defines `static CcObj **<fn>(void)` returning a thread-local slot. */
 #define CC_DEFINE_TOP_SLOT(fn)                                                 \
@@ -44,6 +81,13 @@ void cc_obj_remove(CcObj *o);
 
 /* The current object of type `t`, or NULL. */
 CcObj *cc_obj_current(const cc_type *t);
+
+/* For method implementations: the current object of type `t`, or the sink
+ * (with an error recorded) when there is none. Never NULL if t has a sink. */
+CcObj *cc_obj_self(const cc_type *t);
+
+/* Records the wrong-object error for `method` of type `t` (used by traps). */
+void cc_obj_trap(const cc_type *t, const char *method);
 
 /*
  * Ownership. A new object has refs = 0 and is *ephemeral*: it belongs to the

@@ -375,7 +375,29 @@ static void test_facet_grid(void)
     ccplot_clear_error();
 }
 
+static void test_facet_strips(void)
+{
+    ccplot_clear_error();
+    /* two variables: two stacked strips per panel (label_value, multi_line) */
+    golden_plot("facet_strips_two_vars",
+                ccplot(mpg, aes("displ", "hwy"))->geom_point()->facet_wrap("~ year + drv")->render(600, 420));
+    /* strips under other themes and with theme() overrides */
+    golden_plot("facet_strips_bw",
+                ccplot(mpg, aes("displ", "hwy"))->geom_point()->facet_grid("drv ~ year")->theme_bw()
+                    ->render(480, 400));
+    golden_plot("facet_strips_dark",
+                ccplot(mpg, aes("displ", "hwy"))->geom_point(.colour = "white")
+                    ->facet_wrap("~ drv")->theme_dark()->render(480, 260));
+    golden_plot("facet_strips_custom",
+                ccplot(mpg, aes("displ", "hwy"))->geom_point()->facet_wrap("~ drv")
+                    ->theme_minimal()
+                    ->theme(.strip_text = element_text(.face = "bold", .size = rel(1.1), .hjust = 0),
+                            .strip_background = element_rect(.fill = "grey90", .colour = "NA"))
+                    ->render(480, 260));
+}
+
 TEST_MAIN(TEST_CASE(test_geom_point),
+          TEST_CASE(test_facet_strips),
           TEST_CASE(test_facet_grid),
           TEST_CASE(test_facet_wrap),
           TEST_CASE(test_themes_light_dark_void),

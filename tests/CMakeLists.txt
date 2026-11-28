@@ -34,6 +34,7 @@ ccplot_add_test(test_stat unit/test_stat.c)
 ccplot_add_test(test_position unit/test_position.c)
 ccplot_add_test(test_scale unit/test_scale.c)
 ccplot_add_test(test_theme unit/test_theme.c)
+ccplot_add_test(test_layout unit/test_layout.c)
 
 ccplot_add_test(test_image unit/test_image.c)
 target_link_libraries(test_image PRIVATE ccplot_imgio)

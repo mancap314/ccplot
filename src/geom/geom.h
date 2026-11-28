@@ -85,5 +85,7 @@ const cc_geom *cc_geom_find(const char *name);
 extern const cc_geom CC_GEOM_POINT;
 extern const cc_geom CC_GEOM_PATH;
 extern const cc_geom CC_GEOM_LINE;
+extern const cc_geom CC_GEOM_COL;
+extern const cc_geom CC_GEOM_BAR;
 
 #endif /* CC_GEOM_GEOM_H */

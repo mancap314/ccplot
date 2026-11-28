@@ -59,5 +59,24 @@ static void test_geom_line_path(void)
     df_free(df);
 }
 
+static void test_geom_col_bar(void)
+{
+    ccplot_clear_error();
+    /* geom_bar: counts per class, stacked by drv */
+    golden_plot("geom_bar_mpg",
+                ccplot(mpg, aes("class", .fill = "drv"))->geom_bar()->render(480, 360));
+    /* geom_col: given heights, negative values, continuous x, border */
+    DataFrame *df = df_new()
+        ->col_s("month", (const char *[]){ "Jan", "Feb", "Mar", "Apr", "May", "Jun" }, 6)
+        ->col_d("x", (double[]){ 1, 2, 3, 4, 5, 6 }, 6)
+        ->col_d("balance", (double[]){ 12, -4.5, 7, 15.2, -9, 3 }, 6)->$$;
+    golden_plot("geom_col_balance",
+                ccplot(df, aes("x", "balance"))
+                    ->geom_col(.fill = "skyblue3", .colour = "grey20", .width = 0.6)
+                    ->render(400, 300));
+    df_free(df);
+}
+
 TEST_MAIN(TEST_CASE(test_geom_point),
+          TEST_CASE(test_geom_col_bar),
           TEST_CASE(test_geom_line_path))

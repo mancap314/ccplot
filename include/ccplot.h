@@ -315,7 +315,19 @@ typedef struct {
  * below for the ggplot2-style spellings.
  */
 #define CC_PLOT_METHODS(M)                                                     \
-    M(CcPlot *, keep, (void), CC_PLOT_SINK)
+    M(CcPlot *, keep, (void), CC_PLOT_SINK)                                    \
+    M(CcPlot *, geom_point_, (CcLayerArgs a), CC_PLOT_SINK)                    \
+    M(CcImage *, render, (int width, int height), NULL)                        \
+    M(CcImage *, render_dpi, (int width, int height, double dpi), NULL)
+
+/*
+ * ->render(width, height) draws the plot at 96 dpi and returns a new image
+ * (free it with cc_image_free), or NULL on error (see ccplot_last_error()).
+ * ->render_dpi(width, height, dpi) scales text, points and lines with dpi.
+ * A plot that was not kept (no ->$$) is freed by render, so a one-shot
+ * chain needs no cleanup:
+ *   Image *img = ccplot(mtcars, aes("wt", "mpg"))->geom_point()->render(800, 600);
+ */
 
 struct CcPlot {
     CcObj obj;
@@ -355,6 +367,7 @@ typedef CcDataFrame DataFrame;
 typedef CcPlot Plot;
 #define ccplot(...) cc_ccplot(__VA_ARGS__)
 #define aes(...) CC_ARGS(CcAes, __VA_ARGS__)
+#define geom_point(...) geom_point_(CC_LAYER_ARGS(__VA_ARGS__))
 /* datasets (object-like, as in R: ccplot(mtcars, ...)); define
  * CCPLOT_NO_DATASET_NAMES if these names clash with your own variables */
 #ifndef CCPLOT_NO_DATASET_NAMES

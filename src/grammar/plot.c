@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: MIT */
 #include "grammar/plot.h"
 #include "data/frame.h"
+#include "geom/geom.h"
+#include "layout/render.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -83,6 +85,9 @@ CC_PLOT_METHODS(M)
 #undef M
 
 static CcPlot *impl_keep(void);
+static CcPlot *impl_geom_point_(CcLayerArgs a);
+static CcImage *impl_render(int width, int height);
+static CcImage *impl_render_dpi(int width, int height, double dpi);
 
 typedef struct { CC_PLOT_METHODS(CC_METHOD_MEMBER) } CcPlotMethods;
 static const CcPlotMethods plot_live = { CC_PLOT_METHODS(CC_LIVE_ENTRY) };
@@ -175,3 +180,52 @@ cc_layer *cc_plot_add_layer(CcPlot *p, const struct cc_geom *geom, const struct 
     }
     return l;
 }
+
+/* ------------------------------------------------------------------------ */
+/* Layers                                                                    */
+/* ------------------------------------------------------------------------ */
+
+/* Adds a layer for geom `g` to the current plot. */
+static CcPlot *add_geom(const cc_geom *g, CcLayerArgs a)
+{
+    CcPlot *p = cc_plot_self();
+    if (p == &plot_sink || cc_obj_failed(&p->obj)) return p;
+    const cc_stat *stat = a.stat ? cc_stat_find(a.stat) : g->stat;
+    if (!stat) {
+        cc_obj_fail(&p->obj, "geom_%s(): unknown stat \"%s\"", g->name, a.stat);
+        return p;
+    }
+    const cc_position *pos = a.position ? cc_position_find(a.position) : g->position;
+    if (!pos) {
+        cc_obj_fail(&p->obj, "geom_%s(): unknown position \"%s\"", g->name, a.position);
+        return p;
+    }
+    if (a.data && (!cc_obj_is(&a.data->obj, &CC_DATAFRAME_TYPE) || ccplot_failed(a.data))) {
+        cc_obj_fail(&p->obj, "geom_%s(): invalid or failed layer data", g->name);
+        return p;
+    }
+    cc_plot_add_layer(p, g, stat, pos, &a);
+    return p;
+}
+
+static CcPlot *impl_geom_point_(CcLayerArgs a) { return add_geom(&CC_GEOM_POINT, a); }
+
+/* ------------------------------------------------------------------------ */
+/* Rendering                                                                 */
+/* ------------------------------------------------------------------------ */
+
+static CcImage *impl_render_dpi(int width, int height, double dpi)
+{
+    CcPlot *p = cc_plot_self();
+    if (p == &plot_sink) return NULL;
+    CcImage *img = NULL;
+    if (!cc_obj_failed(&p->obj)) {
+        char err[512];
+        img = cc_plot_render(p->impl_, width, height, dpi, err, sizeof err);
+        if (!img) cc_obj_fail(&p->obj, "%s", err);
+    }
+    cc_obj_consume(&p->obj); /* a one-shot (not kept) plot ends here */
+    return img;
+}
+
+static CcImage *impl_render(int width, int height) { return impl_render_dpi(width, height, 96); }

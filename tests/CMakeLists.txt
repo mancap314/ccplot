@@ -78,3 +78,7 @@ if(TARGET imgdiff)
     set_tests_properties(imgdiff_match imgdiff_within_tol imgdiff_differ
         PROPERTIES FIXTURES_REQUIRED imgcmp_pngs)
 endif()
+
+# Complete plots (golden images)
+ccplot_add_test(test_geoms unit/test_geoms.c)
+target_link_libraries(test_geoms PRIVATE ccplot_golden)

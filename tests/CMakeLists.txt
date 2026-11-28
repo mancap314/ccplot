@@ -23,6 +23,7 @@ target_compile_definitions(ccplot_golden PRIVATE
 
 ccplot_add_test(test_version unit/test_version.c)
 ccplot_add_test(test_chain unit/test_chain.c)
+ccplot_add_test(test_frame unit/test_frame.c)
 
 ccplot_add_test(test_image unit/test_image.c)
 target_link_libraries(test_image PRIVATE ccplot_imgio)

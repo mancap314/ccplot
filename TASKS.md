@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 35 / 136 tasks done. Current phase: Phase 2 (Phases 0–1 complete).
+**Status:** 36 / 136 tasks done. Current phase: Phase 2 (Phases 0–1 complete).
 
 ---
 
@@ -47,7 +47,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [x] Sticky-error mechanism and `ccplot_last_error()`
 - [x] Debug assertion for a wrong current self
 - [x] Designated-initializer argument macro pattern (`geom_x(...)` → `geom_x_((Args){...})`)
-- [ ] `DataFrame`: double, string and factor columns, with NA
+- [x] `DataFrame`: double, string and factor columns, with NA
 - [ ] Data frame builder API (`df_new()->col_d()->col_s()`)
 - [ ] `df_from_csv()` with type inference
 - [ ] Group-by on discrete columns

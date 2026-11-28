@@ -108,6 +108,49 @@ void cc_image_free(CcImage *img);
 int cc_image_save_png(const CcImage *img, const char *path);
 
 /* ------------------------------------------------------------------------ */
+/* Data frames                                                               */
+/* ------------------------------------------------------------------------ */
+
+typedef struct CcDataFrame CcDataFrame;
+
+/* A data frame: a fluent object with typed columns of equal length. */
+struct CcDataFrame {
+    CcObj obj;
+    CcDataFrame *(*bind)(CcDataFrame *self);
+    struct cc_df_impl *impl_; /* private */
+};
+
+typedef enum {
+    CC_COL_NUM = 1,    /* double; NA is NaN (cc_is_na)            */
+    CC_COL_STR = 2,    /* UTF-8 strings; NA is NULL               */
+    CC_COL_FACTOR = 3  /* level codes 0..nlevels-1; NA is -1      */
+} CcColType;
+
+/* Integer NA, as in R (for int input columns). */
+#define CC_NA_INT (-2147483647 - 1)
+
+/* 1 if a numeric value is NA (NaN). */
+int cc_is_na(double v);
+
+/* Shape and column access. Column indices are 0-based. Accessors return
+ * NULL or -1 when the index or type does not match. Returned data is owned
+ * by the data frame. */
+int cc_df_nrow(const CcDataFrame *df);
+int cc_df_ncol(const CcDataFrame *df);
+int cc_df_find(const CcDataFrame *df, const char *name); /* index or -1 */
+const char *cc_df_name(const CcDataFrame *df, int col);
+CcColType cc_df_type(const CcDataFrame *df, int col);   /* 0 if invalid */
+const double *cc_df_num(const CcDataFrame *df, int col);
+const char *const *cc_df_str(const CcDataFrame *df, int col);
+const int *cc_df_codes(const CcDataFrame *df, int col);
+int cc_df_nlevels(const CcDataFrame *df, int col);
+const char *cc_df_level(const CcDataFrame *df, int col, int level);
+const char *cc_df_rowname(const CcDataFrame *df, int row); /* NULL if none */
+
+/* Releases a data frame (also fine for one that was never kept). */
+void cc_df_free(CcDataFrame *df);
+
+/* ------------------------------------------------------------------------ */
 /* Short names (define CCPLOT_NO_SHORT_NAMES to disable)                     */
 /* ------------------------------------------------------------------------ */
 #ifndef CCPLOT_NO_SHORT_NAMES

@@ -350,6 +350,9 @@ typedef struct {
     const char *formula;    /* stat_smooth: "y ~ x", "y ~ poly(x, k)"   */
     int se;                 /* stat_smooth: confidence band (default 1) */
     int fullrange;          /* stat_smooth: predict over the x scale    */
+    const char *direction;  /* geom_step: "hv" (default), "vh", "mid"  */
+    int pad;                /* stat_bin: empty bin at each end (default:
+                             * on for geom_freqpoly only)              */
     int inherit_aes;        /* default 1 */
     int na_rm;
     int show_legend;        /* -1 = default (NA) */
@@ -369,6 +372,7 @@ typedef struct {
                     .bw = CC_NA, .adjust = CC_NA, .n = CC_NA,                  \
                     .bounds = { CC_NA, CC_NA }, .draw_quantiles = { CC_NA },   \
                     .trim = -1, .level = CC_NA, .span = CC_NA, .se = 1,        \
+                    .pad = -1,                                                 \
                     .inherit_aes = 1, .outliers = 1, .show_legend = -1,        \
                     ._cc = 0, __VA_ARGS__ })
 
@@ -576,6 +580,8 @@ typedef struct {
     M(CcPlot *, geom_crossbar_, (CcLayerArgs a), CC_PLOT_SINK)                 \
     M(CcPlot *, geom_segment_, (CcLayerArgs a), CC_PLOT_SINK)                  \
     M(CcPlot *, geom_rect_, (CcLayerArgs a), CC_PLOT_SINK)                     \
+    M(CcPlot *, geom_step_, (CcLayerArgs a), CC_PLOT_SINK)                     \
+    M(CcPlot *, geom_freqpoly_, (CcLayerArgs a), CC_PLOT_SINK)                 \
     M(CcPlot *, labs_, (CcLabsArgs a), CC_PLOT_SINK)                           \
     M(CcPlot *, xlab_, (CcLabelArg a), CC_PLOT_SINK)                           \
     M(CcPlot *, ylab_, (CcLabelArg a), CC_PLOT_SINK)                           \
@@ -666,6 +672,8 @@ typedef CcPlot Plot;
 #define geom_crossbar(...) geom_crossbar_(CC_LAYER_ARGS(__VA_ARGS__))
 #define geom_segment(...) geom_segment_(CC_LAYER_ARGS(__VA_ARGS__))
 #define geom_rect(...) geom_rect_(CC_LAYER_ARGS(__VA_ARGS__))
+#define geom_step(...) geom_step_(CC_LAYER_ARGS(__VA_ARGS__))
+#define geom_freqpoly(...) geom_freqpoly_(CC_LAYER_ARGS(__VA_ARGS__))
 #define labs(...) labs_(CC_ARGS(CcLabsArgs, __VA_ARGS__))
 #define xlab(...) xlab_(CC_ARGS(CcLabelArg, __VA_ARGS__))
 #define ylab(...) ylab_(CC_ARGS(CcLabelArg, __VA_ARGS__))

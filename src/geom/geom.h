@@ -153,5 +153,7 @@ extern const cc_geom CC_GEOM_POINTRANGE;
 extern const cc_geom CC_GEOM_CROSSBAR;
 extern const cc_geom CC_GEOM_SEGMENT;
 extern const cc_geom CC_GEOM_RECT;
+extern const cc_geom CC_GEOM_STEP;
+extern const cc_geom CC_GEOM_FREQPOLY;
 
 #endif /* CC_GEOM_GEOM_H */

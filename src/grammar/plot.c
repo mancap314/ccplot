@@ -26,7 +26,7 @@ static char *dupstr(const char *s)
 #define LAYER_STRINGS(X) X(stat) X(position) X(colour) X(color) X(fill) X(linetype) \
                          X(label) X(fontface) X(closed) X(outlier_colour)         \
                          X(outlier_color) X(outlier_fill) X(kernel) X(bw_rule)    \
-                         X(scale) X(outline_type) X(method) X(formula)
+                         X(scale) X(outline_type) X(method) X(formula) X(direction)
 
 static void layer_params_own(CcLayerArgs *p)
 {
@@ -110,6 +110,8 @@ static CcPlot *impl_geom_pointrange_(CcLayerArgs a);
 static CcPlot *impl_geom_crossbar_(CcLayerArgs a);
 static CcPlot *impl_geom_segment_(CcLayerArgs a);
 static CcPlot *impl_geom_rect_(CcLayerArgs a);
+static CcPlot *impl_geom_step_(CcLayerArgs a);
+static CcPlot *impl_geom_freqpoly_(CcLayerArgs a);
 static CcPlot *impl_labs_(CcLabsArgs a);
 static CcPlot *impl_xlab_(CcLabelArg a);
 static CcPlot *impl_ylab_(CcLabelArg a);
@@ -279,6 +281,12 @@ static CcPlot *impl_geom_pointrange_(CcLayerArgs a) { return add_geom(&CC_GEOM_P
 static CcPlot *impl_geom_crossbar_(CcLayerArgs a) { return add_geom(&CC_GEOM_CROSSBAR, a); }
 static CcPlot *impl_geom_segment_(CcLayerArgs a) { return add_geom(&CC_GEOM_SEGMENT, a); }
 static CcPlot *impl_geom_rect_(CcLayerArgs a) { return add_geom(&CC_GEOM_RECT, a); }
+static CcPlot *impl_geom_step_(CcLayerArgs a) { return add_geom(&CC_GEOM_STEP, a); }
+static CcPlot *impl_geom_freqpoly_(CcLayerArgs a)
+{
+    if (a.pad == -1 && (!a.stat || strcmp(a.stat, "bin") == 0)) a.pad = 1; /* ggplot2: pad = TRUE */
+    return add_geom(&CC_GEOM_FREQPOLY, a);
+}
 
 /* ------------------------------------------------------------------------ */
 /* Rendering                                                                 */

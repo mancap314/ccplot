@@ -93,6 +93,16 @@ static void test_stat_bin(void)
     for (int i = 0; i < 30; i++) x[i] = i;
     make_x(&in, x, 30);
     cc_stat_ctx ctx = { .x_range = { 0, 29 } };
+    /* pad (geom_freqpoly): an empty bin one width beyond each end */
+    cc_layer lp = layer_with(CC_LAYER_ARGS(.pad = 1));
+    REQUIRE(CC_STAT_BIN.compute(&lp, &in, &out, &ctx, err, sizeof err) == 0);
+    CHECK_EQ_INT(out.n, 32);
+    CHECK_NEAR(cc_ldata_num(&out, CC_A_X)[0], -1, 1e-12);
+    CHECK_NEAR(cc_ldata_num(&out, CC_A_X)[31], 30, 1e-12);
+    CHECK_NEAR(cc_ldata_extra(&out, "count")[0], 0, 0);
+    CHECK_NEAR(cc_ldata_extra(&out, "count")[1], 1, 0);
+    CHECK_NEAR(cc_ldata_extra(&out, "count")[31], 0, 0);
+    cc_ldata_free(&out);
     REQUIRE(CC_STAT_BIN.compute(&l, &in, &out, &ctx, err, sizeof err) == 0);
     CHECK_EQ_INT(out.n, 30);
     int ones = 1;

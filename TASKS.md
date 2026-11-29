@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 101 / 142 tasks done. Current phase: Phase 6 (Phases 0–5 complete; v0.1.0 MVP tagged).
+**Status:** 102 / 141 tasks done. Current phase: Phase 6 (Phases 0–5 complete; v0.1.0 MVP tagged).
 
 ---
 
@@ -121,11 +121,10 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [x] `geom_errorbar`, `geom_pointrange`, `geom_linerange`, `geom_crossbar`
 - [x] `geom_segment`, `geom_rect`
 - [ ] `geom_tile`, `geom_raster`
-- [ ] `geom_step`
+- [x] `geom_step`, `geom_freqpoly`
 - [ ] `geom_label`
 - [ ] `geom_rug`
 - [ ] `geom_jitter`
-- [ ] `geom_freqpoly`
 - [ ] `geom_contour` (marching squares)
 - [ ] `geom_density_2d`
 - [ ] `geom_hex`, `geom_bin_2d`

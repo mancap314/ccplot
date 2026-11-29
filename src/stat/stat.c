@@ -282,7 +282,8 @@ static int bin_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, const 
     }
     free(d);
 
-    res->n = nbin;
+    int pad = p->pad == 1; /* geom_freqpoly: an empty bin at each end */
+    res->n = nbin + 2 * pad;
     double *rx = cc_ldata_set_num(res, CC_A_X);
     double *xmin = cc_ldata_set_num(res, CC_A_XMIN);
     double *xmax = cc_ldata_set_num(res, CC_A_XMAX);
@@ -295,6 +296,8 @@ static int bin_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, const 
         free(fz);
         goto oom;
     }
+    /* the real bins start after the leading pad row */
+    rx += pad, xmin += pad, xmax += pad, cnt += pad, dens += pad, ncnt += pad, nden += pad, wd += pad;
     const double *w = cc_ldata_num(g, CC_A_WEIGHT);
     for (int i = 0; i < g->n; i++) {
         double v = x[i];
@@ -328,6 +331,19 @@ static int bin_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, const 
     for (int k = 0; k < nbin; k++) {
         ncnt[k] = maxc > 0 ? cnt[k] / maxc : 0;
         nden[k] = maxd > 0 ? dens[k] / maxd : 0;
+    }
+    if (pad) { /* zero-count bins one width beyond each end */
+        int e[2] = { -1, nbin };
+        double pw[2] = { wd[0], wd[nbin - 1] };
+        double c0[2] = { rx[0] - pw[0], rx[nbin - 1] + pw[1] };
+        for (int k = 0; k < 2; k++) {
+            int j = e[k];
+            rx[j] = c0[k];
+            wd[j] = pw[k];
+            xmin[j] = c0[k] - pw[k] / 2;
+            xmax[j] = c0[k] + pw[k] / 2;
+            cnt[j] = dens[j] = ncnt[j] = nden[j] = 0;
+        }
     }
     free(fz);
     free(br);

@@ -702,7 +702,27 @@ static void test_geom_segment_rect(void)
     df_free(series);
 }
 
+static void test_geom_step_freqpoly(void)
+{
+    ccplot_clear_error();
+    /* the three step directions over the same points */
+    double sx[8] = { 1, 2, 3, 4, 5, 6, 7, 8 }, sy[8] = { 2, 5, 3, 6, 4, 7, 5, 8 };
+    DataFrame *df = df_new()->col_d("x", sx, 8)->col_d("y", sy, 8)->$$;
+    golden_plot("geom_step",
+                ccplot(df, aes("x", "y"))
+                    ->geom_point()
+                    ->geom_step(.colour = "firebrick")
+                    ->geom_step(.direction = "vh", .colour = "steelblue", .linetype = "dashed")
+                    ->geom_step(.direction = "mid", .colour = "darkgreen", .linewidth = 1)
+                    ->render(420, 300));
+    df_free(df);
+    /* ggplot(mpg, aes(hwy, colour = drv)) + geom_freqpoly(binwidth = 2) */
+    golden_plot("geom_freqpoly",
+                ccplot(mpg, aes("hwy", .colour = "drv"))->geom_freqpoly(.binwidth = 2)->render(480, 320));
+}
+
 TEST_MAIN(TEST_CASE(test_geom_point),
+          TEST_CASE(test_geom_step_freqpoly),
           TEST_CASE(test_geom_segment_rect),
           TEST_CASE(test_geom_ranges),
           TEST_CASE(test_geom_smooth),

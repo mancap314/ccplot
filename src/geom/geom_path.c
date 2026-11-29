@@ -132,3 +132,93 @@ const cc_geom CC_GEOM_LINE = {
     .draw_key = cc_draw_key_path,
     .def = PATH_DEFAULTS, .aes_used = CC_AES_USED_PATH,
 };
+
+/* ------------------------------------------------------------------------ */
+/* geom_step (ggplot2's GeomStep and stairstep())                            */
+/* ------------------------------------------------------------------------ */
+
+typedef struct {
+    int row;
+    double x;
+} step_rec;
+
+static int cmp_step(const void *a, const void *b)
+{
+    const step_rec *p = a, *q = b;
+    if (p->x != q->x) return p->x < q->x ? -1 : 1;
+    return p->row - q->row;
+}
+
+static void draw_step(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer *l)
+{
+    const double *x = cc_ldata_num(d, CC_A_X), *y = cc_ldata_num(d, CC_A_Y);
+    if (!x || !y || d->n == 0) return;
+    const char *dir = l->params.direction ? l->params.direction : "hv";
+    int mid = strcmp(dir, "mid") == 0, vh = strcmp(dir, "vh") == 0;
+    step_rec *r = malloc((size_t)d->n * sizeof *r);
+    double *px = malloc((size_t)d->n * 2 * sizeof *px), *py = malloc((size_t)d->n * 2 * sizeof *py);
+    if (!r || !px || !py) goto done;
+    for (int g = 0; g < d->ngroups; g++) {
+        int n = 0;
+        for (int i = 0; i < d->n; i++)
+            if (d->group[i] == g) r[n].row = i, r[n].x = x[i], n++;
+        if (n < 2) continue; /* stairstep() drops single rows */
+        qsort(r, (size_t)n, sizeof *r, cmp_step);
+        int m = 0;
+#define X_(k) cc_map_x(c, x[r[k].row])
+#define Y_(k) cc_map_y(c, y[r[k].row])
+        if (mid) { /* x: first, midpoints (each twice), last; y: each twice */
+            px[m] = X_(0), py[m] = Y_(0), m++;
+            for (int k = 0; k + 1 < n; k++) {
+                double xm = cc_map_x(c, x[r[k].row] + (x[r[k + 1].row] - x[r[k].row]) / 2);
+                px[m] = xm, py[m] = Y_(k), m++;
+                px[m] = xm, py[m] = Y_(k + 1), m++;
+            }
+            px[m] = X_(n - 1), py[m] = Y_(n - 1), m++;
+        } else {
+            for (int k = 0; k < n; k++) {
+                if (k > 0) { /* the corner */
+                    px[m] = vh ? X_(k - 1) : X_(k);
+                    py[m] = vh ? Y_(k) : Y_(k - 1);
+                    m++;
+                }
+                px[m] = X_(k), py[m] = Y_(k), m++;
+            }
+        }
+#undef X_
+#undef Y_
+        int r0 = r[0].row;
+        cc_rgba col = cc_with_alpha(cc_geom_colour(d, l, r0), cc_geom_alpha(d, l, r0));
+        cc_draw_polyline(c->cv, px, py, m, col, cc_lwd_px(c, cc_geom_linewidth(d, l, r0) * CC_PT),
+                         cc_geom_linetype(d, l, r0), 0);
+    }
+done:
+    free(r);
+    free(px);
+    free(py);
+}
+
+const cc_geom CC_GEOM_STEP = {
+    .name = "step",
+    .stat = &CC_STAT_IDENTITY,
+    .position = &CC_POS_IDENTITY,
+    .required = { CC_A_X, CC_A_Y },
+    .nrequired = 2,
+    .draw = draw_step,
+    .draw_key = cc_draw_key_path,
+    .def = PATH_DEFAULTS,
+    .aes_used = CC_AES_USED_PATH,
+};
+
+/* geom_freqpoly: stat_bin counts joined by a path (pad = TRUE) */
+const cc_geom CC_GEOM_FREQPOLY = {
+    .name = "freqpoly",
+    .stat = &CC_STAT_BIN,
+    .position = &CC_POS_IDENTITY,
+    .required = { CC_A_X, CC_A_Y },
+    .nrequired = 2,
+    .draw = draw_path,
+    .draw_key = cc_draw_key_path,
+    .def = PATH_DEFAULTS,
+    .aes_used = CC_AES_USED_PATH,
+};

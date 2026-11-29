@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 129 / 153 tasks done. Current phase: Phase 9 (Phases 0–8 complete; v0.1.0 MVP tagged).
+**Status:** 130 / 153 tasks done. Current phase: Phase 9 (Phases 0–8 complete; v0.1.0 MVP tagged).
 
 ---
 
@@ -152,7 +152,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [x] `coord_radial` (ggplot2 3.5+: axis guides, inner radius, partial arcs)
 
 ## Phase 9 — Aesthetic expressions
-- [ ] Expression tokenizer and parser
+- [x] Expression tokenizer and parser
 - [ ] Evaluator: arithmetic and comparisons
 - [ ] Functions: `log`, `sqrt`, `exp`, `abs`, `factor`, `cut_width`
 - [ ] String literals, plus migrating the `factor()` special case to the parser

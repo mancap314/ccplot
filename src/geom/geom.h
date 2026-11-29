@@ -144,5 +144,6 @@ extern const cc_geom CC_GEOM_ABLINE;
 extern const cc_geom CC_GEOM_BOXPLOT;
 extern const cc_geom CC_GEOM_DENSITY;
 extern const cc_geom CC_GEOM_VIOLIN;
+extern const cc_geom CC_GEOM_RIBBON;
 
 #endif /* CC_GEOM_GEOM_H */

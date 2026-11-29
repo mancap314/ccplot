@@ -555,7 +555,53 @@ static void test_geom_violin(void)
                     ->render(560, 340));
 }
 
+static void test_geom_ribbon(void)
+{
+    ccplot_clear_error();
+    double x[40], y[40], lo[40], hi[40];
+    for (int i = 0; i < 40; i++) {
+        x[i] = 1960 + i;
+        y[i] = 580 + 1.5 * sin(i / 4.0) - 0.04 * i;
+        lo[i] = y[i] - 0.8;
+        hi[i] = y[i] + 0.8;
+    }
+    DataFrame *df = df_new()->col_d("year", x, 40)->col_d("level", y, 40)->col_d("lo", lo, 40)
+                        ->col_d("hi", hi, 40)->$$;
+    /* a band under a line (ggplot2's huron example) */
+    golden_plot("geom_ribbon_band",
+                ccplot(df, aes("year"))
+                    ->geom_ribbon(aes(.ymin = "lo", .ymax = "hi"), .fill = "grey70")
+                    ->geom_line(aes(.y = "level"))
+                    ->render(480, 300));
+    df_free(df);
+    /* one layer per outline type (top to bottom: both, upper, lower,
+     * full); an NA splits the top ribbon in two */
+    const char *types[4] = { "both", "upper", "lower", "full" };
+    const char *fills[4] = { "salmon", "plum", "turquoise", "yellowgreen" };
+    DataFrame *parts[4];
+    Plot *p = ccplot(NULL, aes("x", .ymin = "lo", .ymax = "hi"))->$$;
+    for (int t = 0; t < 4; t++) {
+        double gx[6], g0[6], g1[6];
+        for (int k = 0; k < 6; k++) {
+            gx[k] = k;
+            g0[k] = 4 * (3 - t) + (k == 3 && t == 0 ? NAN : 0.3 * k);
+            g1[k] = g0[k] + 2 + 0.2 * (k % 2);
+        }
+        parts[t] = df_new()->col_d("x", gx, 6)->col_d("lo", g0, 6)->col_d("hi", g1, 6)->$$;
+        $(p)->geom_ribbon(.data = parts[t], .outline_type = types[t], .colour = "black",
+                          .fill = fills[t], .linewidth = 0.8);
+    }
+    golden_plot("geom_ribbon_outlines", $(p)->render(360, 320));
+    ccplot_free(p);
+    for (int t = 0; t < 4; t++) df_free(parts[t]);
+    /* errors */
+    CHECK(ccplot(mtcars, aes("wt"))->geom_ribbon()->render(100, 100) == NULL);
+    CHECK(strstr(ccplot_last_error(), "either ymin or ymax must be given") != NULL);
+    ccplot_clear_error();
+}
+
 TEST_MAIN(TEST_CASE(test_geom_point),
+          TEST_CASE(test_geom_ribbon),
           TEST_CASE(test_geom_violin),
           TEST_CASE(test_geom_density),
           TEST_CASE(test_geom_boxplot),

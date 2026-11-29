@@ -341,6 +341,8 @@ typedef struct {
     int trim;               /* density: data range only (default: 0 for
                              * stat_density, 1 for violins)            */
     const char *scale;      /* stat_ydensity: "area", "count", "width" */
+    const char *outline_type; /* ribbon/area/density: "both", "upper",
+                               * "lower" or "full"                     */
     int inherit_aes;        /* default 1 */
     int na_rm;
     int show_legend;        /* -1 = default (NA) */
@@ -559,6 +561,7 @@ typedef struct {
     M(CcPlot *, geom_boxplot_, (CcLayerArgs a), CC_PLOT_SINK)                  \
     M(CcPlot *, geom_density_, (CcLayerArgs a), CC_PLOT_SINK)                  \
     M(CcPlot *, geom_violin_, (CcLayerArgs a), CC_PLOT_SINK)                   \
+    M(CcPlot *, geom_ribbon_, (CcLayerArgs a), CC_PLOT_SINK)                   \
     M(CcPlot *, labs_, (CcLabsArgs a), CC_PLOT_SINK)                           \
     M(CcPlot *, xlab_, (CcLabelArg a), CC_PLOT_SINK)                           \
     M(CcPlot *, ylab_, (CcLabelArg a), CC_PLOT_SINK)                           \
@@ -641,6 +644,7 @@ typedef CcPlot Plot;
 #define geom_boxplot(...) geom_boxplot_(CC_LAYER_ARGS(__VA_ARGS__))
 #define geom_density(...) geom_density_(CC_LAYER_ARGS(__VA_ARGS__))
 #define geom_violin(...) geom_violin_(CC_LAYER_ARGS(__VA_ARGS__))
+#define geom_ribbon(...) geom_ribbon_(CC_LAYER_ARGS(__VA_ARGS__))
 #define labs(...) labs_(CC_ARGS(CcLabsArgs, __VA_ARGS__))
 #define xlab(...) xlab_(CC_ARGS(CcLabelArg, __VA_ARGS__))
 #define ylab(...) ylab_(CC_ARGS(CcLabelArg, __VA_ARGS__))

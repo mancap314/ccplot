@@ -117,11 +117,12 @@ int cc_lm_poly(const double *x, const double *y, const double *w, int n, int deg
                int nout, double *fit, double *se);
 
 /*
- * loess(y ~ x, span, degree, weights = w) evaluated directly at xs (R's
- * surface = "direct"): tricube-weighted local polynomials over the
- * floor(n * span) nearest points. With se != NULL also the standard
- * errors of the fit and, in *df, the residual degrees of freedom
- * delta1^2 / delta2 for the t quantile. 0, or -1 if no fit.
+ * loess(y ~ x, span, degree, weights = w) as R computes it by default
+ * (surface = "interpolate", statistics = "approximate"; see loess.c),
+ * predicted at xs (NaN outside the data range, as predict.loess). With
+ * se != NULL also the standard errors and, in *df, the residual degrees
+ * of freedom one.delta^2 / two.delta for the t quantile. 0, or -1 if no
+ * fit.
  */
 int cc_loess(const double *x, const double *y, const double *w, int n, double span, int degree,
              const double *xs, int nout, double *fit, double *se, double *df);

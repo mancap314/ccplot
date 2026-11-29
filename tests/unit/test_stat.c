@@ -505,6 +505,54 @@ static void test_stat_smooth(void)
         CHECK_NEAR(qse[k], 0, 1e-6);
     }
     CHECK(qdf > 3 && qdf < 30);
+    /* R 4.6.2: predict(loess(y ~ x, ...), data.frame(x = at), se = TRUE)
+     * with the default interpolation and approximate statistics */
+    {
+        static const struct {
+            double span;
+            int degree, nat;
+            double at[5], fit[5], se[5], df;
+        } ref[] = {
+            { 0.75, 2, 5, /* mtcars wt -> mpg */
+              { 1.6, 2.5, 3.3, 4.2, 5.3 },
+              { 31.38066827549569, 22.979005135458706, 18.908454541437695, 14.629513009794735,
+                11.937718192909518 },
+              { 1.584567140520182, 1.0519120634926264, 0.81736109733320061, 1.6773763432875672,
+                1.4924779057589002 },
+              26.329762750271172 },
+            { 0.5, 1, 3, /* mtcars, degree 1, span 0.5 */
+              { 1.6, 3.3, 5.3 },
+              { 31.706484602934033, 19.197161310567171, 11.986322159397195 },
+              { 1.3904047902443979, 0.77466268490982171, 1.4692562959587667 },
+              26.029883607768586 },
+        };
+        for (size_t r = 0; r < sizeof ref / sizeof *ref; r++) {
+            double f[5], s[5], d = 0;
+            REQUIRE(cc_loess(wt, v, w, n, ref[r].span, ref[r].degree, ref[r].at, ref[r].nat, f, s, &d) == 0);
+            for (int k = 0; k < ref[r].nat; k++) {
+                CHECK_NEAR(f[k], ref[r].fit[k], 1e-10);
+                CHECK_NEAR(s[k], ref[r].se[k], 1e-10);
+            }
+            CHECK_NEAR(d, ref[r].df, 1e-9);
+        }
+        /* mpg displ -> hwy: heavy ties (234 points, 35 distinct x) */
+        DataFrame *m = mpg->$$;
+        const double *dx = cc_df_num(m, cc_df_find(m, "displ")), *hy = cc_df_num(m, cc_df_find(m, "hwy"));
+        double at[4] = { 1.8, 3, 4.5, 6.5 }, f[4], s[4], d = 0;
+        const double rf[4] = { 31.428964781948522, 24.224031335711306, 18.019563360477033, 21.081208249208707 };
+        const double rs[4] = { 0.54625368576871136, 0.43228728301130548, 0.42091520053300097, 1.235402994311886 };
+        REQUIRE(cc_loess(dx, hy, NULL, 234, 0.75, 2, at, 4, f, s, &d) == 0);
+        for (int k = 0; k < 4; k++) {
+            CHECK_NEAR(f[k], rf[k], 1e-10);
+            CHECK_NEAR(s[k], rs[k], 1e-10);
+        }
+        CHECK_NEAR(d, 228.92275689995677, 1e-9);
+        /* outside the data range: NA, as predict.loess */
+        double out_at[2] = { 1.5, 7.5 };
+        REQUIRE(cc_loess(dx, hy, NULL, 234, 0.75, 2, out_at, 2, f, s, &d) == 0);
+        CHECK(f[0] != f[0] && f[1] != f[1] && s[0] != s[0]);
+        df_free(m);
+    }
     /* on mtcars: a band from qt(0.975, df) * se, df between 3 and n */
     l = layer_with(CC_LAYER_ARGS(.method = "loess"));
     REQUIRE(CC_STAT_SMOOTH.compute(&l, &in, &out, &ctx, err, sizeof err) == 0);

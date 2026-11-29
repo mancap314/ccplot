@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "data/frame.h"
+#include "data/datetime.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -58,6 +59,8 @@ static CcDataFrame *impl_keep(void);
 static CcDataFrame *impl_col_d_(CcColNumArgs a);
 static CcDataFrame *impl_col_i_(CcColIntArgs a);
 static CcDataFrame *impl_col_s_(CcColStrArgs a);
+static CcDataFrame *impl_col_date_(CcColStrArgs a);
+static CcDataFrame *impl_col_datetime_(CcColStrArgs a);
 static CcDataFrame *impl_col_f_(CcColFactorArgs a);
 static CcDataFrame *impl_rownames_(CcRownamesArgs a);
 
@@ -141,7 +144,7 @@ CcColType cc_df_type(const CcDataFrame *df, int j)
 const double *cc_df_num(const CcDataFrame *df, int j)
 {
     const cc_column *c = col_at(df, j);
-    return c && c->type == CC_COL_NUM ? c->num : NULL;
+    return c && (c->type == CC_COL_NUM || c->type == CC_COL_DATE || c->type == CC_COL_DATETIME) ? c->num : NULL;
 }
 
 const char *const *cc_df_str(const CcDataFrame *df, int j)
@@ -293,6 +296,19 @@ int cc_df_add_num(CcDataFrame *df, const char *name, const double *v, int n)
     c->type = CC_COL_NUM;
     c->num = malloc(alloc_count(n) * sizeof(double));
     if (!c->num) return oom(df, c, n, "col_d");
+    for (int i = 0; i < n; i++) c->num[i] = v[i];
+    commit(df, n);
+    return 0;
+}
+
+int cc_df_add_time(CcDataFrame *df, const char *name, const double *v, int n, CcColType type)
+{
+    const char *fn = type == CC_COL_DATE ? "col_date" : "col_datetime";
+    cc_column *c = prepare(df, fn, name, n, v);
+    if (!c) return -1;
+    c->type = type;
+    c->num = malloc(alloc_count(n) * sizeof(double));
+    if (!c->num) return oom(df, c, n, fn);
     for (int i = 0; i < n; i++) c->num[i] = v[i];
     commit(df, n);
     return 0;
@@ -456,6 +472,41 @@ static CcDataFrame *impl_col_s_(CcColStrArgs a)
     if (df != &df_sink) cc_df_add_str(df, a.name, a.values, a.n);
     return df;
 }
+
+/* col_date() / col_datetime(): ISO 8601 strings (NULL = NA). */
+static CcDataFrame *add_time_strings(CcColStrArgs a, CcColType type)
+{
+    CcDataFrame *df = self_df();
+    if (df == &df_sink) return df;
+    const char *fn = type == CC_COL_DATE ? "col_date" : "col_datetime";
+    if (a.n < 0 || (a.n > 0 && !a.values)) {
+        cc_df_add_time(df, a.name, NULL, a.n, type); /* reports the error */
+        return df;
+    }
+    double *v = malloc(alloc_count(a.n) * sizeof *v);
+    if (!v) {
+        cc_obj_fail(&df->obj, "%s(): out of memory", fn);
+        return df;
+    }
+    for (int i = 0; i < a.n; i++) {
+        v[i] = NAN;
+        if (!a.values[i]) continue;
+        int ok = type == CC_COL_DATE ? cc_parse_date(a.values[i], &v[i]) : cc_parse_datetime(a.values[i], &v[i]);
+        if (!ok && type == CC_COL_DATETIME && cc_parse_date(a.values[i], &v[i])) v[i] *= 86400, ok = 1;
+        if (!ok) {
+            cc_obj_fail(&df->obj, "%s(\"%s\"): cannot parse \"%s\" (expected %s)", fn, a.name ? a.name : "",
+                        a.values[i], type == CC_COL_DATE ? "YYYY-MM-DD" : "YYYY-MM-DD HH:MM:SS");
+            free(v);
+            return df;
+        }
+    }
+    cc_df_add_time(df, a.name, v, a.n, type);
+    free(v);
+    return df;
+}
+
+static CcDataFrame *impl_col_date_(CcColStrArgs a) { return add_time_strings(a, CC_COL_DATE); }
+static CcDataFrame *impl_col_datetime_(CcColStrArgs a) { return add_time_strings(a, CC_COL_DATETIME); }
 
 static CcDataFrame *impl_col_f_(CcColFactorArgs a)
 {

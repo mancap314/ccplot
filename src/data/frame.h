@@ -11,7 +11,7 @@
 typedef struct cc_column {
     char *name;
     CcColType type;
-    double *num;    /* CC_COL_NUM */
+    double *num;    /* CC_COL_NUM, CC_COL_DATE (days), CC_COL_DATETIME (s) */
     char **str;     /* CC_COL_STR */
     int *codes;     /* CC_COL_FACTOR */
     char **levels;  /* CC_COL_FACTOR */
@@ -41,6 +41,8 @@ CcDataFrame *cc_df_alloc(void);
  */
 int cc_df_add_num(CcDataFrame *df, const char *name, const double *v, int n);
 int cc_df_add_str(CcDataFrame *df, const char *name, const char *const *v, int n);
+/* Date (days) or date-time (seconds, UTC) columns from numbers. */
+int cc_df_add_time(CcDataFrame *df, const char *name, const double *v, int n, CcColType type);
 int cc_df_add_factor(CcDataFrame *df, const char *name, const char *const *v, int n,
                      const char *const *levels, int nlevels);
 int cc_df_add_codes(CcDataFrame *df, const char *name, const int *codes, int n,

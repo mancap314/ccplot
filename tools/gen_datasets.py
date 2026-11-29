@@ -7,6 +7,8 @@ Sources:
   mtcars.csv, iris.csv  R 'datasets' package (via the Rdatasets CSV mirror,
                         https://github.com/vincentarelbundock/Rdatasets)
   mpg.csv               ggplot2 data-raw/mpg.csv (https://github.com/tidyverse/ggplot2)
+  economics.csv         ggplot2::economics (MIT; US economic time series from the
+                        Federal Reserve Bank of St. Louis FRED database)
 Numbers are copied verbatim from the CSV text (no float re-formatting).
 """
 import csv
@@ -18,8 +20,9 @@ SPECS = {
     "mtcars": ("mtcars.csv", True, {}),
     "iris": ("iris.csv", True, {"Species": "factor:setosa,versicolor,virginica"}),
     "mpg": ("mpg.csv", False, {}),
+    "economics": ("economics.csv", False, {"date": "date"}),
 }
-EXPECT = {"mtcars": (32, 11), "iris": (150, 5), "mpg": (234, 11)}
+EXPECT = {"mtcars": (32, 11), "iris": (150, 5), "mpg": (234, 11), "economics": (574, 6)}
 
 
 def c_str(s):
@@ -44,6 +47,7 @@ def main(src):
         " *                 Henderson & Velleman 1981 / Motor Trend 1974;",
         " *                 Anderson 1935 / Fisher 1936)",
         " *   mpg:          ggplot2 (MIT), from US EPA fueleconomy.gov data",
+        " *   economics:    ggplot2 (MIT), from the FRED database (St. Louis Fed)",
         " */",
         '#include "data/datasets.h"',
         "",
@@ -64,7 +68,13 @@ def main(src):
             vals = [r[j] for r in data]
             kind = kinds.get(cname) or ("num" if all(is_num(v) for v in vals) else "str")
             sym = f"{name}_{j}"
-            if kind == "num":
+            if kind == "date":  # ISO dates -> days since 1970-01-01
+                import datetime
+                epoch = datetime.date(1970, 1, 1)
+                body = ", ".join("NAN" if v == "NA" else str((datetime.date.fromisoformat(v) - epoch).days) for v in vals)
+                out.append(f"static const double {sym}[{nrow}] = {{ {body} }};")
+                cols.append(f'{{ {c_str(cname)}, CC_DS_DATE, {sym}, NULL, NULL, 0 }}')
+            elif kind == "num":
                 body = ", ".join("NAN" if v == "NA" else v for v in vals)
                 out.append(f"static const double {sym}[{nrow}] = {{ {body} }};")
                 cols.append(f'{{ {c_str(cname)}, CC_DS_NUM, {sym}, NULL, NULL, 0 }}')

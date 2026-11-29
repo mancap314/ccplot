@@ -193,6 +193,8 @@ typedef struct { int _cc; const char *const *names; int n; } CcRownamesArgs;
     M(CcDataFrame *, col_d_, (CcColNumArgs a), CC_DF_SINK)                     \
     M(CcDataFrame *, col_i_, (CcColIntArgs a), CC_DF_SINK)                     \
     M(CcDataFrame *, col_s_, (CcColStrArgs a), CC_DF_SINK)                     \
+    M(CcDataFrame *, col_date_, (CcColStrArgs a), CC_DF_SINK)                  \
+    M(CcDataFrame *, col_datetime_, (CcColStrArgs a), CC_DF_SINK)              \
     M(CcDataFrame *, col_f_, (CcColFactorArgs a), CC_DF_SINK)                  \
     M(CcDataFrame *, rownames_, (CcRownamesArgs a), CC_DF_SINK)
 
@@ -210,7 +212,9 @@ CcDataFrame *cc_df_new(void);
 typedef enum {
     CC_COL_NUM = 1,    /* double; NA is NaN (cc_is_na)            */
     CC_COL_STR = 2,    /* UTF-8 strings; NA is NULL               */
-    CC_COL_FACTOR = 3  /* level codes 0..nlevels-1; NA is -1      */
+    CC_COL_FACTOR = 3, /* level codes 0..nlevels-1; NA is -1      */
+    CC_COL_DATE = 4,   /* days since 1970-01-01 (double); NA NaN   */
+    CC_COL_DATETIME = 5 /* seconds since 1970-01-01 UTC; NA NaN    */
 } CcColType;
 
 /* Integer NA, as in R (for int input columns). */
@@ -266,7 +270,9 @@ CcDataFrame *cc_read_csv_(CcCsvArgs a);
  *   "mtcars"  32 x 11, numeric; car names as row names
  *   "iris"    150 x 5; Species is a factor (setosa, versicolor, virginica)
  *   "mpg"     234 x 11 (ggplot2); character and numeric columns
- * Unknown names give a failed data frame. Short names: mtcars, iris, mpg.
+ *   "economics" 574 x 6 (ggplot2); a date column and numeric columns
+ * Unknown names give a failed data frame. Short names: mtcars, iris, mpg,
+ * economics.
  */
 CcDataFrame *cc_dataset(const char *name);
 
@@ -951,6 +957,8 @@ typedef CcDataFrame DataFrame;
 #define col_d(...) col_d_(CC_ARGS(CcColNumArgs, __VA_ARGS__))
 #define col_i(...) col_i_(CC_ARGS(CcColIntArgs, __VA_ARGS__))
 #define col_s(...) col_s_(CC_ARGS(CcColStrArgs, __VA_ARGS__))
+#define col_date(...) col_date_(CC_ARGS(CcColStrArgs, __VA_ARGS__))
+#define col_datetime(...) col_datetime_(CC_ARGS(CcColStrArgs, __VA_ARGS__))
 #define col_f(...) col_f_(CC_ARGS(CcColFactorArgs, __VA_ARGS__))
 #define rownames(...) rownames_(CC_ARGS(CcRownamesArgs, __VA_ARGS__))
 #define read_csv(...) cc_read_csv(__VA_ARGS__)
@@ -1089,6 +1097,7 @@ typedef CcPlot Plot;
 #define mtcars cc_dataset("mtcars")
 #define iris cc_dataset("iris")
 #define mpg cc_dataset("mpg")
+#define economics cc_dataset("economics")
 #endif
 #endif
 

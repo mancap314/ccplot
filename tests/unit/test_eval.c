@@ -97,5 +97,28 @@ static void test_eval_columns(void)
     df_free(df);
 }
 
-TEST_MAIN(TEST_CASE(test_r_number_format),
+static void test_eval_dates(void)
+{
+    DataFrame *df = economics;
+    cc_vec v;
+    char err[128];
+    REQUIRE(cc_eval_aes(df, "date", &v, err, sizeof err) == 0);
+    CHECK_EQ_INT(v.kind, CC_VEC_NUM);
+    CHECK_EQ_INT(v.time_kind, 1);
+    CHECK_NEAR(v.num[0], -915, 0);
+    cc_vec sub;
+    int idx[2] = { 573, 0 };
+    REQUIRE(cc_vec_subset(&sub, &v, idx, 2) == 0);
+    CHECK_EQ_INT(sub.time_kind, 1); /* the tag survives subsetting */
+    cc_vec_free(&sub);
+    cc_vec_free(&v);
+    REQUIRE(cc_eval_aes(df, "factor(date)", &v, err, sizeof err) == 0);
+    CHECK_EQ_INT(v.kind, CC_VEC_DISC);
+    CHECK_STR_EQ(cc_vec_label(&v, 0), "1967-07-01");
+    cc_vec_free(&v);
+    df_free(df);
+}
+
+TEST_MAIN(TEST_CASE(test_eval_dates),
+          TEST_CASE(test_r_number_format),
           TEST_CASE(test_eval_columns))

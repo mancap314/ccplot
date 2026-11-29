@@ -19,6 +19,9 @@ CcDataFrame *cc_dataset(const char *name)
             case CC_DS_STR:
                 cc_df_add_str(df, c->name, c->str, d->nrow);
                 break;
+            case CC_DS_DATE:
+                cc_df_add_time(df, c->name, c->num, d->nrow, CC_COL_DATE);
+                break;
             case CC_DS_FACTOR:
                 cc_df_add_factor(df, c->name, c->str, d->nrow, c->levels, c->nlevels);
                 break;
@@ -28,7 +31,7 @@ CcDataFrame *cc_dataset(const char *name)
         return df;
     }
     CcDataFrame *df = cc_df_alloc();
-    cc_obj_fail(&df->obj, "unknown dataset \"%s\" (available: mtcars, iris, mpg)",
+    cc_obj_fail(&df->obj, "unknown dataset \"%s\" (available: mtcars, iris, mpg, economics)",
                 name ? name : "(null)");
     return df;
 }

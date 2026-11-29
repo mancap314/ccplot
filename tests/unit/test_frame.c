@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "data/frame.h"
+#include "data/datetime.h"
 #include "test.h"
 
 #include <math.h>
@@ -231,7 +232,77 @@ static void test_group_ids(void)
     df_free(big);
 }
 
-TEST_MAIN(TEST_CASE(test_numeric_and_string_columns),
+static void test_dates(void)
+{
+    /* as.numeric(as.Date(...)) in R */
+    const struct {
+        const char *s;
+        double days;
+        const char *fmt;
+    } d[] = {
+        { "1970-01-01", 0, "1970-01-01 Thu Thursday Jan January 001  1" },
+        { "2000-03-01", 11017, "2000-03-01 Wed Wednesday Mar March 061  1" },
+        { "1900-02-28", -25509, "1900-02-28 Wed Wednesday Feb February 059 28" },
+        { "2024-02-29", 19782, "2024-02-29 Thu Thursday Feb February 060 29" },
+        { "1600-12-31", -134775, "1600-12-31 Sun Sunday Dec December 366 31" },
+        { "2100-03-01", 47541, "2100-03-01 Mon Monday Mar March 060  1" },
+    };
+    for (size_t i = 0; i < sizeof d / sizeof *d; i++) {
+        double v = -1;
+        CHECK(cc_parse_date(d[i].s, &v));
+        CHECK_NEAR(v, d[i].days, 0);
+        char buf[96];
+        cc_format_time(v, 0, "%Y-%m-%d %a %A %b %B %j %e", buf, sizeof buf);
+        CHECK_STR_EQ(buf, d[i].fmt);
+        long y;
+        int m, dd;
+        cc_civil_from_days((long)d[i].days, &y, &m, &dd);
+        CHECK_EQ_INT(cc_days_from_civil(y, m, dd), (long)d[i].days);
+    }
+    double v;
+    CHECK(cc_parse_date("2024/02/29", &v) && v == 19782);
+    CHECK(!cc_parse_date("2023-02-29", &v)); /* not a leap year */
+    CHECK(!cc_parse_date("2024-13-01", &v));
+    CHECK(!cc_parse_date("2024-1-01", &v));
+    CHECK(!cc_parse_date("2024-01-01x", &v));
+    /* date-times: as.numeric(as.POSIXct("2024-02-29 13:45:30", tz = "UTC")) */
+    CHECK(cc_parse_datetime("2024-02-29 13:45:30", &v));
+    CHECK_NEAR(v, 1709214330, 0);
+    CHECK(cc_parse_datetime("2024-02-29T13:45:30.25Z", &v));
+    CHECK_NEAR(v, 1709214330.25, 1e-9);
+    CHECK(cc_parse_datetime("2024-02-29 13:45", &v));
+    CHECK_NEAR(v, 1709214300, 0);
+    CHECK(!cc_parse_datetime("2024-02-29", &v));
+    CHECK(!cc_parse_datetime("2024-02-29 25:00", &v));
+    char buf[64];
+    cc_format_time(1709214330, 1, "%H:%M:%S %I %y %F %T", buf, sizeof buf);
+    CHECK_STR_EQ(buf, "13:45:30 01 24 2024-02-29 13:45:30");
+    cc_format_time(-1, 1, "%F %T", buf, sizeof buf); /* before the epoch */
+    CHECK_STR_EQ(buf, "1969-12-31 23:59:59");
+
+    /* columns from ISO strings */
+    ccplot_clear_error();
+    DataFrame *df = df_new()
+                        ->col_date("d", (const char *[]){ "2024-01-15", NULL, "1999-12-31" }, 3)
+                        ->col_datetime("t", (const char *[]){ "2024-01-15 08:30:00", "2024-01-15", NULL }, 3)
+                        ->$$;
+    REQUIRE(!ccplot_failed(df));
+    CHECK_EQ_INT(cc_df_type(df, 0), CC_COL_DATE);
+    CHECK_EQ_INT(cc_df_type(df, 1), CC_COL_DATETIME);
+    CHECK_NEAR(cc_df_num(df, 0)[0], 19737, 0);
+    CHECK(cc_is_na(cc_df_num(df, 0)[1]));
+    CHECK_NEAR(cc_df_num(df, 1)[0], 19737 * 86400.0 + 8.5 * 3600, 0);
+    CHECK_NEAR(cc_df_num(df, 1)[1], 19737 * 86400.0, 0); /* a date alone is midnight */
+    df_free(df);
+    DataFrame *bad = df_new()->col_date("d", (const char *[]){ "15/01/2024" }, 1)->$$;
+    CHECK(ccplot_failed(bad));
+    CHECK(strstr(ccplot_last_error(), "col_date(\"d\"): cannot parse \"15/01/2024\" (expected YYYY-MM-DD)") != NULL);
+    df_free(bad);
+    ccplot_clear_error();
+}
+
+TEST_MAIN(TEST_CASE(test_dates),
+          TEST_CASE(test_numeric_and_string_columns),
           TEST_CASE(test_group_ids),
           TEST_CASE(test_fluent_builder),
           TEST_CASE(test_factor_columns),

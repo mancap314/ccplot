@@ -86,7 +86,22 @@ static void test_unknown_dataset(void)
     ccplot_clear_error();
 }
 
-TEST_MAIN(TEST_CASE(test_mtcars),
+static void test_economics(void)
+{
+    DataFrame *df = economics;
+    REQUIRE(!ccplot_failed(df));
+    CHECK_EQ_INT(cc_df_nrow(df), 574);
+    CHECK_EQ_INT(cc_df_ncol(df), 6);
+    int d = cc_df_find(df, "date");
+    CHECK_EQ_INT(cc_df_type(df, d), CC_COL_DATE);
+    CHECK_NEAR(cc_df_num(df, d)[0], -915, 0);    /* 1967-07-01 */
+    CHECK_NEAR(cc_df_num(df, d)[573], 16526, 0); /* 2015-04-01 */
+    CHECK_NEAR(cc_df_num(df, cc_df_find(df, "unemploy"))[0], 2944, 0);
+    df_free(df);
+}
+
+TEST_MAIN(TEST_CASE(test_economics),
+          TEST_CASE(test_mtcars),
           TEST_CASE(test_iris),
           TEST_CASE(test_mpg),
           TEST_CASE(test_unknown_dataset))

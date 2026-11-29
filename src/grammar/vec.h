@@ -20,6 +20,7 @@ typedef struct {
     int nlevels;
     int is_factor;        /* DISC: level order is meaningful (factor) */
     int mapped_discrete;  /* NUM: discrete positions mapped to 1..k */
+    int time_kind;        /* NUM: 0, 1 = dates (days), 2 = date-times (s) */
 } cc_vec;
 
 void cc_vec_free(cc_vec *v);

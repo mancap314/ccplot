@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "grammar/vec.h"
+#include "data/datetime.h"
 #include "data/frame.h"
 #include "scale/format.h"
 
@@ -54,6 +55,7 @@ int cc_vec_subset(cc_vec *dst, const cc_vec *src, const int *idx, int m)
     dst->kind = src->kind;
     dst->n = m;
     dst->mapped_discrete = src->mapped_discrete;
+    dst->time_kind = src->time_kind;
     if (src->kind == CC_VEC_NUM) {
         dst->num = malloc((size_t)(m > 0 ? m : 1) * sizeof(double));
         if (!dst->num) goto oom;
@@ -89,7 +91,7 @@ static int cmp_double(const void *a, const void *b)
 
 /* Discrete vector from a numeric column: levels are the sorted unique
  * values, labelled like as.character(). */
-static int num_to_disc(const double *v, int n, cc_vec *out)
+static int num_to_disc(const double *v, int n, int time_kind, cc_vec *out)
 {
     double *u = malloc((size_t)(n > 0 ? n : 1) * sizeof *u);
     if (!u) return -1;
@@ -108,8 +110,9 @@ static int num_to_disc(const double *v, int n, cc_vec *out)
     out->code = malloc((size_t)(n > 0 ? n : 1) * sizeof(int));
     if (!out->levels || !out->code) goto oom;
     for (int k = 0; k < w; k++) {
-        char buf[CC_NUMBUF];
-        cc_format_number(u[k], buf);
+        char buf[64];
+        if (time_kind) cc_format_time(u[k], time_kind == 2, time_kind == 2 ? "%Y-%m-%d %H:%M:%S" : "%Y-%m-%d", buf, sizeof buf);
+        else cc_format_number(u[k], buf);
         if (!(out->levels[k] = dupstr(buf))) goto oom;
     }
     for (int i = 0; i < n; i++) {
@@ -212,13 +215,18 @@ int cc_eval_aes(const CcDataFrame *df, const char *expr, cc_vec *out, char *err,
     int n = cc_df_nrow(df), rc = 0;
     switch (cc_df_type(df, j)) {
     case CC_COL_NUM:
+    case CC_COL_DATE:
+    case CC_COL_DATETIME: {
+        int tk = cc_df_type(df, j) == CC_COL_DATE ? 1 : cc_df_type(df, j) == CC_COL_DATETIME ? 2 : 0;
         if (as_factor) {
-            rc = num_to_disc(cc_df_num(df, j), n, out);
+            rc = num_to_disc(cc_df_num(df, j), n, tk, out);
         } else {
             rc = cc_vec_new_num(out, n);
             if (!rc) memcpy(out->num, cc_df_num(df, j), (size_t)n * sizeof(double));
+            out->time_kind = tk;
         }
         break;
+    }
     case CC_COL_STR:
         rc = str_to_disc(cc_df_str(df, j), n, out);
         break;

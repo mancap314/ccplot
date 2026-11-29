@@ -40,7 +40,9 @@ static int column_ranks(const CcDataFrame *df, int col, int n, int *rank)
         for (int i = 0; i < n; i++) rank[i] = codes[i] >= 0 ? codes[i] : nl;
         return 0;
     }
-    case CC_COL_NUM: {
+    case CC_COL_NUM:
+    case CC_COL_DATE:
+    case CC_COL_DATETIME: {
         const double *v = cc_df_num(df, col);
         num_ref *r = malloc((size_t)(n ? n : 1) * sizeof *r);
         if (!r) return -1;

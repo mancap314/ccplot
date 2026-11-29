@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "data/frame.h"
+#include "data/datetime.h"
 
 #include <locale.h>
 #include <math.h>
@@ -279,8 +280,24 @@ CcDataFrame *cc_read_csv_(CcCsvArgs a)
             }
             numeric = parse_number(s, &num[i]);
         }
-        if (numeric) {
+        /* otherwise ISO dates or date-times (as readr guesses them) */
+        int kind = numeric ? CC_COL_NUM : 0;
+        for (int pass = 0; !kind && pass < 2; pass++) {
+            int ok = 1, any = 0;
+            for (int i = 0; i < ndata && ok; i++) {
+                const char *s = t.f[t.rec[first + i] + j];
+                num[i] = NAN;
+                if (is_na_token(s, a.na) || *s == '\0') continue;
+                any = 1;
+                ok = pass == 0 ? cc_parse_date(s, &num[i]) : cc_parse_datetime(s, &num[i]);
+                if (!ok && pass == 1 && cc_parse_date(s, &num[i])) num[i] *= 86400, ok = 1;
+            }
+            if (ok && any) kind = pass == 0 ? CC_COL_DATE : CC_COL_DATETIME;
+        }
+        if (kind == CC_COL_NUM) {
             cc_df_add_num(df, cname, num, ndata);
+        } else if (kind) {
+            cc_df_add_time(df, cname, num, ndata, (CcColType)kind);
         } else {
             for (int i = 0; i < ndata; i++) {
                 const char *s = t.f[t.rec[first + i] + j];

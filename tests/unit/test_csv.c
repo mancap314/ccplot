@@ -136,7 +136,28 @@ static void test_file_and_errors(void)
     ccplot_clear_error();
 }
 
-TEST_MAIN(TEST_CASE(test_types_and_na),
+static void test_date_columns(void)
+{
+    ccplot_clear_error();
+    DataFrame *df = read_csv(.text = "day,when,mixed,num\n"
+                                     "2024-01-15,2024-01-15 08:30:00,2024-01-15,1\n"
+                                     "NA,2024-01-16T12:00:00Z,soon,2\n"
+                                     "1999-12-31,,2024-01-17,3\n");
+    REQUIRE(!ccplot_failed(df));
+    CHECK_EQ_INT(cc_df_type(df, 0), CC_COL_DATE);
+    CHECK_EQ_INT(cc_df_type(df, 1), CC_COL_DATETIME);
+    CHECK_EQ_INT(cc_df_type(df, 2), CC_COL_STR); /* not every value is a date */
+    CHECK_EQ_INT(cc_df_type(df, 3), CC_COL_NUM);
+    CHECK_NEAR(cc_df_num(df, 0)[0], 19737, 0);
+    CHECK(cc_is_na(cc_df_num(df, 0)[1]));
+    CHECK_NEAR(cc_df_num(df, 0)[2], 10956, 0);
+    CHECK_NEAR(cc_df_num(df, 1)[1], 19738 * 86400.0 + 12 * 3600, 0);
+    CHECK(cc_is_na(cc_df_num(df, 1)[2]));
+    df_free(df);
+}
+
+TEST_MAIN(TEST_CASE(test_date_columns),
+          TEST_CASE(test_types_and_na),
           TEST_CASE(test_quoting_and_line_endings),
           TEST_CASE(test_options),
           TEST_CASE(test_file_and_errors))

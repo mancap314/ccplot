@@ -8,12 +8,12 @@
 #include <math.h>
 #include <stddef.h>
 
-enum { CC_DS_NUM, CC_DS_STR, CC_DS_FACTOR };
+enum { CC_DS_NUM, CC_DS_STR, CC_DS_FACTOR, CC_DS_DATE };
 
 typedef struct {
     const char *name;
     int kind;                   /* CC_DS_* */
-    const double *num;          /* CC_DS_NUM */
+    const double *num;          /* CC_DS_NUM, CC_DS_DATE (days) */
     const char *const *str;     /* CC_DS_STR, CC_DS_FACTOR (values) */
     const char *const *levels;  /* CC_DS_FACTOR */
     int nlevels;

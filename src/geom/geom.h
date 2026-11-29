@@ -11,6 +11,7 @@
 #include "raster/canvas.h"
 #include "raster/shapes.h"
 #include "raster/text.h"
+#include "scale/scale.h"
 #include "stat/stat.h"
 
 /* Everything a geom needs to draw into the panel. */
@@ -23,17 +24,52 @@ typedef struct {
     /* Horizontal layer: the geom draws in its own frame (x along the plot's
      * y axis); the canvas transform turns it. See cc_geom_point_px(). */
     int flip;
+    /* coord_trans(): cc_trans of the frame's x and y, applied to data
+     * before mapping (xr, yr are then in transformed units) */
+    int tx, ty;
 } cc_draw_ctx;
+
+/* coord_trans() value: t(v) in the transformed units of `range`;
+ * infinite data, and values the transform sends to infinity, are
+ * squished onto the range ends (ggplot2's squish_infinite). */
+double cc_coord_value(int trans, double v, const double range[2]);
 
 static inline double cc_map_x(const cc_draw_ctx *c, double v)
 {
+    if (c->tx) v = cc_coord_value(c->tx, v, c->xr);
     return c->px0 + (v - c->xr[0]) / (c->xr[1] - c->xr[0]) * (c->px1 - c->px0);
 }
 
 static inline double cc_map_y(const cc_draw_ctx *c, double v)
 {
+    if (c->ty) v = cc_coord_value(c->ty, v, c->yr);
     return c->py1 - (v - c->yr[0]) / (c->yr[1] - c->yr[0]) * (c->py1 - c->py0);
 }
+
+/* Straight data lines stay straight on screen? */
+static inline int cc_coord_linear(const cc_draw_ctx *c) { return !c->tx && !c->ty; }
+
+/*
+ * A device polyline built from data points. In a non-linear coordinate
+ * system every segment is first cut into pieces in data space, as
+ * ggplot2's coord_munch() does (segment_length 0.01 of the panel
+ * diagonal), so straight data lines bend as they should; otherwise the
+ * points are only mapped. NaN coordinates break the line.
+ */
+typedef struct {
+    double *x, *y;
+    int n, cap;
+    double lx, ly, fx, fy; /* last and first data points */
+    int has_last, oom;
+} cc_dline;
+
+void cc_dline_reset(cc_dline *l);
+void cc_dline_add(const cc_draw_ctx *c, cc_dline *l, double x, double y);
+/* Back to the first point (a polygon's closing edge, munched). */
+void cc_dline_close(const cc_draw_ctx *c, cc_dline *l);
+/* Appends the points to `p`: move_to the first, line_to the rest. */
+void cc_dline_to_path(const cc_dline *l, CcPath *p);
+void cc_dline_free(cc_dline *l);
 
 /* A point glyph at device (x, y) in the geom's frame, kept upright in a
  * flipped layer (the frame's reflection is undone around the point). */

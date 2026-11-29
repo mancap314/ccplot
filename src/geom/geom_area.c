@@ -69,16 +69,14 @@ static outline_type outline_of(const cc_layer *l, outline_type dflt)
 
 /* Strokes one edge of a ribbon piece (rows[0..m-1], left to right). */
 static void ribbon_edge(const cc_draw_ctx *c, const double *x, const double *y, const int *rows, int m,
-                        const double *pad, double *ox, double *oy, cc_rgba col, double lw, const char *lt)
+                        const double *pad, cc_dline *dl, cc_rgba col, double lw, const char *lt)
 {
-    int n = 0;
+    cc_dline_reset(dl);
     for (int k = 0; k < m; k++) {
         if (pad && pad[rows[k]] != 0) continue; /* stat_align padding is not outlined */
-        ox[n] = cc_map_x(c, x[rows[k]]);
-        oy[n] = cc_map_y(c, y[rows[k]]);
-        n++;
+        cc_dline_add(c, dl, x[rows[k]], y[rows[k]]);
     }
-    if (n >= 2) cc_draw_polyline(c->cv, ox, oy, n, col, lw, lt, 0);
+    if (dl->n >= 2) cc_draw_polyline(c->cv, dl->x, dl->y, dl->n, col, lw, lt, 0);
 }
 
 /* GeomRibbon$draw_group for every group: a polygon per run of rows without
@@ -91,8 +89,8 @@ static void draw_ribbon_type(const cc_draw_ctx *c, const cc_ldata *d, const cc_l
     const double *pad = cc_ldata_extra(d, "align_padding");
     if (!x || !ymin || !ymax || d->n == 0) return;
     int *rows = malloc((size_t)d->n * sizeof *rows);
-    double *ox = malloc((size_t)d->n * 2 * sizeof *ox), *oy = malloc((size_t)d->n * 2 * sizeof *oy);
-    if (!rows || !ox || !oy) goto done;
+    cc_dline dl = { 0 };
+    if (!rows) goto done;
     CcPath p;
     cc_path_init(&p);
     for (int g = 0; g < d->ngroups; g++) {
@@ -114,13 +112,11 @@ static void draw_ribbon_type(const cc_draw_ctx *c, const cc_ldata *d, const cc_l
             }
             int r0 = rows[0];
             cc_path_reset(&p);
-            for (int k = 0; k < m; k++) {
-                double px = cc_map_x(c, x[rows[k]]), py = cc_map_y(c, ymax[rows[k]]);
-                if (k == 0) cc_path_move_to(&p, px, py);
-                else cc_path_line_to(&p, px, py);
-            }
-            for (int k = m - 1; k >= 0; k--)
-                cc_path_line_to(&p, cc_map_x(c, x[rows[k]]), cc_map_y(c, ymin[rows[k]]));
+            cc_dline_reset(&dl);
+            for (int k = 0; k < m; k++) cc_dline_add(c, &dl, x[rows[k]], ymax[rows[k]]);
+            for (int k = m - 1; k >= 0; k--) cc_dline_add(c, &dl, x[rows[k]], ymin[rows[k]]);
+            cc_dline_close(c, &dl);
+            cc_dline_to_path(&dl, &p);
             cc_path_close(&p);
             double alpha = cc_geom_alpha(d, l, r0);
             cc_rgba fill = cc_with_alpha(cc_geom_fill(d, l, r0), alpha);
@@ -136,9 +132,9 @@ static void draw_ribbon_type(const cc_draw_ctx *c, const cc_ldata *d, const cc_l
                     if (!lt || cc_stroke_set_linetype(&st, lt) != 1) cc_canvas_stroke_path(c->cv, &p, &st, col);
                 } else {
                     if (ot == OUTLINE_BOTH || ot == OUTLINE_UPPER)
-                        ribbon_edge(c, x, ymax, rows, m, pad, ox, oy, col, lw, lt);
+                        ribbon_edge(c, x, ymax, rows, m, pad, &dl, col, lw, lt);
                     if (ot == OUTLINE_BOTH || ot == OUTLINE_LOWER)
-                        ribbon_edge(c, x, ymin, rows, m, pad, ox, oy, col, lw, lt);
+                        ribbon_edge(c, x, ymin, rows, m, pad, &dl, col, lw, lt);
                 }
             }
         }
@@ -146,8 +142,7 @@ static void draw_ribbon_type(const cc_draw_ctx *c, const cc_ldata *d, const cc_l
     cc_path_free(&p);
 done:
     free(rows);
-    free(ox);
-    free(oy);
+    cc_dline_free(&dl);
 }
 
 static void draw_area(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer *l)

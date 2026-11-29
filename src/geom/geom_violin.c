@@ -71,6 +71,7 @@ static void draw_violin(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer 
     while (nq < 8 && l->params.draw_quantiles[nq] > 0 && l->params.draw_quantiles[nq] <= 1) nq++;
     CcPath p;
     cc_path_init(&p);
+    cc_dline dl = { 0 };
     for (int g = 0; g < d->ngroups; g++) {
         int m = 0;
         for (int i = 0; i < d->n; i++)
@@ -86,12 +87,11 @@ static void draw_violin(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer 
         }
         int r0 = r[0].row;
         cc_path_reset(&p);
-        for (int k = 0; k < m; k++) {
-            double px = cc_map_x(c, xl[k]), py = cc_map_y(c, ys[k]);
-            if (k == 0) cc_path_move_to(&p, px, py);
-            else cc_path_line_to(&p, px, py);
-        }
-        for (int k = m - 1; k >= 0; k--) cc_path_line_to(&p, cc_map_x(c, xr[k]), cc_map_y(c, ys[k]));
+        cc_dline_reset(&dl);
+        for (int k = 0; k < m; k++) cc_dline_add(c, &dl, xl[k], ys[k]);
+        for (int k = m - 1; k >= 0; k--) cc_dline_add(c, &dl, xr[k], ys[k]);
+        cc_dline_close(c, &dl);
+        cc_dline_to_path(&dl, &p);
         cc_path_close(&p);
         double alpha = cc_geom_alpha(d, l, r0);
         cc_rgba fill = cc_with_alpha(cc_geom_fill(d, l, r0), alpha);
@@ -120,6 +120,7 @@ static void draw_violin(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer 
             }
         }
     }
+    cc_dline_free(&dl);
     cc_path_free(&p);
 done:
     free(r);

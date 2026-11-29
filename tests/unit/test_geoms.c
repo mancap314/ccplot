@@ -632,6 +632,49 @@ static void test_coord_fixed(void)
     ccplot_clear_error();
 }
 
+static void test_coord_trans(void)
+{
+    ccplot_clear_error();
+    /* the fitted line bends; breaks are the untransformed scale's */
+    golden_plot("coord_trans_loglog",
+                ccplot(mpg, aes("displ", "hwy"))
+                    ->geom_point()
+                    ->geom_smooth(.method = "lm")
+                    ->coord_trans(.x = "log10", .y = "log10")
+                    ->render(480, 360));
+    golden_plot("coord_trans_bars", ccplot(mpg, aes("class"))->geom_bar()->coord_trans(.y = "sqrt")->render(480, 360));
+    /* log(0) is squished onto the panel edge */
+    golden_plot("coord_trans_area",
+                ccplot(economics, aes("date", "unemploy"))
+                    ->geom_area(.fill = "grey70")
+                    ->geom_line()
+                    ->coord_trans(.y = "log10", .ylim = { 2000, 16000 })
+                    ->render(480, 360));
+    DataFrame *sg = df_new()
+                        ->col_d("x", (double[]){ 2 }, 1)
+                        ->col_d("y", (double[]){ 30 }, 1)
+                        ->col_d("xend", (double[]){ 5 }, 1)
+                        ->col_d("yend", (double[]){ 12 }, 1)
+                        ->$$;
+    golden_plot("coord_trans_lines",
+                ccplot(mtcars, aes("wt", "mpg"))
+                    ->geom_point()
+                    ->geom_abline(.intercept = 37, .slope = -5)
+                    ->geom_segment(aes(.x = "x", .y = "y", .xend = "xend", .yend = "yend"), sg, .colour = "red")
+                    ->coord_trans(.x = "sqrt", .y = "reverse")
+                    ->render(480, 360));
+    df_free(sg);
+    golden_plot("coord_trans_limits",
+                ccplot(mtcars, aes("disp", "mpg"))
+                    ->geom_point()
+                    ->coord_trans(.x = "log10", .xlim = { 100, 400 }, .expand = 0)
+                    ->render(480, 360));
+    Image *bad = ccplot(mtcars, aes("wt", "mpg"))->geom_point()->coord_trans(.x = "logit")->render(100, 100);
+    CHECK(bad == NULL);
+    CHECK(strstr(ccplot_last_error(), "coord_trans(): unknown transformation \"logit\"") != NULL);
+    ccplot_clear_error();
+}
+
 static void test_geom_reference_lines(void)
 {
     ccplot_clear_error();
@@ -1319,6 +1362,7 @@ TEST_MAIN(TEST_CASE(test_geom_point),
           TEST_CASE(test_date_scales),
           TEST_CASE(test_coord_flip),
           TEST_CASE(test_coord_fixed),
+          TEST_CASE(test_coord_trans),
           TEST_CASE(test_geom_area),
           TEST_CASE(test_geom_histogram),
           TEST_CASE(test_geom_col_bar),

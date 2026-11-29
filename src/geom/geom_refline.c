@@ -86,6 +86,17 @@ static void draw_abline(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer 
         if (!isfinite(ai) || !isfinite(bi)) continue;
         /* across the x range; the panel clip trims what leaves the panel */
         double x0 = c->xr[0], x1 = c->xr[1];
+        if (!cc_coord_linear(c)) { /* the range in data units; the line bends */
+            if (c->tx) x0 = cc_trans_inverse((cc_trans)c->tx, x0), x1 = cc_trans_inverse((cc_trans)c->tx, x1);
+            cc_dline dl = { 0 };
+            cc_dline_add(c, &dl, x0, ai + bi * x0);
+            cc_dline_add(c, &dl, x1, ai + bi * x1);
+            cc_rgba col = cc_with_alpha(cc_geom_colour(d, l, i), cc_geom_alpha(d, l, i));
+            cc_draw_polyline(c->cv, dl.x, dl.y, dl.n, col, cc_lwd_px(c, cc_geom_linewidth(d, l, i) * CC_PT),
+                             cc_geom_linetype(d, l, i), 0);
+            cc_dline_free(&dl);
+            continue;
+        }
         stroke_line(c, d, l, i, cc_map_x(c, x0), cc_map_y(c, ai + bi * x0), cc_map_x(c, x1),
                     cc_map_y(c, ai + bi * x1));
     }

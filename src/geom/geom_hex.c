@@ -21,14 +21,14 @@ static void draw_hex(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer *l)
     const double hy[6] = { dy, -dy, -2 * dy, -dy, dy, 2 * dy };
     CcPath p;
     cc_path_init(&p);
+    cc_dline dl = { 0 };
     for (int i = 0; i < d->n; i++) {
         if (!isfinite(x[i]) || !isfinite(y[i])) continue;
         cc_path_reset(&p);
-        for (int k = 0; k < 6; k++) {
-            double px = cc_map_x(c, x[i] + hx[k]), py = cc_map_y(c, y[i] + hy[k]);
-            if (k == 0) cc_path_move_to(&p, px, py);
-            else cc_path_line_to(&p, px, py);
-        }
+        cc_dline_reset(&dl);
+        for (int k = 0; k < 6; k++) cc_dline_add(c, &dl, x[i] + hx[k], y[i] + hy[k]);
+        cc_dline_close(c, &dl);
+        cc_dline_to_path(&dl, &p);
         cc_path_close(&p);
         cc_rgba fill = cc_with_alpha(cc_geom_fill(d, l, i), cc_geom_alpha(d, l, i));
         if (fill.a > 0) cc_canvas_fill_path(c->cv, &p, CC_FILL_NONZERO, fill);
@@ -43,6 +43,7 @@ static void draw_hex(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer *l)
         }
     }
     cc_path_free(&p);
+    cc_dline_free(&dl);
 }
 
 const cc_geom CC_GEOM_HEX = {

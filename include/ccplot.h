@@ -701,12 +701,16 @@ typedef struct { int _cc; const char *title, *subtitle; } CcTitleArgs;
  * coord_flip(...) draws x vertically; coord_fixed(.ratio = r, ...) (or
  * coord_equal()) makes one y unit as long as r x units on screen, the
  * panels keeping that shape and the plot centred in the image.
+ * coord_trans(.x = "log10", .y = "sqrt", ...) (coord_transform() in
+ * ggplot2 4.0) transforms positions after the statistics: breaks stay
+ * those of the untransformed scale and straight lines bend.
  */
 typedef struct {
     double xlim[2], ylim[2];
     int expand;
     int _cc;
     double ratio;   /* coord_fixed(): y units per x unit on screen (1) */
+    const char *x, *y; /* coord_trans(): "identity", "log10", "sqrt", "reverse" */
 } CcCoordArgs;
 #define CC_COORD_ARGS(...)                                                     \
     ((CcCoordArgs){ .xlim = { CC_NA, CC_NA }, .ylim = { CC_NA, CC_NA },        \
@@ -930,6 +934,7 @@ typedef struct {
     M(CcPlot *, coord_cartesian_, (CcCoordArgs a), CC_PLOT_SINK)               \
     M(CcPlot *, coord_flip_, (CcCoordArgs a), CC_PLOT_SINK)                    \
     M(CcPlot *, coord_fixed_, (CcCoordArgs a), CC_PLOT_SINK)                   \
+    M(CcPlot *, coord_trans_, (CcCoordArgs a), CC_PLOT_SINK)                   \
     M(CcPlot *, guides_, (CcGuidesArgs a), CC_PLOT_SINK)                       \
     M(CcPlot *, theme_grey_, (CcThemeBaseArgs a), CC_PLOT_SINK)                \
     M(CcPlot *, theme_, (CcThemeArgs a), CC_PLOT_SINK)                         \
@@ -1102,6 +1107,8 @@ typedef CcPlot Plot;
 #define coord_flip(...) coord_flip_(CC_COORD_ARGS(__VA_ARGS__))
 #define coord_fixed(...) coord_fixed_(CC_COORD_ARGS(.ratio = 1, __VA_ARGS__))
 #define coord_equal(...) coord_fixed(__VA_ARGS__)
+#define coord_trans(...) coord_trans_(CC_COORD_ARGS(__VA_ARGS__))
+#define coord_transform(...) coord_trans(__VA_ARGS__)
 #define position_dodge(...) cc_position_dodge(__VA_ARGS__)
 #define position_dodge2(...) cc_position_dodge2(__VA_ARGS__)
 #define position_identity() cc_position_identity()

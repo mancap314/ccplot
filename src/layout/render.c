@@ -356,6 +356,12 @@ CcImage *cc_plot_render(const cc_plot_impl *p, int width, int height, double dpi
         double xs = b.xr[0][1] - b.xr[0][0], ys = b.yr[0][1] - b.yr[0][0];
         if (xs > 0 && ys > 0) g.respect = p->ratio * ys / xs;
     }
+    if (p->ctrans[0] || p->ctrans[1])
+        for (int i = 0; i < p->nlayers; i++)
+            if (p->layers[i].geom == &CC_GEOM_RASTER) {
+                snprintf(err, errsz, "geom_raster() only works with coord_cartesian()");
+                goto done;
+            }
     cc_gt_layout(&g, full);
     int pc0 = c_panel[0], pc1 = c_panel[nc - 1], pr0 = r_panel[0], pr1 = r_panel[nr - 1];
     cc_box pa = cc_gt_cell(&g, pr0, pc0, pr1, pc1); /* the whole panel area */
@@ -383,6 +389,10 @@ CcImage *cc_plot_render(const cc_plot_impl *p, int width, int height, double dpi
         ctx.px0 = panel.x0, ctx.py0 = panel.y0, ctx.px1 = panel.x1, ctx.py1 = panel.y1;
         ctx.xr[0] = hrange[q][0], ctx.xr[1] = hrange[q][1];
         ctx.yr[0] = vrange[q][0], ctx.yr[1] = vrange[q][1];
+        /* coord_trans() of the plot's x and y (continuous scales only) */
+        int tpx = b.xs[sx].kind != CC_SCALE_DISC ? p->ctrans[0] : 0;
+        int tpy = b.ys[sy].kind != CC_SCALE_DISC ? p->ctrans[1] : 0;
+        ctx.tx = flip ? tpy : tpx, ctx.ty = flip ? tpx : tpy;
         cc_draw_rect_el(cv, &r.panel_bg, lw, panel);
         draw_grid(&ctx, &r, hb[q], vb[q], lw);
         cc_canvas_save(cv);
@@ -392,6 +402,7 @@ CcImage *cc_plot_render(const cc_plot_impl *p, int width, int height, double dpi
              * it runs up the panel when that and coord_flip disagree */
             const double *gxr = b.flipped[i] ? b.yr[sy] : b.xr[sx], *gyr = b.flipped[i] ? b.xr[sx] : b.yr[sy];
             cc_draw_ctx f = ctx;
+            f.tx = b.flipped[i] ? tpy : tpx, f.ty = b.flipped[i] ? tpx : tpy;
             if (!(b.flipped[i] ^ flip)) {
                 f.xr[0] = gxr[0], f.xr[1] = gxr[1], f.yr[0] = gyr[0], f.yr[1] = gyr[1];
                 p->layers[i].geom->draw(&f, cc_built_ld(&b, i, q), &p->layers[i]);

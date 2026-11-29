@@ -50,6 +50,7 @@ typedef struct cc_plot_impl {
     int expand;
     int flip;                /* coord_flip(): x on the vertical axis */
     double ratio;            /* coord_fixed(): aspect ratio; 0 = free */
+    int ctrans[2];           /* coord_trans(): cc_trans of x and y */
     /* facets */
     cc_facet_spec facet;
     /* position scales: scale_x_continuous() & co */

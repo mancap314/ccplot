@@ -96,6 +96,88 @@ cc_rgba cc_with_alpha(cc_rgba c, double alpha)
     return c;
 }
 
+double cc_coord_value(int trans, double v, const double range[2])
+{
+    if (isinf(v)) return v < 0 ? range[0] : range[1];
+    double t = cc_trans_apply((cc_trans)trans, v);
+    if (isinf(t)) return t < 0 ? range[0] : range[1];
+    return t;
+}
+
+void cc_dline_reset(cc_dline *l)
+{
+    l->n = 0;
+    l->has_last = 0;
+}
+
+static void dline_push(const cc_draw_ctx *c, cc_dline *l, double x, double y)
+{
+    if (l->n == l->cap) {
+        int cap = l->cap ? 2 * l->cap : 64;
+        double *nx = realloc(l->x, (size_t)cap * sizeof *nx);
+        if (nx) l->x = nx;
+        double *ny = nx ? realloc(l->y, (size_t)cap * sizeof *ny) : NULL;
+        if (ny) l->y = ny;
+        if (!nx || !ny) {
+            l->oom = 1;
+            return;
+        }
+        l->cap = cap;
+    }
+    l->x[l->n] = x == x ? cc_map_x(c, x) : NAN;
+    l->y[l->n] = y == y ? cc_map_y(c, y) : NAN;
+    l->n++;
+}
+
+void cc_dline_add(const cc_draw_ctx *c, cc_dline *l, double x, double y)
+{
+    int ok = isfinite(x) && isfinite(y);
+    if (!cc_coord_linear(c) && l->has_last && ok && x != l->lx && y != l->ly) {
+        /* coord_munch(): floor(dist / 0.01) pieces (at least one), the
+         * distance in transformed units over the panel diagonal. Segments
+         * along an axis stay straight, so only oblique ones are cut. */
+        double tx0 = c->tx ? cc_trans_apply((cc_trans)c->tx, l->lx) : l->lx;
+        double tx1 = c->tx ? cc_trans_apply((cc_trans)c->tx, x) : x;
+        double ty0 = c->ty ? cc_trans_apply((cc_trans)c->ty, l->ly) : l->ly;
+        double ty1 = c->ty ? cc_trans_apply((cc_trans)c->ty, y) : y;
+        double diag = hypot(c->xr[1] - c->xr[0], c->yr[1] - c->yr[0]);
+        double dist = hypot(tx1 - tx0, ty1 - ty0) / diag;
+        double extra = floor(dist / 0.01);
+        if (!(extra >= 1)) extra = 1; /* NaN too */
+        if (extra > 100000) extra = 100000;
+        int k = (int)extra;
+        for (int j = 1; j < k; j++) {
+            double t = (double)j / k;
+            dline_push(c, l, l->lx + t * (x - l->lx), l->ly + t * (y - l->ly));
+        }
+    }
+    if (!l->has_last && ok && (l->n == 0 || !(l->x[l->n - 1] == l->x[l->n - 1]))) l->fx = x, l->fy = y;
+    dline_push(c, l, x, y);
+    l->has_last = ok;
+    l->lx = x, l->ly = y;
+}
+
+void cc_dline_close(const cc_draw_ctx *c, cc_dline *l)
+{
+    if (!cc_coord_linear(c) && l->n > 0 && l->has_last) cc_dline_add(c, l, l->fx, l->fy);
+}
+
+void cc_dline_to_path(const cc_dline *l, CcPath *p)
+{
+    for (int i = 0; i < l->n; i++) {
+        if (i == 0) cc_path_move_to(p, l->x[i], l->y[i]);
+        else cc_path_line_to(p, l->x[i], l->y[i]);
+    }
+}
+
+void cc_dline_free(cc_dline *l)
+{
+    free(l->x);
+    free(l->y);
+    l->x = l->y = NULL;
+    l->n = l->cap = 0;
+}
+
 void cc_draw_polyline(CcCanvas *cv, const double *x, const double *y, int n, cc_rgba col,
                       double lwd_px, const char *linetype, int round_ends)
 {

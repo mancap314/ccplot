@@ -54,8 +54,8 @@ static void draw_smooth(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer 
     if (!x || !y || d->n == 0) return;
     int ribbon = l->params.se && ymin && ymax;
     int *rows = malloc((size_t)d->n * sizeof *rows);
-    double *px = malloc((size_t)d->n * sizeof *px), *py = malloc((size_t)d->n * sizeof *py);
-    if (!rows || !px || !py) goto done;
+    cc_dline dl = { 0 };
+    if (!rows) goto done;
     CcPath p;
     cc_path_init(&p);
     for (int g = 0; g < d->ngroups; g++) {
@@ -66,28 +66,26 @@ static void draw_smooth(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer 
         int r0 = rows[0];
         if (ribbon) { /* the band: fill with alpha, no outline */
             cc_path_reset(&p);
-            for (int k = 0; k < m; k++) {
-                double X = cc_map_x(c, x[rows[k]]), Y = cc_map_y(c, ymax[rows[k]]);
-                if (k == 0) cc_path_move_to(&p, X, Y);
-                else cc_path_line_to(&p, X, Y);
-            }
-            for (int k = m - 1; k >= 0; k--)
-                cc_path_line_to(&p, cc_map_x(c, x[rows[k]]), cc_map_y(c, ymin[rows[k]]));
+            cc_dline_reset(&dl);
+            for (int k = 0; k < m; k++) cc_dline_add(c, &dl, x[rows[k]], ymax[rows[k]]);
+            for (int k = m - 1; k >= 0; k--) cc_dline_add(c, &dl, x[rows[k]], ymin[rows[k]]);
+            cc_dline_close(c, &dl);
+            cc_dline_to_path(&dl, &p);
             cc_path_close(&p);
             cc_rgba fill = cc_with_alpha(cc_geom_fill(d, l, r0), cc_geom_alpha(d, l, r0));
             if (fill.a > 0) cc_canvas_fill_path(c->cv, &p, CC_FILL_NONZERO, fill);
         }
         /* the line: no alpha */
-        for (int k = 0; k < m; k++) px[k] = cc_map_x(c, x[rows[k]]), py[k] = cc_map_y(c, y[rows[k]]);
+        cc_dline_reset(&dl);
+        for (int k = 0; k < m; k++) cc_dline_add(c, &dl, x[rows[k]], y[rows[k]]);
         cc_rgba col = cc_geom_colour(d, l, r0);
         double lw = cc_lwd_px(c, cc_geom_linewidth(d, l, r0) * CC_PT);
-        if (col.a > 0 && lw > 0) cc_draw_polyline(c->cv, px, py, m, col, lw, cc_geom_linetype(d, l, r0), 0);
+        if (col.a > 0 && lw > 0) cc_draw_polyline(c->cv, dl.x, dl.y, dl.n, col, lw, cc_geom_linetype(d, l, r0), 0);
     }
     cc_path_free(&p);
 done:
     free(rows);
-    free(px);
-    free(py);
+    cc_dline_free(&dl);
 }
 
 /* draw_key_smooth: the band's fill (with alpha) over the whole key when

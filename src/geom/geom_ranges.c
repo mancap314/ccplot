@@ -36,6 +36,14 @@ static void seg(const cc_draw_ctx *c, double x0, double y0, double x1, double y1
                 const char *lt)
 {
     if (!isfinite(x0) || !isfinite(y0) || !isfinite(x1) || !isfinite(y1)) return;
+    if (!cc_coord_linear(c) && x0 != x1 && y0 != y1) { /* bends: munched */
+        cc_dline dl = { 0 };
+        cc_dline_add(c, &dl, x0, y0);
+        cc_dline_add(c, &dl, x1, y1);
+        if (col.a > 0 && lw > 0) cc_draw_polyline(c->cv, dl.x, dl.y, dl.n, col, lw, lt, 0);
+        cc_dline_free(&dl);
+        return;
+    }
     double xs[2] = { cc_map_x(c, x0), cc_map_x(c, x1) }, ys[2] = { cc_map_y(c, y0), cc_map_y(c, y1) };
     if (col.a > 0 && lw > 0) cc_draw_polyline(c->cv, xs, ys, 2, col, lw, lt, 0);
 }

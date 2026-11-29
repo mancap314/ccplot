@@ -31,28 +31,29 @@ static void draw_path(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer *l
     const double *x = cc_ldata_num(d, CC_A_X), *y = cc_ldata_num(d, CC_A_Y);
     if (!x || !y || d->n == 0) return;
     int *rows = malloc((size_t)d->n * sizeof *rows);
-    double *px = malloc((size_t)d->n * sizeof *px), *py = malloc((size_t)d->n * sizeof *py);
-    if (!rows || !px || !py) goto done;
+    cc_dline dl = { 0 };
+    if (!rows) goto done;
     for (int g = 0; g < d->ngroups; g++) {
         int m = 0;
         for (int i = 0; i < d->n; i++)
             if (d->group[i] == g) rows[m++] = i;
         if (m < 2) continue; /* a single observation draws nothing */
-        for (int k = 0; k < m; k++) {
-            px[k] = x[rows[k]] == x[rows[k]] ? cc_map_x(c, x[rows[k]]) : NAN;
-            py[k] = y[rows[k]] == y[rows[k]] ? cc_map_y(c, y[rows[k]]) : NAN;
-        }
         if (same_style(d, l, rows, m)) {
             int r = rows[0];
+            cc_dline_reset(&dl);
+            for (int k = 0; k < m; k++) cc_dline_add(c, &dl, x[rows[k]], y[rows[k]]);
             cc_rgba col = cc_with_alpha(cc_geom_colour(d, l, r), cc_geom_alpha(d, l, r));
-            cc_draw_polyline(c->cv, px, py, m, col, cc_lwd_px(c, cc_geom_linewidth(d, l, r) * CC_PT),
+            cc_draw_polyline(c->cv, dl.x, dl.y, dl.n, col, cc_lwd_px(c, cc_geom_linewidth(d, l, r) * CC_PT),
                              cc_geom_linetype(d, l, r), 0);
         } else {
             /* varying aesthetics: one segment per row, styled by its start */
             for (int k = 0; k + 1 < m; k++) {
                 int r = rows[k];
+                cc_dline_reset(&dl);
+                cc_dline_add(c, &dl, x[r], y[r]);
+                cc_dline_add(c, &dl, x[rows[k + 1]], y[rows[k + 1]]);
                 cc_rgba col = cc_with_alpha(cc_geom_colour(d, l, r), cc_geom_alpha(d, l, r));
-                cc_draw_polyline(c->cv, px + k, py + k, 2, col,
+                cc_draw_polyline(c->cv, dl.x, dl.y, dl.n, col,
                                  cc_lwd_px(c, cc_geom_linewidth(d, l, r) * CC_PT),
                                  cc_geom_linetype(d, l, r), 0);
             }
@@ -60,8 +61,7 @@ static void draw_path(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer *l
     }
 done:
     free(rows);
-    free(px);
-    free(py);
+    cc_dline_free(&dl);
 }
 
 /* Orders rows by group, then x (stable), as GeomLine$setup_data does. */

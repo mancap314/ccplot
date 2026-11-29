@@ -203,6 +203,7 @@ static CcPlot *impl_ggtitle_(CcTitleArgs a);
 static CcPlot *impl_coord_cartesian_(CcCoordArgs a);
 static CcPlot *impl_coord_flip_(CcCoordArgs a);
 static CcPlot *impl_coord_fixed_(CcCoordArgs a);
+static CcPlot *impl_coord_trans_(CcCoordArgs a);
 static CcPlot *impl_guides_(CcGuidesArgs a);
 static CcPlot *impl_theme_grey_(CcThemeBaseArgs a);
 static CcPlot *impl_theme_(CcThemeArgs a);
@@ -1016,11 +1017,11 @@ static CcPlot *impl_coord_cartesian_(CcCoordArgs a)
     d->expand = a.expand != 0;
     d->flip = 0; /* a new coordinate system replaces the previous one */
     d->ratio = 0;
+    d->ctrans[0] = d->ctrans[1] = CC_TRANS_IDENTITY;
     return p;
 }
 
-/* coord_flip(xlim, ylim, expand): Cartesian with x drawn vertically. The
- * limits still refer to the x and y scales. */
+/* coord_fixed(ratio, xlim, ylim, expand): Cartesian with a fixed aspect. */
 static CcPlot *impl_coord_fixed_(CcCoordArgs a)
 {
     CcPlot *p = impl_coord_cartesian_(a);
@@ -1033,6 +1034,26 @@ static CcPlot *impl_coord_fixed_(CcCoordArgs a)
     return p;
 }
 
+/* coord_trans(x, y, xlim, ylim, expand): positions transformed by the
+ * coordinate system, after the statistics. */
+static CcPlot *impl_coord_trans_(CcCoordArgs a)
+{
+    CcPlot *p = impl_coord_cartesian_(a);
+    if (p == &plot_sink || cc_obj_failed(&p->obj)) return p;
+    const char *names[2] = { a.x, a.y };
+    for (int k = 0; k < 2; k++) {
+        int t = cc_trans_parse(names[k]);
+        if (t < 0) {
+            cc_obj_fail(&p->obj, "coord_trans(): unknown transformation \"%s\"", names[k]);
+            return p;
+        }
+        p->impl_->ctrans[k] = t;
+    }
+    return p;
+}
+
+/* coord_flip(xlim, ylim, expand): Cartesian with x drawn vertically. The
+ * limits still refer to the x and y scales. */
 static CcPlot *impl_coord_flip_(CcCoordArgs a)
 {
     CcPlot *p = impl_coord_cartesian_(a);

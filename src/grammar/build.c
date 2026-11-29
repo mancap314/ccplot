@@ -348,6 +348,48 @@ oom:
     return -1;
 }
 
+/* coord_trans() view of a continuous scale (CoordTrans$setup_panel_params):
+ * the limits (coord limits first) are transformed, expanded in transformed
+ * units (out), and mapped back to give the range on which the scale's own
+ * breaks are computed. The breaks stay in scale units (the draw context
+ * transforms them); those the transform cannot show are dropped. */
+static int coord_trans_view(const cc_scale *s, const double lim[2], int expand, cc_trans t, double out[2],
+                            cc_breaks *br)
+{
+    double lo, hi;
+    if (lim[0] == lim[0] && lim[1] == lim[1]) lo = lim[0], hi = lim[1];
+    else if (s->has_range) lo = s->range[0], hi = s->range[1];
+    else lo = 0, hi = 1;
+    double c0 = cc_trans_apply(t, lo), c1 = cc_trans_apply(t, hi);
+    cc_scale tmp = *s; /* expand_range4() on the increasing pair */
+    tmp.has_range = 1;
+    tmp.range[0] = fmin(c0, c1), tmp.range[1] = fmax(c0, c1);
+    cc_scale_view_range(&tmp, NULL, expand, out);
+    double d0 = cc_trans_inverse(t, out[0]), d1 = cc_trans_inverse(t, out[1]);
+    if (t == CC_TRANS_SQRT) { /* scales' inverse: NA below 0 */
+        if (out[0] < 0) d0 = NAN;
+        if (out[1] < 0) d1 = NAN;
+    }
+    /* non-finite results fall back to the limits */
+    if (!isfinite(d0)) d0 = c0 <= c1 ? lo : hi;
+    if (!isfinite(d1)) d1 = c0 <= c1 ? hi : lo;
+    double range[2] = { fmin(d0, d1), fmax(d0, d1) };
+    if (cc_scale_breaks(s, range, br)) return -1;
+    int n = 0;
+    for (int i = 0; i < br->n; i++) {
+        if (!isfinite(cc_trans_apply(t, br->pos[i]))) continue;
+        br->pos[n] = br->pos[i];
+        memmove(br->label[n], br->label[i], sizeof br->label[i]);
+        n++;
+    }
+    br->n = n;
+    n = 0;
+    for (int i = 0; i < br->nminor; i++)
+        if (isfinite(cc_trans_apply(t, br->minor[i]))) br->minor[n++] = br->minor[i];
+    br->nminor = n;
+    return 0;
+}
+
 int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
 {
     memset(b, 0, sizeof *b);
@@ -649,6 +691,13 @@ int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
     if (xlim[0] > xlim[1]) { double t = xlim[0]; xlim[0] = xlim[1]; xlim[1] = t; }
     if (ylim[0] > ylim[1]) { double t = ylim[0]; ylim[0] = ylim[1]; ylim[1] = t; }
     for (int s = 0; s < b->nxs; s++) {
+        if (p->ctrans[0] && b->xs[s].kind != CC_SCALE_DISC) {
+            if (coord_trans_view(&b->xs[s], xlim, p->expand, (cc_trans)p->ctrans[0], b->xr[s], &b->xb[s])) {
+                snprintf(err, errsz, "scale_x: breaks and labels have different lengths");
+                goto fail;
+            }
+            continue;
+        }
         cc_scale_view_range(&b->xs[s], xlim, p->expand, b->xr[s]);
         if (cc_scale_breaks(&b->xs[s], b->xr[s], &b->xb[s])) {
             snprintf(err, errsz, "scale_x: breaks and labels have different lengths");
@@ -656,6 +705,13 @@ int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
         }
     }
     for (int s = 0; s < b->nys; s++) {
+        if (p->ctrans[1] && b->ys[s].kind != CC_SCALE_DISC) {
+            if (coord_trans_view(&b->ys[s], ylim, p->expand, (cc_trans)p->ctrans[1], b->yr[s], &b->yb[s])) {
+                snprintf(err, errsz, "scale_y: breaks and labels have different lengths");
+                goto fail;
+            }
+            continue;
+        }
         cc_scale_view_range(&b->ys[s], ylim, p->expand, b->yr[s]);
         if (cc_scale_breaks(&b->ys[s], b->yr[s], &b->yb[s])) {
             snprintf(err, errsz, "scale_y: breaks and labels have different lengths");

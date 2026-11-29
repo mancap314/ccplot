@@ -720,6 +720,37 @@ static void test_coord_polar(void)
     ccplot_clear_error();
 }
 
+static void test_coord_radial(void)
+{
+    const double pi = 3.14159265358979323846;
+    ccplot_clear_error();
+    /* expanded scales, theta axis with ticks, r axis outside */
+    golden_plot("coord_radial_bars",
+                ccplot(mpg, aes("class", .fill = "drv"))->geom_bar()->coord_radial()->render(480, 360));
+    /* a partial arc with a hole: the r axis inside along the start edge */
+    golden_plot("coord_radial_arc",
+                ccplot(mtcars, aes("disp", "mpg"))
+                    ->geom_point()
+                    ->coord_radial(.start = -0.4 * pi, .end = 0.4 * pi, .inner_radius = 0.3)
+                    ->render(480, 360));
+    golden_plot("coord_radial_smooth",
+                ccplot(mtcars, aes("disp", "mpg"))
+                    ->geom_point()
+                    ->geom_smooth(.method = "lm")
+                    ->coord_radial(.expand = 0)
+                    ->render(480, 360));
+    /* reversed theta and r, theta = "y" */
+    golden_plot("coord_radial_reverse",
+                ccplot(mtcars, aes("mpg", "disp"))
+                    ->geom_point()
+                    ->coord_radial(.theta = "y", .start = 0, .end = 1.5 * pi, .reverse = "thetar")
+                    ->render(480, 360));
+    Image *bad = ccplot(mtcars, aes("wt", "mpg"))->geom_point()->coord_radial(.reverse = "both")->render(100, 100);
+    CHECK(bad == NULL);
+    CHECK(strstr(ccplot_last_error(), "coord_radial(): reverse must be") != NULL);
+    ccplot_clear_error();
+}
+
 static void test_geom_reference_lines(void)
 {
     ccplot_clear_error();
@@ -1409,6 +1440,7 @@ TEST_MAIN(TEST_CASE(test_geom_point),
           TEST_CASE(test_coord_fixed),
           TEST_CASE(test_coord_trans),
           TEST_CASE(test_coord_polar),
+          TEST_CASE(test_coord_radial),
           TEST_CASE(test_geom_area),
           TEST_CASE(test_geom_histogram),
           TEST_CASE(test_geom_col_bar),

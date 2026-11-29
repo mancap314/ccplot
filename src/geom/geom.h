@@ -31,7 +31,10 @@ typedef struct {
      * direction. xr and yr are then the plot's x and y ranges, and `swap`
      * marks a horizontal layer (its frame is the plot's (y, x)). */
     int polar, swap;
-    double start, dir;
+    double dir;
+    double arc[2];     /* theta range, radians (coord_polar: start + 0..2 pi) */
+    double rr[2];      /* radius range in panel units (coord_polar: 0..0.4) */
+    double bx[2], by[2]; /* the panel's part of the unit square (coord_radial) */
 } cc_draw_ctx;
 
 /* coord_trans() value: t(v) in the transformed units of `range`;
@@ -63,6 +66,11 @@ double cc_polar_r(const cc_draw_ctx *c, double v);
 /* Device position of data point (u, v) in the geom's frame: polar, or
  * cc_map_x / cc_map_y. */
 void cc_polar_map(const cc_draw_ctx *c, double u, double v, double *px, double *py);
+/* Device position of (theta, r) in panel units (radius 0.5 = half the
+ * unit square) */
+void cc_polar_px(const cc_draw_ctx *c, double theta, double r, double *px, double *py);
+/* ggplot2's in_arc(): theta (radians) within the arc? */
+int cc_in_arc(double theta, const double arc[2]);
 static inline void cc_map_xy(const cc_draw_ctx *c, double u, double v, double *px, double *py)
 {
     if (c->polar) {

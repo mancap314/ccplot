@@ -123,9 +123,19 @@ static double squish(double v, const double r[2])
     return isinf(v) ? (v < 0 ? r[0] : r[1]) : v;
 }
 
+int cc_in_arc(double theta, const double arc[2])
+{
+    if (fabs(arc[1] - arc[0]) > CC_TWO_PI - 1.4901161193847656e-08) return 1;
+    double a0 = fmod(arc[0], CC_TWO_PI), a1 = fmod(arc[1], CC_TWO_PI);
+    if (a0 < 0) a0 += CC_TWO_PI;
+    if (a1 < 0) a1 += CC_TWO_PI;
+    if (a0 < a1) return theta >= a0 && theta <= a1;
+    return !(theta < a0 && theta > a1);
+}
+
 double cc_polar_theta(const cc_draw_ctx *c, double v)
 {
-    double t = rescale(squish(v, polar_trange(c)), c->start, c->start + CC_TWO_PI, polar_trange(c));
+    double t = rescale(squish(v, polar_trange(c)), c->arc[0], c->arc[1], polar_trange(c));
     t = fmod(t, CC_TWO_PI); /* R's %%: in [0, 2 pi) */
     if (t < 0) t += CC_TWO_PI;
     return t * c->dir;
@@ -133,15 +143,22 @@ double cc_polar_theta(const cc_draw_ctx *c, double v)
 
 double cc_polar_r(const cc_draw_ctx *c, double v)
 {
-    return rescale(squish(v, polar_rrange(c)), 0, 0.4, polar_rrange(c));
+    return rescale(squish(v, polar_rrange(c)), c->rr[0], c->rr[1], polar_rrange(c));
+}
+
+void cc_polar_px(const cc_draw_ctx *c, double th, double r, double *px, double *py)
+{
+    double nx = (r * sin(th) + 0.5 - c->bx[0]) / (c->bx[1] - c->bx[0]);
+    double ny = (r * cos(th) + 0.5 - c->by[0]) / (c->by[1] - c->by[0]);
+    *px = c->px0 + nx * (c->px1 - c->px0);
+    *py = c->py1 - ny * (c->py1 - c->py0);
 }
 
 void cc_polar_map(const cc_draw_ctx *c, double u, double v, double *px, double *py)
 {
     double x = c->swap ? v : u, y = c->swap ? u : v;
     double th = cc_polar_theta(c, c->polar == 1 ? x : y), r = cc_polar_r(c, c->polar == 1 ? y : x);
-    *px = c->px0 + (r * sin(th) + 0.5) * (c->px1 - c->px0);
-    *py = c->py1 - (r * cos(th) + 0.5) * (c->py1 - c->py0);
+    cc_polar_px(c, th, r, px, py);
 }
 
 /* ggplot2's spiral_arc_length() */
@@ -162,9 +179,10 @@ static double polar_dist(const cc_draw_ctx *c, double x0, double y0, double x1, 
     const double *tr = polar_trange(c), *rr = polar_rrange(c);
     double ta = c->polar == 1 ? x0 : y0, tb = c->polar == 1 ? x1 : y1;
     double ra = c->polar == 1 ? y0 : x0, rb = c->polar == 1 ? y1 : x1;
-    double r1 = pow(rescale(ra, 0, 1, rr), 0.75), r2 = pow(rescale(rb, 0, 1, rr), 0.75);
-    double t1 = rescale(ta, c->start, c->start + CC_TWO_PI, tr) * c->dir;
-    double t2 = rescale(tb, c->start, c->start + CC_TWO_PI, tr) * c->dir;
+    double r1 = pow(rescale(ra, c->rr[0] / 0.4, c->rr[1] / 0.4, rr), 0.75);
+    double r2 = pow(rescale(rb, c->rr[0] / 0.4, c->rr[1] / 0.4, rr), 0.75);
+    double t1 = rescale(ta, c->arc[0], c->arc[1], tr) * c->dir;
+    double t2 = rescale(tb, c->arc[0], c->arc[1], tr) * c->dir;
     double slope = (r2 - r1) / (t2 - t1), dist = NAN;
     if (slope == slope && slope != 0 && !isinf(slope)) {
         double tint = t2 - r2 / slope;

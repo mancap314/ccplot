@@ -707,6 +707,10 @@ typedef struct { int _cc; const char *title, *subtitle; } CcTitleArgs;
  * coord_polar(.theta = "x", .start = 0, .direction = 1): the theta
  * position runs clockwise from 12 o'clock, the other is the radius; bars
  * become wedges (a pie with .theta = "y" and geom_bar(.width = 1)).
+ * coord_radial(.theta, .start, .end, .inner_radius, .expand, .reverse,
+ * .r_axis_inside, .thetalim, .rlim) is ggplot2's newer polar system:
+ * scales expand as usual, the theta axis has ticks outside the circle,
+ * partial arcs and donuts are possible, and nothing is clipped.
  */
 typedef struct {
     double xlim[2], ylim[2];
@@ -717,9 +721,16 @@ typedef struct {
     const char *theta; /* coord_polar(): "x" (default) or "y" */
     double start;      /* coord_polar(): offset of the start from 12 o'clock, radians */
     double direction;  /* coord_polar(): 1 clockwise, -1 anticlockwise */
+    /* coord_radial(): end angle (NA: start + 2 pi), inner radius (0 to 1 of
+     * the outer one), r axis inside the panel (NA: when the arc is not a
+     * full circle), reverse "none", "theta", "r" or "thetar", and limits */
+    double end, inner_radius, r_axis_inside;
+    const char *reverse;
+    double thetalim[2], rlim[2];
 } CcCoordArgs;
 #define CC_COORD_ARGS(...)                                                     \
     ((CcCoordArgs){ .xlim = { CC_NA, CC_NA }, .ylim = { CC_NA, CC_NA },        \
+                    .thetalim = { CC_NA, CC_NA }, .rlim = { CC_NA, CC_NA },     \
                     .expand = 1, ._cc = 0, __VA_ARGS__ })
 
 /*
@@ -942,6 +953,7 @@ typedef struct {
     M(CcPlot *, coord_fixed_, (CcCoordArgs a), CC_PLOT_SINK)                   \
     M(CcPlot *, coord_trans_, (CcCoordArgs a), CC_PLOT_SINK)                   \
     M(CcPlot *, coord_polar_, (CcCoordArgs a), CC_PLOT_SINK)                   \
+    M(CcPlot *, coord_radial_, (CcCoordArgs a), CC_PLOT_SINK)                  \
     M(CcPlot *, guides_, (CcGuidesArgs a), CC_PLOT_SINK)                       \
     M(CcPlot *, theme_grey_, (CcThemeBaseArgs a), CC_PLOT_SINK)                \
     M(CcPlot *, theme_, (CcThemeArgs a), CC_PLOT_SINK)                         \
@@ -1117,6 +1129,8 @@ typedef CcPlot Plot;
 #define coord_trans(...) coord_trans_(CC_COORD_ARGS(__VA_ARGS__))
 #define coord_transform(...) coord_trans(__VA_ARGS__)
 #define coord_polar(...) coord_polar_(CC_COORD_ARGS(.direction = 1, __VA_ARGS__))
+#define coord_radial(...) \
+    coord_radial_(CC_COORD_ARGS(.end = CC_NA, .r_axis_inside = CC_NA, __VA_ARGS__))
 #define position_dodge(...) cc_position_dodge(__VA_ARGS__)
 #define position_dodge2(...) cc_position_dodge2(__VA_ARGS__)
 #define position_identity() cc_position_identity()

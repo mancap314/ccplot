@@ -205,6 +205,8 @@ static CcPlot *impl_coord_flip_(CcCoordArgs a);
 static CcPlot *impl_coord_fixed_(CcCoordArgs a);
 static CcPlot *impl_coord_trans_(CcCoordArgs a);
 static CcPlot *impl_coord_polar_(CcCoordArgs a);
+#define CC_PI_ 3.14159265358979323846
+static CcPlot *impl_coord_radial_(CcCoordArgs a);
 static CcPlot *impl_guides_(CcGuidesArgs a);
 static CcPlot *impl_theme_grey_(CcThemeBaseArgs a);
 static CcPlot *impl_theme_(CcThemeArgs a);
@@ -1020,6 +1022,7 @@ static CcPlot *impl_coord_cartesian_(CcCoordArgs a)
     d->ratio = 0;
     d->ctrans[0] = d->ctrans[1] = CC_TRANS_IDENTITY;
     d->polar = 0;
+    d->radial = 0;
     return p;
 }
 
@@ -1071,6 +1074,63 @@ static CcPlot *impl_coord_polar_(CcCoordArgs a)
     p->impl_->polar = theta;
     p->impl_->polar_start = a.start;
     p->impl_->polar_dir = a.direction < 0 ? -1 : a.direction > 0 ? 1 : 0; /* sign() */
+    p->impl_->rarc[0] = a.start, p->impl_->rarc[1] = a.start + 2 * CC_PI_;
+    p->impl_->rinner[0] = 0, p->impl_->rinner[1] = 0.4;
+    return p;
+}
+
+/* coord_radial(theta, start, end, thetalim, rlim, expand, r.axis.inside,
+ * inner.radius, reverse), as ggplot2's coord_radial() sets it up */
+static CcPlot *impl_coord_radial_(CcCoordArgs a)
+{
+    int theta = !a.theta || !strcmp(a.theta, "x") ? 1 : !strcmp(a.theta, "y") ? 2 : 0;
+    CcCoordArgs c = a; /* thetalim and rlim are the x / y limits */
+    for (int k = 0; k < 2; k++) {
+        c.xlim[k] = theta == 2 ? a.rlim[k] : a.thetalim[k];
+        c.ylim[k] = theta == 2 ? a.thetalim[k] : a.rlim[k];
+    }
+    CcPlot *p = impl_coord_cartesian_(c);
+    if (p == &plot_sink || cc_obj_failed(&p->obj)) return p;
+    if (!theta) {
+        cc_obj_fail(&p->obj, "coord_radial(): theta must be \"x\" or \"y\", not \"%s\"", a.theta);
+        return p;
+    }
+    const char *rv = a.reverse ? a.reverse : "none";
+    int rev_theta = !strcmp(rv, "theta") || !strcmp(rv, "thetar");
+    int rev_r = !strcmp(rv, "r") || !strcmp(rv, "thetar");
+    if (!rev_theta && !rev_r && strcmp(rv, "none") != 0) {
+        cc_obj_fail(&p->obj, "coord_radial(): reverse must be \"none\", \"theta\", \"r\" or \"thetar\", not \"%s\"",
+                    rv);
+        return p;
+    }
+    if (!isfinite(a.start) || isinf(a.end)) {
+        cc_obj_fail(&p->obj, "coord_radial(): start and end must be finite numbers");
+        return p;
+    }
+    if (!(a.inner_radius >= 0 && a.inner_radius <= 1)) {
+        cc_obj_fail(&p->obj, "coord_radial(): inner_radius must be between 0 and 1");
+        return p;
+    }
+    double arc[2] = { a.start, a.end == a.end ? a.end : a.start + 2 * CC_PI_ };
+    if (arc[0] > arc[1]) arc[0] -= (floor((arc[0] - arc[1]) / (2 * CC_PI_)) + 1) * 2 * CC_PI_;
+    if (rev_theta) {
+        double t = arc[0];
+        arc[0] = arc[1], arc[1] = t;
+    }
+    int inside = a.r_axis_inside == a.r_axis_inside ? a.r_axis_inside != 0
+                                                    : !(fabs(arc[1] - arc[0]) >= 1.999 * CC_PI_);
+    /* outside, the r axis goes on the left when the arc passes 12 or 6
+     * o'clock; ggplot2's bottom placement otherwise is not supported */
+    if (!inside && !cc_in_arc(0, arc) && !cc_in_arc(CC_PI_, arc)) inside = 1;
+    cc_plot_impl *d = p->impl_;
+    d->polar = theta;
+    d->radial = 1;
+    d->polar_dir = 1;
+    d->rarc[0] = arc[0], d->rarc[1] = arc[1];
+    d->rinner[0] = a.inner_radius * 0.4, d->rinner[1] = 0.4;
+    if (rev_r) d->rinner[0] = 0.4, d->rinner[1] = a.inner_radius * 0.4;
+    d->r_inside = inside;
+    d->rev_theta = rev_theta;
     return p;
 }
 

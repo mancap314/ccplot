@@ -51,8 +51,13 @@ typedef struct cc_plot_impl {
     int flip;                /* coord_flip(): x on the vertical axis */
     double ratio;            /* coord_fixed(): aspect ratio; 0 = free */
     int ctrans[2];           /* coord_trans(): cc_trans of x and y */
-    int polar;               /* coord_polar(): 0 no, 1 theta = x, 2 theta = y */
+    int polar;               /* coord_polar/radial(): 0 no, 1 theta = x, 2 theta = y */
     double polar_start, polar_dir;
+    int radial;              /* coord_radial() */
+    double rarc[2];          /* theta range in radians (reversed for reverse theta) */
+    double rinner[2];        /* radius range, fraction of the panel (0.4 outer) */
+    int r_inside;            /* the r axis is drawn inside the panel */
+    int rev_theta;
     /* facets */
     cc_facet_spec facet;
     /* position scales: scale_x_continuous() & co */

@@ -153,9 +153,10 @@ static void draw_x_axis(const cc_draw_ctx *c, const resolved_theme *r, const cc_
     }
 }
 
-/* Left axis: ticks left of the panel, labels in columns before them. */
-static void draw_y_axis(const cc_draw_ctx *c, const resolved_theme *r, const cc_breaks *b,
-                        cc_box area, double pt, double lw, int nd, int overlap)
+/* Left axis: ticks left of the panel, labels in columns before them; or,
+ * with `right`, ticks and labels to the right of area.x0. */
+static void draw_y_axis_side(const cc_draw_ctx *c, const resolved_theme *r, const cc_breaks *b,
+                             cc_box area, double pt, double lw, int nd, int overlap, int right)
 {
     double tick = r->ticks_y.blank ? 0 : r->tick_len * pt;
     double col_w = (area.x1 - area.x0 - tick) / nd;
@@ -172,12 +173,25 @@ static void draw_y_axis(const cc_draw_ctx *c, const resolved_theme *r, const cc_
     if (overlap) check_overlap(lo, hi, b->n, nd, keep);
     for (int i = 0; i < b->n; i++) {
         double y = cc_map_y(c, b->pos[i]);
-        cc_draw_line_el(c->cv, &r->ticks_y, lw, area.x1 - tick, y, area.x1, y);
+        if (right) cc_draw_line_el(c->cv, &r->ticks_y, lw, area.x0, y, area.x0 + tick, y);
+        else cc_draw_line_el(c->cv, &r->ticks_y, lw, area.x1 - tick, y, area.x1, y);
         if (!keep[i]) continue;
-        double right = area.x1 - tick - (i % nd) * col_w;
-        cc_box cell = { right - col_w, lo[i], right, hi[i] };
+        cc_box cell;
+        if (right) {
+            double left = area.x0 + tick + (i % nd) * col_w;
+            cell = (cc_box){ left, lo[i], left + col_w, hi[i] };
+        } else {
+            double rx = area.x1 - tick - (i % nd) * col_w;
+            cell = (cc_box){ rx - col_w, lo[i], rx, hi[i] };
+        }
         cc_text_in_cell(c->cv, c->fs, &r->axis_text_y, b->label[i], pt, cell);
     }
+}
+
+static void draw_y_axis(const cc_draw_ctx *c, const resolved_theme *r, const cc_breaks *b,
+                        cc_box area, double pt, double lw, int nd, int overlap)
+{
+    draw_y_axis_side(c, r, b, area, pt, lw, nd, overlap, 0);
 }
 
 static void draw_grid(const cc_draw_ctx *c, const resolved_theme *r, const cc_breaks *xb,
@@ -287,6 +301,152 @@ static void draw_polar_labels(const cc_draw_ctx *c, const resolved_theme *r, con
     }
 }
 
+/* ggplot2's polar_bbox(): the part of the unit square the arc needs
+ * (radius 0.5 and the inner radius, 0.05 margins). */
+static void polar_bbox(const double arc_in[2], const double inner[2], double bx[2], double by[2])
+{
+    const double PI = 3.14159265358979323846;
+    bx[0] = by[0] = 0, bx[1] = by[1] = 1;
+    if (fabs(arc_in[1] - arc_in[0]) >= 2 * PI) return;
+    double arc[2] = { fmin(arc_in[0], arc_in[1]), fmax(arc_in[0], arc_in[1]) };
+    double ir = fmin(inner[0], inner[1]);
+    double xmax[2], ymax[2], xmin[2], ymin[2];
+    for (int k = 0; k < 2; k++) {
+        xmax[k] = 0.5 * sin(arc[k]) + 0.5, ymax[k] = 0.5 * cos(arc[k]) + 0.5;
+        xmin[k] = ir * sin(arc[k]) + 0.5, ymin[k] = ir * cos(arc[k]) + 0.5;
+    }
+    double margin[4] = { fmax(ymin[0], ymin[1]) + 0.05, fmax(xmin[0], xmin[1]) + 0.05,
+                         fmin(ymin[0], ymin[1]) - 0.05, fmin(xmin[0], xmin[1]) - 0.05 };
+    double alt[4] = { fmax(fmax(ymax[0], ymax[1]), margin[0]), fmax(fmax(xmax[0], xmax[1]), margin[1]),
+                      fmin(fmin(ymax[0], ymax[1]), margin[2]), fmin(fmin(xmax[0], xmax[1]), margin[3]) };
+    const double full[4] = { 1, 1, 0, 0 };
+    double bounds[4];
+    for (int k = 0; k < 4; k++) bounds[k] = cc_in_arc(k * 0.5 * PI, arc) ? full[k] : alt[k];
+    bx[0] = bounds[3], bx[1] = bounds[1];
+    by[0] = bounds[2], by[1] = bounds[0];
+}
+
+/* A data path in the plot frame (x, y), munched, in a line element's style */
+static void radial_line(const cc_draw_ctx *c, const cc_line_el *el, double lw, double x0, double y0, double x1,
+                        double y1)
+{
+    if (el->blank || el->colour.a <= 0) return;
+    cc_dline dl = { 0 };
+    cc_dline_add(c, &dl, x0, y0);
+    cc_dline_add(c, &dl, x1, y1);
+    draw_line_el_poly(c->cv, el, lw, dl.x, dl.y, dl.n);
+    cc_dline_free(&dl);
+}
+
+/* guide_grid(square = FALSE): the background as the munched sector, then
+ * the grid lines across the full other range: minor y, minor x, major y,
+ * major x (elements by aesthetic) */
+static void draw_radial_grid(const cc_draw_ctx *c, const resolved_theme *r, const cc_breaks *xb,
+                             const cc_breaks *yb, double lw)
+{
+    const cc_rect_el *bg = &r->panel_bg;
+    if (!bg->blank) {
+        cc_dline dl = { 0 };
+        cc_dline_add(c, &dl, INFINITY, INFINITY);
+        cc_dline_add(c, &dl, INFINITY, -INFINITY);
+        cc_dline_add(c, &dl, -INFINITY, -INFINITY);
+        cc_dline_add(c, &dl, -INFINITY, INFINITY);
+        cc_dline_close(c, &dl);
+        CcPath p;
+        cc_path_init(&p);
+        cc_dline_to_path(&dl, &p);
+        cc_path_close(&p);
+        if (bg->fill.a > 0) cc_canvas_fill_path(c->cv, &p, CC_FILL_NONZERO, bg->fill);
+        if (bg->colour.a > 0 && bg->linewidth > 0) {
+            cc_stroke_style st = cc_stroke_style_default(bg->linewidth * lw);
+            if (cc_stroke_set_linetype(&st, bg->linetype) != 1) cc_canvas_stroke_path(c->cv, &p, &st, bg->colour);
+        }
+        cc_path_free(&p);
+        cc_dline_free(&dl);
+    }
+    for (int i = 0; i < yb->nminor; i++) radial_line(c, &r->grid_minor_y, lw, -INFINITY, yb->minor[i], INFINITY, yb->minor[i]);
+    for (int i = 0; i < xb->nminor; i++) radial_line(c, &r->grid_minor_x, lw, xb->minor[i], -INFINITY, xb->minor[i], INFINITY);
+    for (int i = 0; i < yb->n; i++) radial_line(c, &r->grid_major_y, lw, -INFINITY, yb->pos[i], INFINITY, yb->pos[i]);
+    for (int i = 0; i < xb->n; i++) radial_line(c, &r->grid_major_x, lw, xb->pos[i], -INFINITY, xb->pos[i], INFINITY);
+}
+
+/* guide_axis_theta() at the outer circle: the axis line, ticks outwards,
+ * labels beyond them justified away from the centre ("first/last" where
+ * the ends meet). Elements: axis.line.x, axis.ticks.x, axis.text.x. */
+static void draw_theta_axis(const cc_draw_ctx *c, const resolved_theme *r, const cc_breaks *tb, double pt,
+                            double lw, int rev_r)
+{
+    double rinf = rev_r ? -INFINITY : INFINITY;
+    int tx = c->polar == 1;
+    if (!r->axis_line_x.blank) {
+        if (tx) radial_line(c, &r->axis_line_x, lw, -INFINITY, rinf, INFINITY, rinf);
+        else radial_line(c, &r->axis_line_x, lw, rinf, -INFINITY, rinf, INFINITY);
+    }
+    double th[CC_MAX_BREAKS], kx[CC_MAX_BREAKS], ky[CC_MAX_BREAKS];
+    char lab[CC_MAX_BREAKS][2 * CC_LABEL_MAX + 2];
+    int n = 0;
+    for (int i = 0; i < tb->n; i++) {
+        double t = cc_polar_theta(c, tb->pos[i]);
+        if (!(t == t)) continue;
+        th[n] = t;
+        cc_map_xy(c, tx ? tb->pos[i] : rinf, tx ? rinf : tb->pos[i], &kx[n], &ky[n]);
+        snprintf(lab[n], sizeof lab[n], "%s", tb->label[i]);
+        n++;
+    }
+    int first = 0;
+    if (n > 1) {
+        double apart = fmod(th[n - 1] - th[0], 2 * 3.14159265358979323846);
+        if (apart < 0) apart += 2 * 3.14159265358979323846;
+        if (apart < 0.05) {
+            char both[2 * CC_LABEL_MAX + 2];
+            snprintf(both, sizeof both, "%.*s/%.*s", CC_LABEL_MAX, lab[0], CC_LABEL_MAX, lab[n - 1]);
+            memcpy(lab[n - 1], both, sizeof both);
+            first = 1;
+        }
+    }
+    double len = r->tick_len * pt;
+    for (int i = first; i < n; i++)
+        if (len > 0)
+            cc_draw_line_el(c->cv, &r->ticks_x, lw, kx[i], ky[i], kx[i] + sin(th[i]) * len, ky[i] - cos(th[i]) * len);
+    const cc_text_el *el = &r->axis_text_x;
+    if (el->blank) return;
+    double m = 0;
+    for (int k = 0; k < 4; k++) m = fmax(m, el->margin[k]);
+    double off = fmax(0, r->tick_len) * pt + m * pt;
+    double rad = el->angle * 3.14159265358979323846 / 180;
+    for (int i = first; i < n; i++) {
+        double hj = 0.5 - sin(th[i] + rad) / 2, vj = 0.5 - cos(th[i] + rad) / 2;
+        cc_canvas_text(c->cv, c->fs, el->face, el->size * pt, el->lineheight, lab[i], kx[i] + sin(th[i]) * off,
+                       ky[i] - cos(th[i]) * off, hj, vj, el->angle, el->colour);
+    }
+}
+
+/* axis.text.r of theme_grey(): axis.text.y centred, 0.8 * half_line / 2
+ * margins left and right */
+static cc_text_el r_axis_text(const cc_theme *th, const resolved_theme *r)
+{
+    cc_text_el e = r->axis_text_y;
+    e.hjust = 0.5;
+    e.margin[0] = e.margin[2] = 0;
+    e.margin[1] = e.margin[3] = 0.8 * th->base_size / 2 / 2;
+    return e;
+}
+
+/* A linear axis context: device y of r value v is cy - r(v) * vh, r(v)
+ * the radius (coord_radial's r_rescale()). */
+static cc_draw_ctx r_axis_ctx(const cc_draw_ctx *c, const double *rg, double cy, double vh)
+{
+    cc_draw_ctx a = *c;
+    a.polar = 0;
+    a.tx = a.ty = 0;
+    a.py0 = cy - vh / 2, a.py1 = cy + vh / 2;
+    double g0 = rg[0], g1 = rg[1], r0 = c->rr[0], r1 = c->rr[1];
+    if (!(fabs(g1 - g0) > 0) || r1 == r0) g1 = g0 + 1;
+    double k = (g1 - g0) / (r1 - r0); /* data units per radius unit */
+    a.yr[0] = g0 - (0.5 + r0) * k, a.yr[1] = g0 + (0.5 - r0) * k;
+    return a;
+}
+
 /* One strip: background and label (strip.text.x on top, .y on the right). */
 static void draw_strip(CcCanvas *cv, cc_fontset *fs, const cc_rect_el *bg, const cc_text_el *el,
                        const char *label, double pt, double lw, cc_box box)
@@ -391,6 +551,14 @@ CcImage *cc_plot_render(const cc_plot_impl *p, int width, int height, double dpi
     for (int q = 0; q < np; q++) {
         panel_axes(p, &b, q, &ax[q], &ay[q]);
         int rr = fl->row[q], cc = fl->col[q];
+        if (polar && p->radial) {
+            /* an r axis outside on the left, none below */
+            const cc_breaks *rbq = polar == 1 ? &b.yb[b.yslot[q]] : &b.xb[b.xslot[q]];
+            resolved_theme rt = r;
+            rt.axis_text_y = r_axis_text(th, &r);
+            if (ay[q] && !p->r_inside) col_yaxis[cc] = fmax(col_yaxis[cc], y_axis_width(fs, &rt, rbq, pt, 1));
+            continue;
+        }
         if (polar) {
             /* the r axis on the left; an empty axis below (a tick length and
              * an empty label: its margins and descent) */
@@ -455,7 +623,9 @@ CcImage *cc_plot_render(const cc_plot_impl *p, int width, int height, double dpi
         double xs = b.xr[0][1] - b.xr[0][0], ys = b.yr[0][1] - b.yr[0][0];
         if (xs > 0 && ys > 0) g.respect = p->ratio * ys / xs;
     }
-    if (polar) g.respect = 1; /* CoordPolar$aspect(): square panels */
+    double bbx[2] = { 0, 1 }, bby[2] = { 0, 1 };
+    if (polar && p->radial) polar_bbox(p->rarc, p->rinner, bbx, bby);
+    if (polar) g.respect = (bby[1] - bby[0]) / (bbx[1] - bbx[0]); /* Coord$aspect() */
     if (p->ctrans[0] || p->ctrans[1] || polar)
         for (int i = 0; i < p->nlayers; i++)
             if (p->layers[i].geom == &CC_GEOM_RASTER) {
@@ -493,10 +663,64 @@ CcImage *cc_plot_render(const cc_plot_impl *p, int width, int height, double dpi
         int tpx = b.xs[sx].kind != CC_SCALE_DISC ? p->ctrans[0] : 0;
         int tpy = b.ys[sy].kind != CC_SCALE_DISC ? p->ctrans[1] : 0;
         ctx.tx = flip ? tpy : tpx, ctx.ty = flip ? tpx : tpy;
+        if (polar) {
+            ctx.polar = polar, ctx.dir = p->polar_dir;
+            ctx.arc[0] = p->rarc[0], ctx.arc[1] = p->rarc[1];
+            ctx.rr[0] = p->rinner[0], ctx.rr[1] = p->rinner[1];
+            ctx.bx[0] = bbx[0], ctx.bx[1] = bbx[1], ctx.by[0] = bby[0], ctx.by[1] = bby[1];
+        }
+        if (polar && p->radial) {
+            const cc_breaks *tbq = polar == 1 ? &b.xb[sx] : &b.yb[sy], *rbq = polar == 1 ? &b.yb[sy] : &b.xb[sx];
+            const double *rg = polar == 1 ? b.yr[sy] : b.xr[sx];
+            draw_radial_grid(&ctx, &r, &b.xb[sx], &b.yb[sy], lw);
+            for (int i = 0; i < p->nlayers; i++) { /* clip = "off" */
+                cc_draw_ctx f = ctx;
+                f.swap = b.flipped[i];
+                p->layers[i].geom->draw(&f, cc_built_ld(&b, i, q), &p->layers[i]);
+            }
+            draw_theta_axis(&ctx, &r, tbq, pt, lw, p->rinner[0] > p->rinner[1]);
+            /* the circle's centre and height (the unit square's) */
+            double w = panel.x1 - panel.x0, h = panel.y1 - panel.y0;
+            double cx = panel.x0 + (0.5 - bbx[0]) / (bbx[1] - bbx[0]) * w;
+            double cy = panel.y1 - (0.5 - bby[0]) / (bby[1] - bby[0]) * h, vh = h / (bby[1] - bby[0]);
+            resolved_theme rt = r;
+            rt.axis_text_y = r_axis_text(th, &r);
+            cc_draw_ctx a = r_axis_ctx(&ctx, rg, cy, vh);
+            if (p->r_inside) {
+                /* along the edge where theta starts, turned with it; labels
+                 * upright (label_angle_heuristic) */
+                double deg = p->rarc[0] * 180 / 3.14159265358979323846;
+                int right = p->rev_theta;
+                rt.axis_text_y.angle = deg;
+                double rad = deg * 3.14159265358979323846 / 180;
+                double cs = fabs(cos(rad)) < 5e-4 ? 0 : (cos(rad) > 0 ? 1 : -1);
+                double sn = fabs(sin(rad)) < 5e-4 ? 0 : (sin(rad) > 0 ? 1 : -1);
+                rt.axis_text_y.hjust = right ? (1 - cs) / 2 : (1 + cs) / 2;
+                rt.axis_text_y.vjust = right ? (1 + sn) / 2 : (1 - sn) / 2;
+                double aw = y_axis_width(fs, &rt, rbq, pt, 1);
+                cc_canvas_save(cv);
+                cc_canvas_translate(cv, cx, cy);
+                cc_canvas_rotate_deg(cv, -deg);
+                cc_canvas_translate(cv, -cx, -cy);
+                cc_box area = right ? (cc_box){ cx, cy - vh / 2, cx + aw, cy + vh / 2 }
+                                    : (cc_box){ cx - aw, cy - vh / 2, cx, cy + vh / 2 };
+                cc_draw_line_el(cv, &r.axis_line_y, lw, cx, area.y0, cx, area.y1);
+                draw_y_axis_side(&a, &rt, rbq, area, pt, lw, 1, 0, right);
+                cc_canvas_restore(cv);
+            }
+            cc_rect_el border = r.panel_border;
+            border.fill.a = 0;
+            cc_draw_rect_el(cv, &border, lw, panel);
+            if (ay[q] && !p->r_inside) {
+                cc_draw_line_el(cv, &r.axis_line_y, lw, panel.x0, panel.y0, panel.x0, panel.y1);
+                draw_y_axis(&a, &rt, rbq, cc_gt_cell(&g, r_panel[rr], c_yaxis[cc], r_panel[rr], c_yaxis[cc]), pt,
+                            lw, 1, 0);
+            }
+            goto strips;
+        }
         cc_draw_rect_el(cv, &r.panel_bg, lw, panel);
         if (polar) {
             const cc_breaks *tbq = polar == 1 ? &b.xb[sx] : &b.yb[sy], *rbq = polar == 1 ? &b.yb[sy] : &b.xb[sx];
-            ctx.polar = polar, ctx.start = p->polar_start, ctx.dir = p->polar_dir;
             draw_polar_grid(&ctx, &r, tbq, rbq, lw);
             cc_canvas_save(cv);
             cc_canvas_clip_rect(cv, panel.x0, panel.y0, panel.x1, panel.y1);

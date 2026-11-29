@@ -378,6 +378,7 @@ typedef struct {
                              * value for both. Default: bandwidth.nrd */
     int contour;            /* stat_density_2d: contour lines (default 1) */
     const char *contour_var; /* "density" (default), "ndensity", "count" */
+    const char *orientation; /* "x" or "y" (horizontal); NULL: detected */
     int pad;                /* stat_bin: empty bin at each end (default:
                              * on for geom_freqpoly only)              */
     int inherit_aes;        /* default 1 */

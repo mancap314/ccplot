@@ -27,6 +27,7 @@ typedef struct {
     cc_breaks *xb, *yb;           /* breaks per slot */
     cc_scale np[CC_NP_COUNT];     /* non-position scales (kind NONE if unused) */
     const char *title[CC_A_COUNT];/* default titles (borrowed strings) */
+    int *flipped;                 /* per layer: data in the geom's frame (horizontal) */
 } cc_built;
 
 static inline cc_ldata *cc_built_ld(const cc_built *b, int layer, int panel)

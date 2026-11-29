@@ -279,3 +279,15 @@ int cc_layer_compute_aesthetics(const cc_plot_impl *plot, const cc_layer *layer,
     }
     return 0;
 }
+
+void cc_ldata_flip(cc_ldata *d)
+{
+    static const cc_aes_id pairs[][2] = { { CC_A_X, CC_A_Y },       { CC_A_XMIN, CC_A_YMIN },
+                                          { CC_A_XMAX, CC_A_YMAX }, { CC_A_XEND, CC_A_YEND },
+                                          { CC_A_XINTERCEPT, CC_A_YINTERCEPT } };
+    for (size_t k = 0; k < sizeof pairs / sizeof *pairs; k++) {
+        cc_vec t = d->aes[pairs[k][0]];
+        d->aes[pairs[k][0]] = d->aes[pairs[k][1]];
+        d->aes[pairs[k][1]] = t;
+    }
+}

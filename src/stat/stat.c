@@ -178,7 +178,8 @@ static int count_compute(const cc_layer *l, const cc_ldata *in, cc_ldata *out, c
     return cc_stat_by_group(l, in, out, ctx, count_group, err, errsz);
 }
 
-const cc_stat CC_STAT_COUNT = { .name = "count", .compute = count_compute, .default_y = "count" };
+const cc_stat CC_STAT_COUNT = { .name = "count", .compute = count_compute, .default_y = "count",
+    .orient = { .ok = 1, .main_orth = CC_OR_NO } };
 
 /* ------------------------------------------------------------------------ */
 /* stat_bin (ggplot2's bin_breaks_* / bin_vector)                           */
@@ -364,7 +365,8 @@ static int bin_compute(const cc_layer *l, const cc_ldata *in, cc_ldata *out, con
     return cc_stat_by_group(l, in, out, ctx, bin_group, err, errsz);
 }
 
-const cc_stat CC_STAT_BIN = { .name = "bin", .compute = bin_compute, .default_y = "count" };
+const cc_stat CC_STAT_BIN = { .name = "bin", .compute = bin_compute, .default_y = "count",
+    .orient = { .ok = 1, .main_orth = CC_OR_NO } };
 
 /* ------------------------------------------------------------------------ */
 /* Lookup                                                                    */

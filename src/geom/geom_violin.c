@@ -141,4 +141,5 @@ const cc_geom CC_GEOM_VIOLIN = {
     .def = { .colour = "grey20", .fill = "white", .linetype = "solid", .size = NAN,
              .linewidth = 0.5, .alpha = NAN, .shape = NAN, .stroke = NAN },
     .aes_used = CC_AES_USED_RECT,
+    .orient = { .ok = 1 },
 };

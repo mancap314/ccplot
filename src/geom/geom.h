@@ -9,6 +9,7 @@
 #include "grammar/plot.h"
 #include "position/position.h"
 #include "raster/canvas.h"
+#include "raster/shapes.h"
 #include "raster/text.h"
 #include "stat/stat.h"
 
@@ -19,6 +20,9 @@ typedef struct {
     double px0, py0, px1, py1; /* panel rectangle, device pixels */
     double xr[2], yr[2];       /* data ranges shown on the axes */
     double dpi;
+    /* Horizontal layer: the geom draws in its own frame (x along the plot's
+     * y axis); the canvas transform turns it. See cc_geom_point_px(). */
+    int flip;
 } cc_draw_ctx;
 
 static inline double cc_map_x(const cc_draw_ctx *c, double v)
@@ -29,6 +33,21 @@ static inline double cc_map_x(const cc_draw_ctx *c, double v)
 static inline double cc_map_y(const cc_draw_ctx *c, double v)
 {
     return c->py1 - (v - c->yr[0]) / (c->yr[1] - c->yr[0]) * (c->py1 - c->py0);
+}
+
+/* A point glyph at device (x, y) in the geom's frame, kept upright in a
+ * flipped layer (the frame's reflection is undone around the point). */
+static inline void cc_geom_point_px(const cc_draw_ctx *c, int shape, double x, double y, double size,
+                                    double lwd, cc_rgba col, cc_rgba fill)
+{
+    if (!c->flip) {
+        cc_canvas_point(c->cv, shape, x, y, size, lwd, col, fill);
+        return;
+    }
+    cc_canvas_save(c->cv);
+    cc_canvas_transform(c->cv, (cc_affine){ 0, -1, -1, 0, x + y, x + y });
+    cc_canvas_point(c->cv, shape, x, y, size, lwd, col, fill);
+    cc_canvas_restore(c->cv);
 }
 
 /* ggplot2 unit constants: .pt (points per mm) and .stroke (lwd per mm). */
@@ -77,6 +96,10 @@ typedef struct cc_geom {
      * default_aes), as CC_AES_BIT() flags: a layer only joins a legend for
      * an aesthetic its geom uses. */
     unsigned aes_used;
+    /* Orientation detection when the stat has none (identity). */
+    cc_orient_rule orient;
+    /* The legend key turns with the layer (draw_key_boxplot & co). */
+    int key_flips;
 } cc_geom;
 
 #define CC_AES_BIT(a) (1u << (a))

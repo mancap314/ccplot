@@ -252,6 +252,52 @@ static void test_geom_bin_2d_hex(void)
                     ->render(400, 300));
 }
 
+static void test_orientation(void)
+{
+    ccplot_clear_error();
+    /* discrete y, continuous x: horizontal boxes, dodged, keys turned */
+    golden_plot("horizontal_boxplot",
+                ccplot(mpg, aes("hwy", "class", .fill = "drv"))->geom_boxplot()->render(520, 400));
+    /* only y mapped: stat_count counts along x */
+    golden_plot("horizontal_bar",
+                ccplot(mpg, aes(.y = "class", .fill = "drv"))->geom_bar()->render(480, 360));
+    /* histogram and density of y; violins with an explicit orientation */
+    golden_plot("horizontal_histogram",
+                ccplot(mpg, aes(.y = "hwy"))
+                    ->geom_histogram(.bins = 20, .fill = "grey60")
+                    ->render(400, 320));
+    golden_plot("horizontal_density_violin",
+                ccplot(mpg, aes("hwy", "drv"))
+                    ->geom_violin(.orientation = "y", .draw_quantiles = { 0.5 })
+                    ->geom_point(.alpha = 0.3)
+                    ->render(480, 320));
+    /* ranges given on x: errorbars, pointranges, crossbars lie down */
+    DataFrame *df = df_new()
+                        ->col_s("grp", (const char *[]){ "a", "b", "c" }, 3)
+                        ->col_d("m", (double[]){ 2, 3.5, 2.8 }, 3)
+                        ->col_d("lo", (double[]){ 1.2, 2.9, 1.5 }, 3)
+                        ->col_d("hi", (double[]){ 2.6, 4.4, 3.3 }, 3)
+                        ->$$;
+    golden_plot("horizontal_ranges",
+                ccplot(df, aes("m", "grp", .xmin = "lo", .xmax = "hi"))
+                    ->geom_crossbar(.width = 0.6, .fill = "grey90")
+                    ->geom_errorbar(.width = 0.3, .colour = "red")
+                    ->geom_pointrange(.colour = "blue", .shape = 17)
+                    ->render(420, 300));
+    df_free(df);
+    /* smooth with orientation = "y": x fitted on y */
+    golden_plot("horizontal_smooth",
+                ccplot(mpg, aes("displ", "hwy"))
+                    ->geom_point()
+                    ->geom_smooth(.orientation = "y", .method = "lm", .formula = "y ~ poly(x, 2)")
+                    ->render(420, 320));
+    /* an invalid orientation is an error */
+    Image *bad = ccplot(mpg, aes("hwy", "class"))->geom_boxplot(.orientation = "z")->render(200, 200);
+    CHECK(bad == NULL);
+    CHECK(strstr(ccplot_last_error(), "orientation must be \"x\" or \"y\"") != NULL);
+    ccplot_clear_error();
+}
+
 static void test_geom_reference_lines(void)
 {
     ccplot_clear_error();
@@ -927,6 +973,7 @@ TEST_MAIN(TEST_CASE(test_geom_point),
           TEST_CASE(test_geom_contour),
           TEST_CASE(test_geom_density_2d),
           TEST_CASE(test_geom_bin_2d_hex),
+          TEST_CASE(test_orientation),
           TEST_CASE(test_geom_area),
           TEST_CASE(test_geom_histogram),
           TEST_CASE(test_geom_col_bar),

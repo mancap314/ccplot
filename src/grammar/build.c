@@ -15,6 +15,7 @@ void cc_built_free(cc_built *b)
     if (b->ld)
         for (int i = 0; i < b->nlayers * b->npanels; i++) cc_ldata_free(&b->ld[i]);
     free(b->ld);
+    free(b->flipped);
     for (int s = 0; s < CC_FACET_MAX_PANELS; s++) {
         cc_scale_free(&b->xs[s]);
         cc_scale_free(&b->ys[s]);
@@ -90,16 +91,81 @@ oom:
     return -1;
 }
 
-static void train_positions(cc_built *b, cc_scale *scales, int nslots, const int *slot, aes_pred pred)
+static void train_positions(cc_built *b, cc_scale *scales, int nslots, const int *slot, aes_pred pred,
+                            aes_pred flipped_pred)
 {
     for (int s = 0; s < nslots; s++) scales[s].has_range = 0;
-    for (int l = 0; l < b->nlayers; l++)
+    for (int l = 0; l < b->nlayers; l++) {
+        aes_pred pr = b->flipped && b->flipped[l] ? flipped_pred : pred;
         for (int p = 0; p < b->npanels; p++)
             for (int a = 0; a < CC_A_COUNT; a++) {
                 const cc_vec *v = &cc_built_ld(b, l, p)->aes[a];
-                if (pred((cc_aes_id)a) && v->kind == CC_VEC_NUM)
+                if (pr((cc_aes_id)a) && v->kind == CC_VEC_NUM)
                     cc_scale_train_num(&scales[slot[p]], v->num, v->n);
             }
+    }
+}
+
+/*
+ * ggplot2's has_flipped_aes(): whether layer i is horizontal. An explicit
+ * orientation wins; otherwise the stat's rule (or the geom's, for identity
+ * stats) looks at which positions are present, ranges, discreteness and
+ * per-group constancy. -1 with `err` set for an invalid orientation.
+ */
+static int detect_flipped(const cc_built *b, int i, const cc_layer *l, char *err, size_t errsz)
+{
+    const cc_orient_rule *r = l->stat->orient.ok ? &l->stat->orient : &l->geom->orient;
+    const char *o = l->params.orientation;
+    if (o && strcmp(o, "x") != 0 && strcmp(o, "y") != 0) {
+        snprintf(err, errsz, "orientation must be \"x\" or \"y\", not \"%s\"", o);
+        return -1;
+    }
+    if (!r->ok) return 0;
+    if (o) return o[0] == 'y';
+    int has_x = cc_built_layer_has(b, i, CC_A_X), has_y = cc_built_layer_has(b, i, CC_A_Y);
+    if (r->main_orth != CC_OR_NA && has_x != has_y) return !has_y == (r->main_orth == CC_OR_YES);
+    if (r->range_orth != CC_OR_NA) {
+        if (cc_built_layer_has(b, i, CC_A_YMIN) || cc_built_layer_has(b, i, CC_A_YMAX))
+            return r->range_orth != CC_OR_YES;
+        if (cc_built_layer_has(b, i, CC_A_XMIN) || cc_built_layer_has(b, i, CC_A_XMAX))
+            return r->range_orth == CC_OR_YES;
+    }
+    if (r->ambiguous) return 0;
+    int xd = 0, yd = 0;
+    for (int q = 0; q < b->npanels; q++) {
+        const cc_ldata *d = cc_built_ld(b, i, q);
+        xd |= d->aes[CC_A_X].kind == CC_VEC_NUM && d->aes[CC_A_X].mapped_discrete;
+        yd |= d->aes[CC_A_Y].kind == CC_VEC_NUM && d->aes[CC_A_Y].mapped_discrete;
+    }
+    if (xd != yd) return yd != r->main_cont;
+    if (r->group_equal) {
+        /* each group with a single x (vertical) or a single y (horizontal) */
+        for (int axis = 0; axis < 2; axis++) {
+            cc_aes_id a = axis == 0 ? CC_A_X : CC_A_Y;
+            if (!(axis == 0 ? has_x : has_y)) continue;
+            int total = 0, all_single = 1;
+            for (int q = 0; q < b->npanels && all_single; q++) {
+                const cc_ldata *d = cc_built_ld(b, i, q);
+                const double *v = cc_ldata_num(d, a);
+                total += d->n;
+                if (!v) continue;
+                for (int g = 0; g < d->ngroups && all_single; g++) {
+                    int seen = 0;
+                    double first = 0;
+                    for (int k = 0; k < d->n; k++) {
+                        if (d->group[k] != g) continue;
+                        if (!seen) first = v[k], seen = 1;
+                        else if (v[k] != first) {
+                            all_single = 0;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (total == 1 || all_single) return axis == 1;
+        }
+    }
+    return 0;
 }
 
 /* Splits a layer's full data into per-panel tables. */
@@ -146,7 +212,8 @@ int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
     b->nlayers = p->nlayers;
     b->npanels = b->facet.npanels > 0 ? b->facet.npanels : 1;
     b->ld = calloc((size_t)(b->nlayers > 0 ? b->nlayers : 1) * (size_t)b->npanels, sizeof *b->ld);
-    if (!b->ld) goto oom;
+    b->flipped = calloc((size_t)(b->nlayers > 0 ? b->nlayers : 1), sizeof *b->flipped);
+    if (!b->ld || !b->flipped) goto oom;
 
     /* scale slots */
     b->nxs = b->nys = 1;
@@ -202,8 +269,19 @@ int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
     if (map_discrete_positions(b, b->ys, b->yslot, cc_aes_is_y, err, errsz)) goto fail;
 
     /* 3. stats per panel, with the slot's x / y dimensions (binning, kde2d) */
-    train_positions(b, b->xs, b->nxs, b->xslot, cc_aes_is_x);
-    train_positions(b, b->ys, b->nys, b->yslot, cc_aes_is_y);
+    train_positions(b, b->xs, b->nxs, b->xslot, cc_aes_is_x, cc_aes_is_y);
+    train_positions(b, b->ys, b->nys, b->yslot, cc_aes_is_y, cc_aes_is_x);
+    /* orientation: horizontal layers continue in the geom's frame */
+    for (int i = 0; i < p->nlayers; i++) {
+        int f = detect_flipped(b, i, &p->layers[i], e, sizeof e);
+        if (f < 0) {
+            snprintf(err, errsz, "layer %d (geom_%s): %s", i + 1, p->layers[i].geom->name, e);
+            goto fail;
+        }
+        b->flipped[i] = f;
+        if (f)
+            for (int q = 0; q < b->npanels; q++) cc_ldata_flip(cc_built_ld(b, i, q));
+    }
     for (int i = 0; i < p->nlayers; i++) {
         const cc_layer *l = &p->layers[i];
         /* finite z range of the whole layer (StatContour$setup_params) */
@@ -223,6 +301,11 @@ int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
             ctx.x_range[1] = xs->has_range ? xs->range[1] : 1;
             ctx.y_range[0] = ys->has_range ? ys->range[0] : 0;
             ctx.y_range[1] = ys->has_range ? ys->range[1] : 1;
+            if (b->flipped[i]) { /* the geom's x is the plot's y */
+                double t0 = ctx.x_range[0], t1 = ctx.x_range[1];
+                ctx.x_range[0] = ctx.y_range[0], ctx.x_range[1] = ctx.y_range[1];
+                ctx.y_range[0] = t0, ctx.y_range[1] = t1;
+            }
             ctx.z_range[0] = zr[0];
             ctx.z_range[1] = zr[1];
             cc_ldata out;
@@ -249,7 +332,8 @@ int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
                 double *y = cc_ldata_set_num(d, CC_A_Y);
                 if (!y) goto oom;
                 memcpy(y, cc_ldata_extra(d, dy), (size_t)d->n * sizeof(double));
-                if (!b->title[CC_A_Y]) b->title[CC_A_Y] = dy;
+                cc_aes_id ta = b->flipped[i] ? CC_A_X : CC_A_Y;
+                if (!b->title[ta]) b->title[ta] = dy;
             }
             const char *df = l->stat->default_fill;
             if (df && !cc_ldata_has(d, CC_A_FILL) && !l->params.fill && cc_ldata_extra(d, df)) {
@@ -291,8 +375,8 @@ int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
         if (b->xs[s].kind == CC_SCALE_NONE) b->xs[s].kind = CC_SCALE_CONT;
         if (b->ys[s].kind == CC_SCALE_NONE) b->ys[s].kind = CC_SCALE_CONT;
     }
-    train_positions(b, b->xs, b->nxs, b->xslot, cc_aes_is_x);
-    train_positions(b, b->ys, b->nys, b->yslot, cc_aes_is_y);
+    train_positions(b, b->xs, b->nxs, b->xslot, cc_aes_is_x, cc_aes_is_y);
+    train_positions(b, b->ys, b->nys, b->yslot, cc_aes_is_y, cc_aes_is_x);
     int nld = b->nlayers * b->npanels;
     for (int k = 0; k < CC_NP_COUNT; k++) {
         cc_scale *s = &b->np[k];

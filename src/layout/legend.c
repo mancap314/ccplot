@@ -332,6 +332,18 @@ void cc_legend_draw(const cc_draw_ctx *c, const cc_theme *t, const cc_plot_impl 
         for (int i = 0; i < p->nlayers; i++) {
             if (!layer_in(p, b, lg, i)) continue;
             cc_key_data k = key_for(lg, &p->layers[i], j);
+            if (b->flipped && b->flipped[i] && p->layers[i].geom->key_flips) {
+                /* drawn transposed about the key centre */
+                double cx = 0.5 * (kx0 + kx1), cy = 0.5 * (ky0 + ky1);
+                double hw = 0.5 * (kx1 - kx0), hh = 0.5 * (ky1 - ky0);
+                cc_draw_ctx f = *c;
+                f.flip = 1;
+                cc_canvas_save(c->cv);
+                cc_canvas_transform(c->cv, (cc_affine){ 0, -1, -1, 0, cx + cy, cx + cy });
+                p->layers[i].geom->draw_key(&f, &k, cx - hh, cy - hw, cx + hh, cy + hw);
+                cc_canvas_restore(c->cv);
+                continue;
+            }
             p->layers[i].geom->draw_key(c, &k, kx0, ky0, kx1, ky1);
         }
         double cy = 0.5 * (ky0 + ky1);

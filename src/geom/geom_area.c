@@ -210,6 +210,7 @@ const cc_geom CC_GEOM_AREA = {
     .def = { .colour = "NA", .fill = "grey20", .linetype = "solid", .size = NAN,
              .linewidth = 0.5, .alpha = NAN, .shape = NAN, .stroke = NAN },
     .aes_used = CC_AES_USED_RECT,
+    .orient = { .ok = 1, .ambiguous = 1 },
 };
 
 /* geom_density: GeomArea with stat_density, an outline and no fill */
@@ -225,6 +226,7 @@ const cc_geom CC_GEOM_DENSITY = {
     .def = { .colour = "black", .fill = "NA", .linetype = "solid", .size = NAN,
              .linewidth = 0.5, .alpha = NAN, .shape = NAN, .stroke = NAN },
     .aes_used = CC_AES_USED_RECT,
+    .orient = { .ok = 1, .ambiguous = 1 },
 };
 
 const cc_geom CC_GEOM_RIBBON = {
@@ -239,4 +241,5 @@ const cc_geom CC_GEOM_RIBBON = {
     .def = { .colour = "NA", .fill = "grey20", .linetype = "solid", .size = NAN,
              .linewidth = 0.5, .alpha = NAN, .shape = NAN, .stroke = NAN },
     .aes_used = CC_AES_USED_RECT,
+    .orient = { .ok = 1, .range_orth = CC_OR_YES },
 };

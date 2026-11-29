@@ -165,4 +165,5 @@ oom:
     return -1;
 }
 
-const cc_stat CC_STAT_BOXPLOT = { .name = "boxplot", .compute = boxplot_compute };
+const cc_stat CC_STAT_BOXPLOT = { .name = "boxplot", .compute = boxplot_compute,
+    .orient = { .ok = 1, .main_orth = CC_OR_YES, .group_equal = 1 } };

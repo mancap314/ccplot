@@ -120,4 +120,5 @@ const cc_geom CC_GEOM_SMOOTH = {
     .def = { .colour = "#3366FF", .fill = "grey60", .linetype = "solid", .size = NAN,
              .linewidth = 1, .alpha = 0.4, .shape = NAN, .stroke = NAN },
     .aes_used = CC_AES_USED_RECT,
+    .orient = { .ok = 1, .ambiguous = 1 },
 };

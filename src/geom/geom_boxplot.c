@@ -128,7 +128,7 @@ static void draw_boxplot(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer
             double fontsize = size * CC_PT + stroke * CC_STROKE / 2;
             for (int k = 0; k < d->noutl[i]; k++)
                 if (set(d->outl[i][k]))
-                    cc_canvas_point(c->cv, (int)shape, cc_map_x(c, x[i]), cc_map_y(c, d->outl[i][k]),
+                    cc_geom_point_px(c, (int)shape, cc_map_x(c, x[i]), cc_map_y(c, d->outl[i][k]),
                                     cc_pt_px(c, fontsize), cc_lwd_px(c, stroke * CC_STROKE / 2), oc, of);
         }
         /* whiskers: segments without alpha */
@@ -201,4 +201,5 @@ const cc_geom CC_GEOM_BOXPLOT = {
     .aes_used = CC_AES_BIT(CC_A_COLOUR) | CC_AES_BIT(CC_A_FILL) | CC_AES_BIT(CC_A_SIZE) |
                 CC_AES_BIT(CC_A_ALPHA) | CC_AES_BIT(CC_A_SHAPE) | CC_AES_BIT(CC_A_LINETYPE) |
                 CC_AES_BIT(CC_A_LINEWIDTH),
+    .orient = { .ok = 1 }, .key_flips = 1,
 };

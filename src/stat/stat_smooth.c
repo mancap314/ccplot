@@ -476,4 +476,5 @@ static int smooth_compute(const cc_layer *l, const cc_ldata *in, cc_ldata *out, 
     return cc_stat_by_group(l, in, out, &c, smooth_group, err, errsz);
 }
 
-const cc_stat CC_STAT_SMOOTH = { .name = "smooth", .compute = smooth_compute };
+const cc_stat CC_STAT_SMOOTH = { .name = "smooth", .compute = smooth_compute,
+    .orient = { .ok = 1, .ambiguous = 1 } };

@@ -64,6 +64,9 @@ int cc_ldata_subset(cc_ldata *dst, const cc_ldata *src, const int *idx, int m);
 /* Appends the rows of `src` to `dst` (same columns). 0 on success. */
 int cc_ldata_append(cc_ldata *dst, const cc_ldata *src);
 
+/* Swaps the x-like and y-like position columns (ggplot2's flip_data()). */
+void cc_ldata_flip(cc_ldata *d);
+
 /*
  * ggplot2's compute_aesthetics + add_group for one layer. Evaluates the
  * layer's mapping (merged with the plot's) against its data, then assigns

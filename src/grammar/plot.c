@@ -27,7 +27,7 @@ static char *dupstr(const char *s)
                          X(label) X(fontface) X(closed) X(outlier_colour)         \
                          X(outlier_color) X(outlier_fill) X(kernel) X(bw_rule)    \
                          X(scale) X(outline_type) X(method) X(formula)            \
-                         X(direction) X(sides) X(contour_var)
+                         X(direction) X(sides) X(contour_var) X(orientation)
 
 /* CcDoubles parameters, copied like the strings */
 #define LAYER_VECTORS(X) X(breaks) X(h)

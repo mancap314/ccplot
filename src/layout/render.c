@@ -361,8 +361,22 @@ CcImage *cc_plot_render(const cc_plot_impl *p, int width, int height, double dpi
         draw_grid(&ctx, &r, &b.xb[sx], &b.yb[sy], lw);
         cc_canvas_save(cv);
         cc_canvas_clip_rect(cv, panel.x0, panel.y0, panel.x1, panel.y1);
-        for (int i = 0; i < p->nlayers; i++)
-            p->layers[i].geom->draw(&ctx, cc_built_ld(&b, i, q), &p->layers[i]);
+        for (int i = 0; i < p->nlayers; i++) {
+            if (!b.flipped[i]) {
+                p->layers[i].geom->draw(&ctx, cc_built_ld(&b, i, q), &p->layers[i]);
+                continue;
+            }
+            /* geom frame (u, v) -> device (px0 + px1 - v, py0 + py1 - u):
+             * its x runs up the plot's y axis, its y along the x axis */
+            cc_draw_ctx f = ctx;
+            f.flip = 1;
+            f.px0 = ctx.py0, f.px1 = ctx.py1, f.py0 = ctx.px0, f.py1 = ctx.px1;
+            f.xr[0] = ctx.yr[0], f.xr[1] = ctx.yr[1], f.yr[0] = ctx.xr[0], f.yr[1] = ctx.xr[1];
+            cc_canvas_save(cv);
+            cc_canvas_transform(cv, (cc_affine){ 0, -1, -1, 0, ctx.px0 + ctx.px1, ctx.py0 + ctx.py1 });
+            p->layers[i].geom->draw(&f, cc_built_ld(&b, i, q), &p->layers[i]);
+            cc_canvas_restore(cv);
+        }
         cc_canvas_restore(cv);
         cc_rect_el border = r.panel_border;
         border.fill.a = 0;

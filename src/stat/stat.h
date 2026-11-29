@@ -22,6 +22,21 @@ typedef struct {
     double z_range[2]; /* stat_contour: finite z range of the layer (all panels) */
 } cc_stat_ctx;
 
+/*
+ * How a stat or geom detects its orientation (ggplot2's has_flipped_aes()
+ * arguments). main_orth / range_orth: CC_OR_NA, CC_OR_NO, CC_OR_YES.
+ * ok = 0: the layer has no orientation (always x).
+ */
+enum { CC_OR_NA = 0, CC_OR_NO = 1, CC_OR_YES = 2 };
+typedef struct {
+    unsigned char ok;
+    unsigned char main_orth;   /* main_is_orthogonal */
+    unsigned char range_orth;  /* range_is_orthogonal */
+    unsigned char group_equal; /* group_has_equal */
+    unsigned char ambiguous;   /* only an explicit orientation flips */
+    unsigned char main_cont;   /* main_is_continuous */
+} cc_orient_rule;
+
 typedef struct cc_stat {
     const char *name;
     /* Computes `out` from `in` (all groups). 0, or -1 with `err` set. */
@@ -35,6 +50,8 @@ typedef struct cc_stat {
     /* Computed variable mapped to fill by default (unless fill is mapped or
      * set), e.g. after_stat(count) for stat_bin_2d. */
     const char *default_fill;
+    /* Orientation detection; when ok = 0 the geom's rule applies. */
+    cc_orient_rule orient;
 } cc_stat;
 
 extern const cc_stat CC_STAT_IDENTITY;

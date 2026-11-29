@@ -159,6 +159,7 @@ const cc_geom CC_GEOM_LINE = {
     .draw = draw_path,
     .draw_key = cc_draw_key_path,
     .def = PATH_DEFAULTS, .aes_used = CC_AES_USED_PATH,
+    .orient = { .ok = 1, .ambiguous = 1 },
 };
 
 /* ------------------------------------------------------------------------ */
@@ -236,6 +237,7 @@ const cc_geom CC_GEOM_STEP = {
     .draw_key = cc_draw_key_path,
     .def = PATH_DEFAULTS,
     .aes_used = CC_AES_USED_PATH,
+    .orient = { .ok = 1, .ambiguous = 1 },
 };
 
 /* geom_freqpoly: stat_bin counts joined by a path (pad = TRUE) */
@@ -249,4 +251,5 @@ const cc_geom CC_GEOM_FREQPOLY = {
     .draw_key = cc_draw_key_path,
     .def = PATH_DEFAULTS,
     .aes_used = CC_AES_USED_PATH,
+    .orient = { .ok = 1, .ambiguous = 1 },
 };

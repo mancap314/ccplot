@@ -154,4 +154,5 @@ oom:
     return -1;
 }
 
-const cc_stat CC_STAT_ALIGN = { .name = "align", .compute = align_compute };
+const cc_stat CC_STAT_ALIGN = { .name = "align", .compute = align_compute,
+    .orient = { .ok = 1, .ambiguous = 1 } };

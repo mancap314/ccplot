@@ -84,7 +84,7 @@ static void draw_pointrange(const cc_draw_ctx *c, const cc_ldata *d, const cc_la
         if (!set(shape) || !set(size)) continue;
         double alpha = cc_geom_alpha(d, l, i);
         double fontsize = size * CC_PT + st * CC_STROKE / 2;
-        cc_canvas_point(c->cv, (int)shape, cc_map_x(c, x[i]), cc_map_y(c, y[i]), cc_pt_px(c, fontsize),
+        cc_geom_point_px(c, (int)shape, cc_map_x(c, x[i]), cc_map_y(c, y[i]), cc_pt_px(c, fontsize),
                         cc_lwd_px(c, st * CC_STROKE / 2), cc_with_alpha(cc_geom_colour(d, l, i), alpha),
                         cc_with_alpha(cc_geom_fill(d, l, i), alpha));
     }
@@ -171,6 +171,7 @@ const cc_geom CC_GEOM_ERRORBAR = {
     .required = { CC_A_X, CC_A_YMIN, CC_A_YMAX }, .nrequired = 3,
     .setup_data = setup_width, .draw = draw_errorbar, .draw_key = cc_draw_key_path,
     .def = RANGE_DEFAULTS("NA", NAN, NAN), .aes_used = CC_AES_USED_PATH,
+    .orient = { .ok = 1, .range_orth = CC_OR_YES },
 };
 
 const cc_geom CC_GEOM_LINERANGE = {
@@ -178,6 +179,7 @@ const cc_geom CC_GEOM_LINERANGE = {
     .required = { CC_A_X, CC_A_YMIN, CC_A_YMAX }, .nrequired = 3,
     .draw = draw_linerange, .draw_key = draw_key_linerange,
     .def = RANGE_DEFAULTS("NA", NAN, NAN), .aes_used = CC_AES_USED_PATH,
+    .orient = { .ok = 1, .range_orth = CC_OR_YES }, .key_flips = 1,
 };
 
 const cc_geom CC_GEOM_POINTRANGE = {
@@ -186,6 +188,7 @@ const cc_geom CC_GEOM_POINTRANGE = {
     .draw = draw_pointrange, .draw_key = draw_key_pointrange,
     .def = RANGE_DEFAULTS("NA", 0.5, 1),
     .aes_used = CC_AES_USED_PATH | CC_AES_BIT(CC_A_FILL) | CC_AES_BIT(CC_A_SIZE) | CC_AES_BIT(CC_A_SHAPE),
+    .orient = { .ok = 1, .range_orth = CC_OR_YES }, .key_flips = 1,
 };
 
 const cc_geom CC_GEOM_CROSSBAR = {
@@ -193,6 +196,7 @@ const cc_geom CC_GEOM_CROSSBAR = {
     .required = { CC_A_X, CC_A_Y, CC_A_YMIN, CC_A_YMAX }, .nrequired = 4,
     .setup_data = setup_width, .draw = draw_crossbar, .draw_key = draw_key_crossbar,
     .def = RANGE_DEFAULTS("NA", NAN, NAN), .aes_used = CC_AES_USED_RECT,
+    .orient = { .ok = 1, .range_orth = CC_OR_YES }, .key_flips = 1,
 };
 
 /* GeomSegment$setup_data: xend defaults to x, yend to y. */

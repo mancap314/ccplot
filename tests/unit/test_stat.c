@@ -694,7 +694,78 @@ static void test_stat_density_2d(void)
     df_free(cars);
 }
 
+static void test_stat_bin_2d_hex(void)
+{
+    char err[160];
+    cc_ldata in, out;
+    /* bin_2d: range [0, 10] / 10 bins: breaks 0..10 (the bin past 10 is
+     * dropped), right-closed with the lowest included */
+    double x[6] = { 0, 1, 1.5, 10, 10, 4 }, y[6] = { 0, 0, 0, 0, 10, 4 };
+    make_xy(&in, x, y, NULL, 6, 1);
+    in.aes[CC_A_X].mapped_discrete = 0;
+    cc_stat_ctx ctx = { .x_range = { 0, 10 }, .y_range = { 0, 10 } };
+    cc_layer l = layer_with(CC_LAYER_ARGS(.bins = 10));
+    REQUIRE(CC_STAT_BIN_2D.compute(&l, &in, &out, &ctx, err, sizeof err) == 0);
+    /* rows: y bin 1 (x bins 1, 2, 10), y bin 4 (x bin 4), y bin 10 (x bin 10) */
+    REQUIRE(out.n == 5);
+    const double *cnt = cc_ldata_extra(&out, "count");
+    CHECK_NEAR(cc_ldata_num(&out, CC_A_X)[0], 0.5, 1e-6);
+    CHECK_NEAR(cnt[0], 2, 0); /* 0 and 1 */
+    CHECK_NEAR(cc_ldata_num(&out, CC_A_X)[1], 1.5, 1e-6);
+    CHECK_NEAR(cnt[1], 1, 0);
+    CHECK_NEAR(cc_ldata_num(&out, CC_A_X)[2], 9.5, 1e-6);
+    CHECK_NEAR(cc_ldata_num(&out, CC_A_Y)[3], 3.5, 1e-6);
+    CHECK_NEAR(cc_ldata_num(&out, CC_A_Y)[4], 9.5, 1e-6);
+    CHECK_NEAR(cc_ldata_extra(&out, "width")[0], 1, 1e-6);
+    CHECK_NEAR(cc_ldata_extra(&out, "density")[0], 2.0 / 6, 1e-15);
+    CHECK_NEAR(cc_ldata_extra(&out, "ncount")[1], 0.5, 1e-15);
+    cc_ldata_free(&out);
+    /* binwidth, weights */
+    double wt[6] = { 1, 2, 3, 4, 5, 6 };
+    double *w = cc_ldata_set_num(&in, CC_A_WEIGHT);
+    memcpy(w, wt, sizeof wt);
+    l = layer_with(CC_LAYER_ARGS(.binwidth = 5));
+    REQUIRE(CC_STAT_BIN_2D.compute(&l, &in, &out, &ctx, err, sizeof err) == 0);
+    REQUIRE(out.n == 3); /* x bins (0,5], (5,10]; y bins (0,5], (5,10] */
+    CHECK_NEAR(cc_ldata_extra(&out, "count")[0], 1 + 2 + 3 + 6, 0);
+    CHECK_NEAR(cc_ldata_extra(&out, "count")[1], 4, 0);
+    CHECK_NEAR(cc_ldata_extra(&out, "count")[2], 5, 0);
+    cc_ldata_free(&out);
+    cc_ldata_free(&in);
+
+    /* hexbin: points on lattice centres; rows sqrt(3)/2 apart, odd rows
+     * shifted half a cell */
+    double hx[5] = { 0, 2, 0.5, 1.5, 2 }, hy[5] = { 0, 0, 0.8660254, 0.8660254, 2 };
+    double *ox, *oy, *val;
+    int m = cc_hexbin(hx, hy, NULL, 5, (const double[]){ 1, 1 }, &ox, &oy, &val);
+    REQUIRE(m == 5);
+    double sum = 0;
+    for (int k = 0; k < m; k++) sum += val[k];
+    CHECK_NEAR(sum, 5, 0);
+    /* cells in lattice order: row 0 (x 0, 2), row 1 (x 0.5, 1.5), row 2 */
+    CHECK_NEAR(ox[0], 0, 2e-6);
+    CHECK_NEAR(oy[0], 0, 2e-6);
+    CHECK_NEAR(ox[1], 2, 2e-6);
+    CHECK_NEAR(ox[2], 0.5, 2e-6);
+    CHECK_NEAR(oy[2], sqrt(3.0) / 2, 1e-5);
+    CHECK_NEAR(ox[4], 2, 2e-6);
+    CHECK_NEAR(oy[4], sqrt(3.0), 1e-5); /* (2, 2) falls in the row-2 cell */
+    free(ox), free(oy), free(val);
+    /* the stat: width / height from the scale dimensions / bins */
+    make_xy(&in, hx, hy, NULL, 5, 1);
+    in.aes[CC_A_X].mapped_discrete = 0;
+    ctx = (cc_stat_ctx){ .x_range = { 0, 2 }, .y_range = { 0, 2 } };
+    l = layer_with(CC_LAYER_ARGS(.bins = 2));
+    REQUIRE(CC_STAT_BIN_HEX.compute(&l, &in, &out, &ctx, err, sizeof err) == 0);
+    CHECK(out.n == 5);
+    CHECK_NEAR(cc_ldata_extra(&out, "width")[0], 1, 0);
+    CHECK_NEAR(cc_ldata_extra(&out, "ndensity")[0], 1, 0);
+    cc_ldata_free(&out);
+    cc_ldata_free(&in);
+}
+
 TEST_MAIN(TEST_CASE(test_stat_count),
+          TEST_CASE(test_stat_bin_2d_hex),
           TEST_CASE(test_stat_density_2d),
           TEST_CASE(test_stat_contour),
           TEST_CASE(test_stat_smooth),

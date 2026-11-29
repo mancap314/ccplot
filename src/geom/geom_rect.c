@@ -142,12 +142,29 @@ static int setup_tile(cc_ldata *d, const cc_layer *l, char *err, size_t errsz)
     }
     x = cc_ldata_num(d, CC_A_X);
     y = cc_ldata_num(d, CC_A_Y);
+    const double *wc = cc_ldata_extra(d, "width"), *hc = cc_ldata_extra(d, "height");
     for (int i = 0; i < d->n; i++) {
-        xmin[i] = x[i] - w / 2, xmax[i] = x[i] + w / 2;
-        ymin[i] = y[i] - h / 2, ymax[i] = y[i] + h / 2;
+        double wi = wc && wc[i] == wc[i] ? wc[i] : w, hi = hc && hc[i] == hc[i] ? hc[i] : h;
+        xmin[i] = x[i] - wi / 2, xmax[i] = x[i] + wi / 2;
+        ymin[i] = y[i] - hi / 2, ymax[i] = y[i] + hi / 2;
     }
     return 0;
 }
+
+/* geom_bin_2d: stat_bin_2d's counts drawn as tiles (ggplot2 >= 3.5) */
+const cc_geom CC_GEOM_BIN_2D = {
+    .name = "bin_2d",
+    .stat = &CC_STAT_BIN_2D,
+    .position = &CC_POS_IDENTITY,
+    .required = { CC_A_X, CC_A_Y },
+    .nrequired = 2,
+    .setup_data = setup_tile,
+    .draw = draw_rect,
+    .draw_key = cc_draw_key_polygon,
+    .def = { .colour = "NA", .fill = "grey20", .linetype = "solid", .size = NAN, .linewidth = 0.1,
+             .alpha = NAN, .shape = NAN, .stroke = NAN },
+    .aes_used = CC_AES_USED_RECT,
+};
 
 const cc_geom CC_GEOM_TILE = {
     .name = "tile",

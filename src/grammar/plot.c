@@ -135,6 +135,8 @@ static CcPlot *impl_geom_raster_(CcLayerArgs a);
 static CcPlot *impl_geom_rug_(CcLayerArgs a);
 static CcPlot *impl_geom_contour_(CcLayerArgs a);
 static CcPlot *impl_geom_density_2d_(CcLayerArgs a);
+static CcPlot *impl_geom_bin_2d_(CcLayerArgs a);
+static CcPlot *impl_geom_hex_(CcLayerArgs a);
 static CcPlot *impl_labs_(CcLabsArgs a);
 static CcPlot *impl_xlab_(CcLabelArg a);
 static CcPlot *impl_ylab_(CcLabelArg a);
@@ -311,6 +313,8 @@ static CcPlot *impl_geom_raster_(CcLayerArgs a) { return add_geom(&CC_GEOM_RASTE
 static CcPlot *impl_geom_rug_(CcLayerArgs a) { return add_geom(&CC_GEOM_RUG, a); }
 static CcPlot *impl_geom_contour_(CcLayerArgs a) { return add_geom(&CC_GEOM_CONTOUR, a); }
 static CcPlot *impl_geom_density_2d_(CcLayerArgs a) { return add_geom(&CC_GEOM_DENSITY_2D, a); }
+static CcPlot *impl_geom_bin_2d_(CcLayerArgs a) { return add_geom(&CC_GEOM_BIN_2D, a); }
+static CcPlot *impl_geom_hex_(CcLayerArgs a) { return add_geom(&CC_GEOM_HEX, a); }
 /* geom_jitter: points with position_jitter(width, height) */
 static CcPlot *impl_geom_jitter_(CcLayerArgs a)
 {

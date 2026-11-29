@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 107 / 139 tasks done. Current phase: Phase 6 (Phases 0–5 complete; v0.1.0 MVP tagged).
+**Status:** 108 / 139 tasks done. Current phase: Phase 6 (Phases 0–5 complete; v0.1.0 MVP tagged).
 
 ---
 
@@ -125,7 +125,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [x] `geom_label`
 - [x] `geom_contour` (marching squares)
 - [x] `geom_density_2d`
-- [ ] `geom_hex`, `geom_bin_2d`
+- [x] `geom_hex`, `geom_bin_2d`
 - [x] `position_dodge`, `position_dodge2`
 - [x] `position_fill`, `position_jitter`, `position_nudge`, `geom_jitter`
 - [ ] Horizontal orientation (`orientation`, flipped aesthetics) for bar, col, histogram, boxplot, density, violin

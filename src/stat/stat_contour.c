@@ -85,8 +85,7 @@ int cc_pretty(double lo, double hi, int n, double *out, int max)
     return m;
 }
 
-/* seq(from, to, by = by) as R's seq.default computes it. */
-static int seq_by(double from, double to, double by, double *out, int max)
+int cc_seq_by(double from, double to, double by, double *out, int max)
 {
     double del = to - from;
     if (del == 0 && to == 0) {
@@ -115,7 +114,7 @@ static int fullseq(const double r[2], double size, double *out, int max)
         out[1] = r[1] + size / 2;
         return 2;
     }
-    return seq_by(floor(r[0] / size) * size, ceil(r[1] / size) * size, size, out, max);
+    return cc_seq_by(floor(r[0] / size) * size, ceil(r[1] / size) * size, size, out, max);
 }
 
 /* signif(x, 1) */

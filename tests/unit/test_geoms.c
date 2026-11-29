@@ -235,6 +235,23 @@ static void test_geom_density_2d(void)
                     ->render(560, 320));
 }
 
+static void test_geom_bin_2d_hex(void)
+{
+    ccplot_clear_error();
+    /* fill = after_stat(count) by default, legend titled "count" */
+    golden_plot("geom_bin_2d",
+                ccplot(mpg, aes("displ", "hwy"))->geom_bin_2d()->render(480, 360));
+    golden_plot("geom_bin_2d_bins",
+                ccplot(mpg, aes("displ", "hwy"))->geom_bin_2d(.bins = 15, .colour = "white")->render(480, 360));
+    golden_plot("geom_hex",
+                ccplot(mpg, aes("displ", "hwy"))->geom_hex(.bins = 15)->render(480, 360));
+    /* a fill constant replaces the count mapping (no legend) */
+    golden_plot("geom_hex_fill",
+                ccplot(mpg, aes("cty", "hwy"))
+                    ->geom_hex(.bins = 10, .fill = "steelblue", .colour = "white", .alpha = 0.8)
+                    ->render(400, 300));
+}
+
 static void test_geom_reference_lines(void)
 {
     ccplot_clear_error();
@@ -909,6 +926,7 @@ TEST_MAIN(TEST_CASE(test_geom_point),
           TEST_CASE(test_geom_label),
           TEST_CASE(test_geom_contour),
           TEST_CASE(test_geom_density_2d),
+          TEST_CASE(test_geom_bin_2d_hex),
           TEST_CASE(test_geom_area),
           TEST_CASE(test_geom_histogram),
           TEST_CASE(test_geom_col_bar),

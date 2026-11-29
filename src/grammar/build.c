@@ -251,6 +251,13 @@ int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
                 memcpy(y, cc_ldata_extra(d, dy), (size_t)d->n * sizeof(double));
                 if (!b->title[CC_A_Y]) b->title[CC_A_Y] = dy;
             }
+            const char *df = l->stat->default_fill;
+            if (df && !cc_ldata_has(d, CC_A_FILL) && !l->params.fill && cc_ldata_extra(d, df)) {
+                double *f = cc_ldata_set_num(d, CC_A_FILL);
+                if (!f) goto oom;
+                memcpy(f, cc_ldata_extra(d, df), (size_t)d->n * sizeof(double));
+                if (!b->title[CC_A_FILL]) b->title[CC_A_FILL] = df;
+            }
             for (int r = 0; r < l->geom->nrequired; r++) {
                 cc_aes_id a = l->geom->required[r];
                 if (d->n > 0 && !cc_ldata_has(d, a)) {

@@ -32,6 +32,9 @@ typedef struct cc_stat {
     int (*finish)(const cc_layer *l, cc_ldata *const *panels, int npanels, char *err, size_t errsz);
     /* Computed variable mapped to y by default (ggplot's after_stat()). */
     const char *default_y;
+    /* Computed variable mapped to fill by default (unless fill is mapped or
+     * set), e.g. after_stat(count) for stat_bin_2d. */
+    const char *default_fill;
 } cc_stat;
 
 extern const cc_stat CC_STAT_IDENTITY;
@@ -44,12 +47,25 @@ extern const cc_stat CC_STAT_YDENSITY;
 extern const cc_stat CC_STAT_SMOOTH;
 extern const cc_stat CC_STAT_CONTOUR;
 extern const cc_stat CC_STAT_DENSITY_2D;
+extern const cc_stat CC_STAT_BIN_2D;
+extern const cc_stat CC_STAT_BIN_HEX;
 
 /* MASS::kde2d(x, y, h, n = c(nx, ny), lims = c(xlo, xhi, ylo, yhi)):
  * grid gx (nx), gy (ny) and densities z[j * nx + i]. 0, or -1 when out of
  * memory. */
 int cc_kde2d(const double *x, const double *y, int n, const double h[2], int nx, int ny,
              const double lims[4], double *gx, double *gy, double *z);
+
+/* seq(from, to, by = by) as R's seq.default computes it; returns the count
+ * (0 when invalid or more than `max`). */
+int cc_seq_by(double from, double to, double by, double *out, int max);
+
+/* hexbin::hexbin() + hcell2xy() as ggplot2's hexBinSummarise() calls them
+ * (sum of weights w, NULL = 1): centres and values of the non-empty cells,
+ * allocated (the caller frees). Returns the count, -1 out of memory, -2
+ * too many cells. */
+int cc_hexbin(const double *x, const double *y, const double *w, int n, const double binwidth[2],
+              double **ox, double **oy, double **value);
 
 /* R's pretty(c(lo, hi), n): writes up to `max` equally spaced round values
  * covering [lo, hi]; returns their count. */

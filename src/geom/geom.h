@@ -159,6 +159,8 @@ extern const cc_geom CC_GEOM_FREQPOLY;
 extern const cc_geom CC_GEOM_LABEL;
 extern const cc_geom CC_GEOM_CONTOUR;
 extern const cc_geom CC_GEOM_DENSITY_2D;
+extern const cc_geom CC_GEOM_BIN_2D;
+extern const cc_geom CC_GEOM_HEX;
 extern const cc_geom CC_GEOM_TILE;
 extern const cc_geom CC_GEOM_RASTER;
 extern const cc_geom CC_GEOM_RUG;

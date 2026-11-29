@@ -630,6 +630,8 @@ typedef struct {
     M(CcPlot *, geom_rug_, (CcLayerArgs a), CC_PLOT_SINK)                      \
     M(CcPlot *, geom_contour_, (CcLayerArgs a), CC_PLOT_SINK)                  \
     M(CcPlot *, geom_density_2d_, (CcLayerArgs a), CC_PLOT_SINK)               \
+    M(CcPlot *, geom_bin_2d_, (CcLayerArgs a), CC_PLOT_SINK)                   \
+    M(CcPlot *, geom_hex_, (CcLayerArgs a), CC_PLOT_SINK)                      \
     M(CcPlot *, labs_, (CcLabsArgs a), CC_PLOT_SINK)                           \
     M(CcPlot *, xlab_, (CcLabelArg a), CC_PLOT_SINK)                           \
     M(CcPlot *, ylab_, (CcLabelArg a), CC_PLOT_SINK)                           \
@@ -729,6 +731,8 @@ typedef CcPlot Plot;
 #define geom_rug(...) geom_rug_(CC_LAYER_ARGS(__VA_ARGS__))
 #define geom_contour(...) geom_contour_(CC_LAYER_ARGS(__VA_ARGS__))
 #define geom_density_2d(...) geom_density_2d_(CC_LAYER_ARGS(__VA_ARGS__))
+#define geom_bin_2d(...) geom_bin_2d_(CC_LAYER_ARGS(__VA_ARGS__))
+#define geom_hex(...) geom_hex_(CC_LAYER_ARGS(__VA_ARGS__))
 #define labs(...) labs_(CC_ARGS(CcLabsArgs, __VA_ARGS__))
 #define xlab(...) xlab_(CC_ARGS(CcLabelArg, __VA_ARGS__))
 #define ylab(...) ylab_(CC_ARGS(CcLabelArg, __VA_ARGS__))

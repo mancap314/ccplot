@@ -37,6 +37,14 @@ int cc_vec_subset(cc_vec *dst, const cc_vec *src, const int *idx, int m);
 /* Level label of row i (NULL for NA or non-discrete). */
 const char *cc_vec_label(const cc_vec *v, int i);
 
+/* Discrete vector of strings (NULL = NA): sorted unique levels with R-like
+ * collation. 0, or -1 when out of memory. */
+int cc_vec_from_strings(const char *const *v, int n, cc_vec *out);
+
+/* factor() of numbers: levels are the sorted unique values, labelled like
+ * as.character() (dates as YYYY-MM-DD). 0, or -1 when out of memory. */
+int cc_vec_factor_num(const double *v, int n, int time_kind, cc_vec *out);
+
 /*
  * Evaluates an aesthetic expression against a data frame: a column name or
  * factor(column). Character columns become discrete with sorted levels,

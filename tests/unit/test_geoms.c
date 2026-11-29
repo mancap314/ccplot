@@ -751,6 +751,14 @@ static void test_coord_radial(void)
     ccplot_clear_error();
 }
 
+static void test_aes_expressions(void)
+{
+    ccplot_clear_error();
+    /* arithmetic positions; a comparison maps to a FALSE / TRUE legend */
+    golden_plot("aes_expr_arith",
+                ccplot(mpg, aes("displ * 2", "hwy/cty", .colour = "hwy > 25"))->geom_point()->render(480, 360));
+}
+
 static void test_geom_reference_lines(void)
 {
     ccplot_clear_error();
@@ -1441,6 +1449,7 @@ TEST_MAIN(TEST_CASE(test_geom_point),
           TEST_CASE(test_coord_trans),
           TEST_CASE(test_coord_polar),
           TEST_CASE(test_coord_radial),
+          TEST_CASE(test_aes_expressions),
           TEST_CASE(test_geom_area),
           TEST_CASE(test_geom_histogram),
           TEST_CASE(test_geom_col_bar),

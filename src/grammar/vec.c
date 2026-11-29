@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "grammar/vec.h"
+#include "grammar/expr.h"
 #include "data/datetime.h"
 #include "data/frame.h"
 #include "scale/format.h"
@@ -91,7 +92,7 @@ static int cmp_double(const void *a, const void *b)
 
 /* Discrete vector from a numeric column: levels are the sorted unique
  * values, labelled like as.character(). */
-static int num_to_disc(const double *v, int n, int time_kind, cc_vec *out)
+int cc_vec_factor_num(const double *v, int n, int time_kind, cc_vec *out)
 {
     double *u = malloc((size_t)(n > 0 ? n : 1) * sizeof *u);
     if (!u) return -1;
@@ -141,7 +142,7 @@ static int cmp_collate_p(const void *a, const void *b)
 }
 
 /* Discrete vector from strings: sorted unique levels (R-like collation). */
-static int str_to_disc(const char *const *v, int n, cc_vec *out)
+int cc_vec_from_strings(const char *const *v, int n, cc_vec *out)
 {
     const char **u = malloc((size_t)(n > 0 ? n : 1) * sizeof *u);
     if (!u) return -1;
@@ -180,7 +181,7 @@ oom:
     return -1;
 }
 
-/* Trims spaces in place-ish: copies s[a..b) without surrounding blanks. */
+/* Trims spaces: copies s[0..len) without surrounding blanks. */
 static void trimmed(const char *s, size_t len, char *dst, size_t dstsz)
 {
     while (len > 0 && (*s == ' ' || *s == '\t')) s++, len--;
@@ -188,6 +189,58 @@ static void trimmed(const char *s, size_t len, char *dst, size_t dstsz)
     if (len >= dstsz) len = dstsz - 1;
     memcpy(dst, s, len);
     dst[len] = '\0';
+}
+
+/* Column j as a vector (factor(): as_factor). 0, or -1 when out of memory. */
+static int column_vec(const CcDataFrame *df, int j, int as_factor, cc_vec *out)
+{
+    int n = cc_df_nrow(df), rc = 0;
+    switch (cc_df_type(df, j)) {
+    case CC_COL_NUM:
+    case CC_COL_DATE:
+    case CC_COL_DATETIME: {
+        int tk = cc_df_type(df, j) == CC_COL_DATE ? 1 : cc_df_type(df, j) == CC_COL_DATETIME ? 2 : 0;
+        if (as_factor) {
+            rc = cc_vec_factor_num(cc_df_num(df, j), n, tk, out);
+        } else {
+            rc = cc_vec_new_num(out, n);
+            if (!rc) memcpy(out->num, cc_df_num(df, j), (size_t)n * sizeof(double));
+            out->time_kind = tk;
+        }
+        break;
+    }
+    case CC_COL_STR:
+        rc = cc_vec_from_strings(cc_df_str(df, j), n, out);
+        break;
+    case CC_COL_FACTOR: {
+        int nl = cc_df_nlevels(df, j);
+        out->kind = CC_VEC_DISC;
+        out->n = n;
+        out->is_factor = 1;
+        out->nlevels = nl;
+        out->levels = calloc((size_t)(nl > 0 ? nl : 1), sizeof(char *));
+        out->code = malloc((size_t)(n > 0 ? n : 1) * sizeof(int));
+        if (!out->levels || !out->code) {
+            rc = -1;
+            break;
+        }
+        for (int k = 0; k < nl && !rc; k++)
+            if (!(out->levels[k] = dupstr(cc_df_level(df, j, k)))) rc = -1;
+        if (!rc) memcpy(out->code, cc_df_codes(df, j), (size_t)n * sizeof(int));
+        break;
+    }
+    }
+    if (rc) cc_vec_free(out);
+    return rc;
+}
+
+/* Expression variables are the data frame's columns. */
+static int df_lookup(void *ctx, const char *name, cc_vec *out)
+{
+    const CcDataFrame *df = ctx;
+    int j = cc_df_find(df, name);
+    if (j < 0) return 1;
+    return column_vec(df, j, 0, out);
 }
 
 int cc_eval_aes(const CcDataFrame *df, const char *expr, cc_vec *out, char *err, size_t errsz)
@@ -209,44 +262,14 @@ int cc_eval_aes(const CcDataFrame *df, const char *expr, cc_vec *out, char *err,
     }
     int j = cc_df_find(df, name);
     if (j < 0) {
-        snprintf(err, errsz, "column \"%s\" not found in the data", name);
-        return -1;
+        /* anything but a column (or factor of one): an expression */
+        cc_expr *x;
+        if (cc_expr_parse(expr, &x, err, errsz)) return -1;
+        int rc = cc_expr_eval(x, cc_df_nrow(df), df_lookup, (void *)df, out, err, errsz);
+        cc_expr_free(x);
+        return rc;
     }
-    int n = cc_df_nrow(df), rc = 0;
-    switch (cc_df_type(df, j)) {
-    case CC_COL_NUM:
-    case CC_COL_DATE:
-    case CC_COL_DATETIME: {
-        int tk = cc_df_type(df, j) == CC_COL_DATE ? 1 : cc_df_type(df, j) == CC_COL_DATETIME ? 2 : 0;
-        if (as_factor) {
-            rc = num_to_disc(cc_df_num(df, j), n, tk, out);
-        } else {
-            rc = cc_vec_new_num(out, n);
-            if (!rc) memcpy(out->num, cc_df_num(df, j), (size_t)n * sizeof(double));
-            out->time_kind = tk;
-        }
-        break;
-    }
-    case CC_COL_STR:
-        rc = str_to_disc(cc_df_str(df, j), n, out);
-        break;
-    case CC_COL_FACTOR: {
-        int nl = cc_df_nlevels(df, j);
-        out->kind = CC_VEC_DISC;
-        out->n = n;
-        out->is_factor = 1;
-        out->nlevels = nl;
-        out->levels = calloc((size_t)(nl > 0 ? nl : 1), sizeof(char *));
-        out->code = malloc((size_t)(n > 0 ? n : 1) * sizeof(int));
-        if (!out->levels || !out->code) { rc = -1; break; }
-        for (int k = 0; k < nl && !rc; k++)
-            if (!(out->levels[k] = dupstr(cc_df_level(df, j, k)))) rc = -1;
-        if (!rc) memcpy(out->code, cc_df_codes(df, j), (size_t)n * sizeof(int));
-        break;
-    }
-    }
-    if (rc) {
-        cc_vec_free(out);
+    if (column_vec(df, j, as_factor, out)) {
         snprintf(err, errsz, "out of memory evaluating \"%s\"", e);
         return -1;
     }

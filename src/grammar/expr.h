@@ -9,13 +9,16 @@
  *   -  + (prefix)             ^ (right-associative)
  *   primary: number, "string" or 'string', name or `quoted name`, TRUE,
  *            FALSE, NA, Inf, NaN, NULL, ( expr ), name(arg, name = arg, ...)
- * ..name.. (old ggplot2 notation) reads as name.
+ * ..name.. (old ggplot2 notation) reads as name. && and || work element-wise
+ * (R 4.3 requires length-1 operands).
  * SPDX-License-Identifier: MIT
  */
 #ifndef CC_GRAMMAR_EXPR_H
 #define CC_GRAMMAR_EXPR_H
 
 #include <stddef.h>
+
+#include "grammar/vec.h"
 
 typedef enum {
     CC_EX_NUM,    /* num */
@@ -57,5 +60,19 @@ void cc_expr_free(cc_expr *e);
 /* R's deparse() layout of the expression ("displ * 2", "x^2",
  * "f(a, b = 1)"), truncated to fit. Returns the full length. */
 size_t cc_expr_deparse(const cc_expr *e, char *buf, size_t size);
+
+/* Variable lookup for evaluation: 0 with `out` filled (n values), 1 when
+ * the name is unknown, -1 when out of memory. */
+typedef int (*cc_expr_lookup)(void *ctx, const char *name, cc_vec *out);
+
+/*
+ * Evaluates `e` for n rows, R-style: values are numeric, logical, character
+ * or factor vectors, length-1 values recycle, NA propagates. The result is
+ * numeric (keeping a date tag through + and -) or discrete: strings get
+ * sorted levels, factors keep theirs, logicals become "FALSE" / "TRUE".
+ * Returns 0, or -1 with a message in `err`.
+ */
+int cc_expr_eval(const cc_expr *e, int n, cc_expr_lookup look, void *ctx, cc_vec *out, char *err,
+                 size_t errsz);
 
 #endif /* CC_GRAMMAR_EXPR_H */

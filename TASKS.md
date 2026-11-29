@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 122 / 143 tasks done. Current phase: Phase 8 (Phases 0–7 complete; v0.1.0 MVP tagged).
+**Status:** 122 / 152 tasks done. Current phase: Phase 8 (Phases 0–7 complete; v0.1.0 MVP tagged).
 
 ---
 
@@ -162,12 +162,24 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [ ] `guides()`, `guide_legend(nrow, reverse)`
 - [ ] Title and caption alignment options
 - [x] Verify axis titles when x or y is not mapped (now "x"/"y"; ggplot2 may show none or the first mapped `ymin`-family variable)
-- [ ] Performance: 1M-point scatter, glyph and shape caching
-- [ ] Per-render scratch arena for the build/draw pipeline: save/restore marks to bound peak memory, chunked buffers instead of realloc, plain malloc under sanitizers; plots, data frames and images keep malloc
-- [ ] Drawing backend interface: the render pipeline draws through one device API (paths, strokes with caps/joins/dashes, fills, text, clips, transforms, alpha, images) implemented by the raster canvas, SVG and PDF; identical layout in all three (same font metrics)
+- [ ] Drawing backend interface: the render pipeline records a display list (paths, strokes with caps/joins/dashes, fills, text, clips, transforms, alpha, images) that the raster canvas, SVG and PDF replay; identical layout in all three (same font metrics); the list can later be replayed per raster band on several threads
 - [ ] SVG backend (required): `ggsave()`-style `save_svg(path, width, height, units)` / `render_svg()`; native paths and strokes, opacity, clip paths, text as `<text>` (Liberation Sans) with an option for glyph outlines, `geom_raster` as an embedded PNG; tests: well-formed XML, stable reference files
 - [ ] PDF backend (required, for publishers): PDF 1.4 writer, `save_pdf(path, width, height, units)`; Flate-compressed content streams, transparency via ExtGState, clipping, Liberation Sans embedded (subset TrueType, selectable text), images; tests: structure check and, in CI, rasterised pages compared with the PNG goldens
 - [ ] Physical output sizes for all backends: width/height in in, cm, mm or px plus dpi (as `ggsave(units, dpi)`), with text and line sizes in points
 - [ ] API reference documentation
 - [ ] Full gallery
 - [ ] Align drawing defaults with ggplot2 4.0 (boxplot median and whisker widths, violin quantiles, `geom_label` border/text colours, ink/paper theme), checked against R
+
+## Phase 11 — Performance optimisation
+Baseline: [tools/bench_baseline.txt](tools/bench_baseline.txt). Every optimisation keeps output identical (goldens and R reference tests unchanged).
+- [ ] No hidden mutable global state: rule in CLAUDE.md; fix the statics in `viridis.c` and `loess.c`
+- [ ] Benchmark program `tools/ccplot_bench` and a recorded baseline
+- [ ] Point and glyph sprites: shapes pre-rasterised at sub-pixel offsets and blended (target: 100k-point scatter at least 10x faster)
+- [ ] Fast PNG encoder: faster deflate, compression level option (target: 5x)
+- [ ] SIMD span compositing and coverage accumulation: plain C reference, SSE2/NEON paths, AVX2 chosen at run time; bit-identical results
+- [ ] Heavy stat kernels: cache-blocked, vectorised `kde2d` (target: 100k-point `geom_density_2d` 10x faster), loess operator rows
+- [ ] Thread pool and a thread-count setting; deterministic output whatever the count
+- [ ] Banded multithreaded rasterisation (the display list replayed per band)
+- [ ] Threaded stats per group and per panel; parallel PNG compression
+- [ ] Thread-safety audit (error state, font cache, chain sinks) and a stress test rendering plots from several threads (ThreadSanitizer in CI)
+- [ ] Per-render scratch arena for the build/draw pipeline: save/restore marks to bound peak memory, chunked buffers instead of realloc, plain malloc under sanitizers; plots, data frames and images keep malloc

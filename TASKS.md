@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 113 / 139 tasks done. Current phase: Phase 6 (Phases 0–5 complete; v0.1.0 MVP tagged).
+**Status:** 113 / 140 tasks done. Current phase: Phase 7 (Phases 0–6 complete; v0.1.0 MVP tagged).
 
 ---
 
@@ -167,3 +167,4 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [ ] Optional SVG backend via the canvas interface
 - [ ] API reference documentation
 - [ ] Full gallery
+- [ ] Align drawing defaults with ggplot2 4.0 (boxplot median and whisker widths, violin quantiles, `geom_label` border/text colours, ink/paper theme), checked against R

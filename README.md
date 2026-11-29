@@ -27,6 +27,7 @@ Image *img = ccplot(mpg, aes("displ", "hwy", .colour = "class"))
 
 See the **[gallery](docs/gallery/README.md)** for 41 examples, each shown next to
 its code and the equivalent ggplot2 call.
+The **[API reference](docs/reference.md)** lists every function and argument.
 
 ## Quick start
 

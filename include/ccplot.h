@@ -284,8 +284,11 @@ CcDataFrame *cc_dataset(const char *name);
 /* ------------------------------------------------------------------------ */
 
 /*
- * Aesthetic mappings: each field names a data column, or factor(column).
- * Like ggplot2's aes(x, y, ...), x and y may be given positionally:
+ * Aesthetic mappings: each field names a data column or is an R-style
+ * expression on the columns ("displ * 2", "factor(cyl)", "hwy > 25",
+ * "cut_width(displ, 1)", "after_stat(count / max(count))", "'label'"; see
+ * docs/reference.md). Like ggplot2's aes(x, y, ...), x and y may be given
+ * positionally:
  *   aes("wt", "mpg", .colour = "factor(cyl)")
  */
 typedef struct {

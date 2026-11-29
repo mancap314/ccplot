@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 145 / 155 tasks done. Current phase: Phase 10 (Phases 0–9 complete; v0.1.0 MVP tagged).
+**Status:** 146 / 155 tasks done. Current phase: Phase 11 (Phases 0–10 complete; v0.1.0 MVP tagged).
 
 ---
 
@@ -167,7 +167,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [x] SVG backend (required): `ggsave()`-style `save_svg(path, width, height, units)` / `render_svg()`; native paths and strokes, opacity, clip paths, text as `<text>` (Liberation Sans) with an option for glyph outlines, `geom_raster` as an embedded PNG; tests: well-formed XML, stable reference files
 - [x] PDF backend (required, for publishers): PDF 1.4 writer, `save_pdf(path, width, height, units)`; Flate-compressed content streams, transparency via ExtGState, clipping, Liberation Sans embedded (subset TrueType, selectable text), images; tests: structure check and, in CI, rasterised pages compared with the PNG goldens
 - [x] Physical output sizes for all backends: width/height in in, cm, mm or px plus dpi (as `ggsave(units, dpi)`), with text and line sizes in points
-- [ ] API reference documentation
+- [x] API reference documentation
 - [x] Full gallery
 - [x] Legend keys: a layer draws a key only for the values present in its own data (ggplot2 3.5+; see the `aes_expr_literal` golden)
 - [x] Align drawing defaults with ggplot2 4.0 (boxplot part styles and staples, violin quantiles, `geom_label` border/text colours), checked against R

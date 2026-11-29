@@ -10,6 +10,14 @@
 
 typedef enum { CC_SCALE_NONE = 0, CC_SCALE_CONT = 1, CC_SCALE_DISC = 2 } cc_scale_kind;
 
+/* Continuous position transforms (scales::transform_*()). */
+typedef enum { CC_TRANS_IDENTITY = 0, CC_TRANS_LOG10, CC_TRANS_SQRT, CC_TRANS_REVERSE } cc_trans;
+
+/* "identity", "log10", "sqrt", "reverse"; -1 if unknown. */
+int cc_trans_parse(const char *name);
+double cc_trans_apply(cc_trans t, double v);
+double cc_trans_inverse(cc_trans t, double v);
+
 typedef struct {
     cc_aes_id aes;
     cc_scale_kind kind;
@@ -22,6 +30,7 @@ typedef struct {
     int nlevels;
     int all_char;  /* only character data so far: levels kept sorted */
     char *title;   /* owned */
+    cc_trans trans; /* continuous position scales: data are already transformed */
 } cc_scale;
 
 void cc_scale_init(cc_scale *s, cc_aes_id aes);

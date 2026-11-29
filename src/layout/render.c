@@ -259,8 +259,9 @@ CcImage *cc_plot_render(const cc_plot_impl *p, int width, int height, double dpi
     const char *title = p->title && *p->title ? p->title : NULL;
     const char *subtitle = p->subtitle && *p->subtitle ? p->subtitle : NULL;
     const char *caption = p->caption && *p->caption ? p->caption : NULL;
-    const char *xt = p->aes_label[CC_A_X] ? p->aes_label[CC_A_X] : (b.title[CC_A_X] ? b.title[CC_A_X] : NULL);
-    const char *yt = p->aes_label[CC_A_Y] ? p->aes_label[CC_A_Y] : (b.title[CC_A_Y] ? b.title[CC_A_Y] : NULL);
+    /* a scale's name wins over labs(), which wins over the mapping */
+    const char *xt = p->scale_name[0] ? p->scale_name[0] : p->aes_label[CC_A_X] ? p->aes_label[CC_A_X] : b.title[CC_A_X];
+    const char *yt = p->scale_name[1] ? p->scale_name[1] : p->aes_label[CC_A_Y] ? p->aes_label[CC_A_Y] : b.title[CC_A_Y];
 
     /* --- legends ----------------------------------------------------------- */
     cc_legend legends[CC_LEGEND_MAX];

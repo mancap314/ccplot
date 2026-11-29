@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 113 / 140 tasks done. Current phase: Phase 7 (Phases 0–6 complete; v0.1.0 MVP tagged).
+**Status:** 114 / 140 tasks done. Current phase: Phase 7 (Phases 0–6 complete; v0.1.0 MVP tagged).
 
 ---
 
@@ -133,7 +133,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [x] Unit tests vs R values (KDE, loess, quantiles, binning)
 
 ## Phase 7 — Scales expansion
-- [ ] Transforms: `log10`, `sqrt`, `reverse`
+- [x] Transforms: `log10`, `sqrt`, `reverse`
 - [ ] `limits`, `breaks`, `labels`, `expand` arguments
 - [ ] `scale_*_manual`, `scale_*_identity`
 - [ ] `scale_*_gradient`, `gradient2`, `gradientn`

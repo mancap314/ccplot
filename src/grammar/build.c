@@ -120,6 +120,16 @@ static cc_aes_id frame_aes(cc_aes_id a, int flipped)
     return a;
 }
 
+/* The scale transform for a stat-mapped aesthetic `a` of layer i, given in
+ * the geom's frame (map_statistic() transforms these values). */
+static cc_trans stat_trans(const cc_plot_impl *p, const cc_built *b, int i, cc_aes_id a)
+{
+    cc_aes_id pa = frame_aes(a, b->flipped[i]);
+    if (cc_aes_is_x(pa)) return (cc_trans)p->trans_x;
+    if (cc_aes_is_y(pa)) return (cc_trans)p->trans_y;
+    return CC_TRANS_IDENTITY;
+}
+
 /* after_stat() mappings of layer i, panel d: computed variables (or
  * computed aesthetics) copied into the mapped aesthetics. */
 static int map_after_stat(const cc_plot_impl *p, const cc_built *b, int i, cc_ldata *d, char *err,
@@ -155,7 +165,8 @@ static int map_after_stat(const cc_plot_impl *p, const cc_built *b, int i, cc_ld
             snprintf(err, errsz, "out of memory building the plot");
             return -1;
         }
-        memcpy(v, tmp, (size_t)d->n * sizeof *v);
+        cc_trans tr = stat_trans(p, b, i, t);
+        for (int r = 0; r < d->n; r++) v[r] = cc_trans_apply(tr, tmp[r]);
         free(tmp);
     }
     return 0;
@@ -349,6 +360,21 @@ int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
         }
     }
 
+    /* scale transforms: continuous position columns in transformed space
+     * from here on (ggplot2's transform_df) */
+    for (int s = 0; s < CC_FACET_MAX_PANELS; s++) b->xs[s].trans = p->trans_x, b->ys[s].trans = p->trans_y;
+    if (p->trans_x || p->trans_y)
+        for (int i = 0; i < p->nlayers * b->npanels; i++) {
+            cc_ldata *d = &b->ld[i];
+            for (int a = 0; a < CC_A_COUNT; a++) {
+                cc_trans t = cc_aes_is_x((cc_aes_id)a) ? (cc_trans)p->trans_x
+                             : cc_aes_is_y((cc_aes_id)a) ? (cc_trans)p->trans_y : CC_TRANS_IDENTITY;
+                cc_vec *v = &d->aes[a];
+                if (t == CC_TRANS_IDENTITY || v->kind != CC_VEC_NUM || v->mapped_discrete) continue;
+                for (int r = 0; r < d->n; r++) v->num[r] = cc_trans_apply(t, v->num[r]);
+            }
+        }
+
     /* 2. discrete positions (per slot) */
     cc_scale_kind xk = position_kind(b, CC_A_X, cc_aes_is_x), yk = position_kind(b, CC_A_Y, cc_aes_is_y);
     for (int s = 0; s < CC_FACET_MAX_PANELS; s++) b->xs[s].kind = xk, b->ys[s].kind = yk;
@@ -422,7 +448,9 @@ int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
             if (dy && !cc_ldata_has(d, CC_A_Y) && cc_ldata_extra(d, dy)) {
                 double *y = cc_ldata_set_num(d, CC_A_Y);
                 if (!y) goto oom;
-                memcpy(y, cc_ldata_extra(d, dy), (size_t)d->n * sizeof(double));
+                const double *src = cc_ldata_extra(d, dy);
+                cc_trans tr = stat_trans(p, b, i, CC_A_Y);
+                for (int r = 0; r < d->n; r++) y[r] = cc_trans_apply(tr, src[r]);
                 cc_aes_id ta = b->flipped[i] ? CC_A_X : CC_A_Y;
                 if (!b->title[ta]) b->title[ta] = dy;
             }
@@ -498,12 +526,20 @@ int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
     b->xb = calloc((size_t)b->nxs, sizeof *b->xb);
     b->yb = calloc((size_t)b->nys, sizeof *b->yb);
     if (!b->xb || !b->yb) goto oom;
+    /* coord_cartesian() limits are in data units: transform them too */
+    double xlim[2], ylim[2];
+    for (int k = 0; k < 2; k++) {
+        xlim[k] = cc_trans_apply((cc_trans)p->trans_x, p->xlim[k]);
+        ylim[k] = cc_trans_apply((cc_trans)p->trans_y, p->ylim[k]);
+    }
+    if (xlim[0] > xlim[1]) { double t = xlim[0]; xlim[0] = xlim[1]; xlim[1] = t; }
+    if (ylim[0] > ylim[1]) { double t = ylim[0]; ylim[0] = ylim[1]; ylim[1] = t; }
     for (int s = 0; s < b->nxs; s++) {
-        cc_scale_view_range(&b->xs[s], p->xlim, p->expand, b->xr[s]);
+        cc_scale_view_range(&b->xs[s], xlim, p->expand, b->xr[s]);
         cc_scale_breaks(&b->xs[s], b->xr[s], &b->xb[s]);
     }
     for (int s = 0; s < b->nys; s++) {
-        cc_scale_view_range(&b->ys[s], p->ylim, p->expand, b->yr[s]);
+        cc_scale_view_range(&b->ys[s], ylim, p->expand, b->yr[s]);
         cc_scale_breaks(&b->ys[s], b->yr[s], &b->yb[s]);
     }
     return 0;

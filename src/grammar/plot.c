@@ -88,6 +88,8 @@ static void plot_destroy(CcObj *o)
         free(d->subtitle);
         free(d->caption);
         for (int i = 0; i < CC_A_COUNT; i++) free(d->aes_label[i]);
+        free(d->scale_name[0]);
+        free(d->scale_name[1]);
         free(d);
     }
     free(p);
@@ -139,6 +141,14 @@ static CcPlot *impl_geom_bin_2d_(CcLayerArgs a);
 static CcPlot *impl_geom_hex_(CcLayerArgs a);
 static CcPlot *impl_labs_(CcLabsArgs a);
 static CcPlot *impl_xlab_(CcLabelArg a);
+static CcPlot *impl_scale_x_continuous_(CcScaleContinuousArgs a);
+static CcPlot *impl_scale_y_continuous_(CcScaleContinuousArgs a);
+static CcPlot *impl_scale_x_log10_(CcScaleContinuousArgs a);
+static CcPlot *impl_scale_y_log10_(CcScaleContinuousArgs a);
+static CcPlot *impl_scale_x_sqrt_(CcScaleContinuousArgs a);
+static CcPlot *impl_scale_y_sqrt_(CcScaleContinuousArgs a);
+static CcPlot *impl_scale_x_reverse_(CcScaleContinuousArgs a);
+static CcPlot *impl_scale_y_reverse_(CcScaleContinuousArgs a);
 static CcPlot *impl_ylab_(CcLabelArg a);
 static CcPlot *impl_ggtitle_(CcTitleArgs a);
 static CcPlot *impl_coord_cartesian_(CcCoordArgs a);
@@ -416,6 +426,43 @@ static CcPlot *impl_ggtitle_(CcTitleArgs a)
 /* ------------------------------------------------------------------------ */
 /* Coordinates                                                               */
 /* ------------------------------------------------------------------------ */
+
+/* scale_*_continuous(): axis 0 = x, 1 = y; `forced` is the transform of
+ * the scale_*_log10() & co shortcuts (NULL: from the arguments). */
+static CcPlot *set_position_scale(int axis, CcScaleContinuousArgs a, const char *fn, const char *forced)
+{
+    CcPlot *p = cc_plot_self();
+    if (p == &plot_sink || cc_obj_failed(&p->obj)) return p;
+    const char *tn = forced ? forced : a.transform ? a.transform : a.trans;
+    int t = cc_trans_parse(tn);
+    if (t < 0) {
+        cc_obj_fail(&p->obj, "%s(): unknown transform \"%s\" (use \"identity\", \"log10\", \"sqrt\" or "
+                             "\"reverse\")", fn, tn);
+        return p;
+    }
+    cc_plot_impl *d = p->impl_;
+    if (axis == 0) d->trans_x = t;
+    else d->trans_y = t;
+    if (a.name) {
+        char *nm = dupstr(a.name);
+        if (!nm) {
+            cc_obj_fail(&p->obj, "out of memory in %s()", fn);
+            return p;
+        }
+        free(d->scale_name[axis]);
+        d->scale_name[axis] = nm;
+    }
+    return p;
+}
+
+static CcPlot *impl_scale_x_continuous_(CcScaleContinuousArgs a) { return set_position_scale(0, a, "scale_x_continuous", NULL); }
+static CcPlot *impl_scale_y_continuous_(CcScaleContinuousArgs a) { return set_position_scale(1, a, "scale_y_continuous", NULL); }
+static CcPlot *impl_scale_x_log10_(CcScaleContinuousArgs a) { return set_position_scale(0, a, "scale_x_log10", "log10"); }
+static CcPlot *impl_scale_y_log10_(CcScaleContinuousArgs a) { return set_position_scale(1, a, "scale_y_log10", "log10"); }
+static CcPlot *impl_scale_x_sqrt_(CcScaleContinuousArgs a) { return set_position_scale(0, a, "scale_x_sqrt", "sqrt"); }
+static CcPlot *impl_scale_y_sqrt_(CcScaleContinuousArgs a) { return set_position_scale(1, a, "scale_y_sqrt", "sqrt"); }
+static CcPlot *impl_scale_x_reverse_(CcScaleContinuousArgs a) { return set_position_scale(0, a, "scale_x_reverse", "reverse"); }
+static CcPlot *impl_scale_y_reverse_(CcScaleContinuousArgs a) { return set_position_scale(1, a, "scale_y_reverse", "reverse"); }
 
 static CcPlot *impl_coord_cartesian_(CcCoordArgs a)
 {

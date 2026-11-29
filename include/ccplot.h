@@ -454,6 +454,21 @@ typedef struct {
     const char *x, *y, *colour, *color, *fill, *size, *shape, *alpha, *linetype, *linewidth;
 } CcLabsArgs;
 typedef struct { int _cc; const char *label; } CcLabelArg;
+
+/*
+ * Continuous position scales (ggplot2's scale_x_continuous() & co):
+ *   ->scale_x_continuous(.name = "Weight", .transform = "log10")
+ *   ->scale_y_log10()   ->scale_x_sqrt()   ->scale_y_reverse()
+ * .transform: "identity", "log10", "sqrt" or "reverse" (.trans: the older
+ * name). Data are transformed before stats; breaks come from the transform
+ * and are labelled with the original values. .name replaces the axis title
+ * (it wins over labs()).
+ */
+typedef struct {
+    int _cc;
+    const char *name;
+    const char *transform, *trans;
+} CcScaleContinuousArgs;
 typedef struct { int _cc; const char *title, *subtitle; } CcTitleArgs;
 
 /*
@@ -635,6 +650,14 @@ typedef struct {
     M(CcPlot *, geom_hex_, (CcLayerArgs a), CC_PLOT_SINK)                      \
     M(CcPlot *, labs_, (CcLabsArgs a), CC_PLOT_SINK)                           \
     M(CcPlot *, xlab_, (CcLabelArg a), CC_PLOT_SINK)                           \
+    M(CcPlot *, scale_x_continuous_, (CcScaleContinuousArgs a), CC_PLOT_SINK)  \
+    M(CcPlot *, scale_y_continuous_, (CcScaleContinuousArgs a), CC_PLOT_SINK)  \
+    M(CcPlot *, scale_x_log10_, (CcScaleContinuousArgs a), CC_PLOT_SINK)       \
+    M(CcPlot *, scale_y_log10_, (CcScaleContinuousArgs a), CC_PLOT_SINK)       \
+    M(CcPlot *, scale_x_sqrt_, (CcScaleContinuousArgs a), CC_PLOT_SINK)        \
+    M(CcPlot *, scale_y_sqrt_, (CcScaleContinuousArgs a), CC_PLOT_SINK)        \
+    M(CcPlot *, scale_x_reverse_, (CcScaleContinuousArgs a), CC_PLOT_SINK)     \
+    M(CcPlot *, scale_y_reverse_, (CcScaleContinuousArgs a), CC_PLOT_SINK)     \
     M(CcPlot *, ylab_, (CcLabelArg a), CC_PLOT_SINK)                           \
     M(CcPlot *, ggtitle_, (CcTitleArgs a), CC_PLOT_SINK)                       \
     M(CcPlot *, coord_cartesian_, (CcCoordArgs a), CC_PLOT_SINK)               \
@@ -736,6 +759,14 @@ typedef CcPlot Plot;
 #define geom_hex(...) geom_hex_(CC_LAYER_ARGS(__VA_ARGS__))
 #define labs(...) labs_(CC_ARGS(CcLabsArgs, __VA_ARGS__))
 #define xlab(...) xlab_(CC_ARGS(CcLabelArg, __VA_ARGS__))
+#define scale_x_continuous(...) scale_x_continuous_(CC_ARGS(CcScaleContinuousArgs, __VA_ARGS__))
+#define scale_y_continuous(...) scale_y_continuous_(CC_ARGS(CcScaleContinuousArgs, __VA_ARGS__))
+#define scale_x_log10(...) scale_x_log10_(CC_ARGS(CcScaleContinuousArgs, __VA_ARGS__))
+#define scale_y_log10(...) scale_y_log10_(CC_ARGS(CcScaleContinuousArgs, __VA_ARGS__))
+#define scale_x_sqrt(...) scale_x_sqrt_(CC_ARGS(CcScaleContinuousArgs, __VA_ARGS__))
+#define scale_y_sqrt(...) scale_y_sqrt_(CC_ARGS(CcScaleContinuousArgs, __VA_ARGS__))
+#define scale_x_reverse(...) scale_x_reverse_(CC_ARGS(CcScaleContinuousArgs, __VA_ARGS__))
+#define scale_y_reverse(...) scale_y_reverse_(CC_ARGS(CcScaleContinuousArgs, __VA_ARGS__))
 #define ylab(...) ylab_(CC_ARGS(CcLabelArg, __VA_ARGS__))
 #define ggtitle(...) ggtitle_(CC_ARGS(CcTitleArgs, __VA_ARGS__))
 #define coord_cartesian(...) coord_cartesian_(CC_COORD_ARGS(__VA_ARGS__))

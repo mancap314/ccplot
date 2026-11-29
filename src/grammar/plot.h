@@ -49,6 +49,9 @@ typedef struct cc_plot_impl {
     int expand;
     /* facets */
     cc_facet_spec facet;
+    /* position scales: scale_x_continuous() & co */
+    int trans_x, trans_y;   /* cc_trans */
+    char *scale_name[2];    /* x, y; NULL = default title */
     /* axis guides (set_ = 0: default) */
     CcGuideAxis guide_x, guide_y;
     /* theme (complete theme plus theme() overrides) */

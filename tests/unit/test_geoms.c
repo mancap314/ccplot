@@ -327,6 +327,43 @@ static void test_after_stat_scale(void)
                     ->render(560, 360));
 }
 
+static void test_scale_transforms(void)
+{
+    ccplot_clear_error();
+    /* log10 on both axes: breaks_log() fills a narrow range with 1-3-10 steps */
+    golden_plot("scale_log10",
+                ccplot(mtcars, aes("hp", "disp"))->geom_point()->scale_x_log10()->scale_y_log10()->render(420, 320));
+    /* stats run on transformed data: a straight lm fit in log-log space */
+    golden_plot("scale_log10_smooth",
+                ccplot(mpg, aes("displ", "hwy"))
+                    ->geom_point()
+                    ->geom_smooth(.method = "lm")
+                    ->scale_x_log10(.name = "displacement (log)")
+                    ->labs(.x = "ignored: the scale name wins")
+                    ->render(420, 320));
+    /* sqrt counts and a reversed axis */
+    golden_plot("scale_sqrt",
+                ccplot(mpg, aes("class"))->geom_bar()->scale_y_sqrt()->render(420, 300));
+    golden_plot("scale_reverse",
+                ccplot(mtcars, aes("wt", "mpg"))
+                    ->geom_point()
+                    ->scale_x_reverse()
+                    ->scale_y_continuous(.transform = "reverse")
+                    ->render(400, 300));
+    /* coord_cartesian() limits are given in data units */
+    golden_plot("scale_log10_coord",
+                ccplot(mtcars, aes("hp", "mpg"))
+                    ->geom_point()
+                    ->scale_x_log10()
+                    ->coord_cartesian(.xlim = { 60, 200 })
+                    ->render(400, 300));
+    /* an unknown transform is an error */
+    Image *bad = ccplot(mtcars, aes("hp", "mpg"))->geom_point()->scale_x_continuous(.transform = "log2")->render(100, 100);
+    CHECK(bad == NULL);
+    CHECK(strstr(ccplot_last_error(), "scale_x_continuous(): unknown transform \"log2\"") != NULL);
+    ccplot_clear_error();
+}
+
 static void test_geom_reference_lines(void)
 {
     ccplot_clear_error();
@@ -1004,6 +1041,7 @@ TEST_MAIN(TEST_CASE(test_geom_point),
           TEST_CASE(test_geom_bin_2d_hex),
           TEST_CASE(test_orientation),
           TEST_CASE(test_after_stat_scale),
+          TEST_CASE(test_scale_transforms),
           TEST_CASE(test_geom_area),
           TEST_CASE(test_geom_histogram),
           TEST_CASE(test_geom_col_bar),

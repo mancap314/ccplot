@@ -143,6 +143,111 @@ void cc_scale_view_range(const cc_scale *s, const double coord_lim[2], int expan
     }
 }
 
+int cc_trans_parse(const char *name)
+{
+    if (!name || !strcmp(name, "identity")) return CC_TRANS_IDENTITY;
+    if (!strcmp(name, "log10")) return CC_TRANS_LOG10;
+    if (!strcmp(name, "sqrt")) return CC_TRANS_SQRT;
+    if (!strcmp(name, "reverse")) return CC_TRANS_REVERSE;
+    return -1;
+}
+
+double cc_trans_apply(cc_trans t, double v)
+{
+    switch (t) {
+    case CC_TRANS_LOG10: return log10(v); /* -Inf at 0, NaN below */
+    case CC_TRANS_SQRT: return sqrt(v);
+    case CC_TRANS_REVERSE: return -v;
+    default: return v;
+    }
+}
+
+double cc_trans_inverse(cc_trans t, double v)
+{
+    switch (t) {
+    case CC_TRANS_LOG10: return pow(10.0, v);
+    case CC_TRANS_SQRT: return v * v;
+    case CC_TRANS_REVERSE: return -v;
+    default: return v;
+    }
+}
+
+static int cmp_dbl_asc(const void *a, const void *b)
+{
+    double x = *(const double *)a, y = *(const double *)b;
+    return (x > y) - (x < y);
+}
+
+/* scales::breaks_log(n = 5, base = 10) on the data-space range [lo, hi],
+ * with log_sub_breaks() and its extended_breaks() fallback. */
+static int log_breaks(double lo, double hi, double *out, int max)
+{
+    const int n = 5;
+    const double base = 10;
+    if (!isfinite(lo) || !isfinite(hi) || !(lo > 0)) return 0;
+    double r0 = log10(lo), r1 = log10(hi);
+    double mn = floor(r0), mx = ceil(r1);
+    if (mx == mn) {
+        out[0] = pow(base, mn);
+        return 1;
+    }
+    double lo_v = pow(base, r0), hi_v = pow(base, r1);
+    for (double by = floor((mx - mn) / n) + 1; by >= 1; by--) {
+        int m = 0, rel = 0;
+        for (double e = mn; e <= mx + 1e-9 && m < max; e += by) {
+            double b = pow(base, e);
+            out[m++] = b;
+            rel += lo_v <= b && b <= hi_v;
+        }
+        if (rel >= n - 2) return m;
+    }
+    /* log_sub_breaks(): add the 1..9 multiples that best fill the decades */
+    double steps[10] = { 1 };
+    int nsteps = 1, cand[8], ncand = 0;
+    for (int c = 2; c < 10; c++) cand[ncand++] = c;
+    double br[512];
+    int nb = 0, rel = 0;
+    while (ncand > 0) {
+        int best = 0;
+        double best_delta = -1;
+        for (int c = 0; c < ncand; c++) { /* delta(): smallest log gap with the candidate */
+            double v[12];
+            int k = 0;
+            v[k++] = cand[c];
+            for (int s = 0; s < nsteps; s++) v[k++] = steps[s];
+            v[k++] = base;
+            qsort(v, (size_t)k, sizeof *v, cmp_dbl_asc);
+            double d = INFINITY;
+            for (int i = 1; i < k; i++) d = fmin(d, log10(v[i]) - log10(v[i - 1]));
+            if (d > best_delta) best_delta = d, best = c;
+        }
+        steps[nsteps++] = cand[best];
+        for (int c = best; c < ncand - 1; c++) cand[c] = cand[c + 1];
+        ncand--;
+        nb = 0, rel = 0;
+        for (int s = 0; s < nsteps; s++) /* outer(base^seq(min, max), steps) */
+            for (double e = mn; e <= mx + 1e-9 && nb < 512; e++) {
+                double b = pow(base, e) * steps[s];
+                br[nb++] = b;
+                rel += lo_v <= b && b <= hi_v;
+            }
+        if (rel >= n - 2) break;
+    }
+    if (rel >= n - 2) {
+        qsort(br, (size_t)nb, sizeof *br, cmp_dbl_asc);
+        int first = -1, last = -1;
+        for (int i = 0; i < nb; i++) {
+            if (first < 0 && lo_v <= br[i]) first = i;
+            if (br[i] <= hi_v) last = i;
+        }
+        int a = first - 1 > 0 ? first - 1 : 0, z = last + 1 < nb - 1 ? last + 1 : nb - 1;
+        int m = 0;
+        for (int i = a; i <= z && m < max; i++) out[m++] = br[i];
+        return m;
+    }
+    return cc_extended_breaks(lo_v, hi_v, n, out, max);
+}
+
 void cc_scale_breaks(const cc_scale *s, const double range[2], cc_breaks *b)
 {
     memset(b, 0, sizeof *b);
@@ -156,19 +261,37 @@ void cc_scale_breaks(const cc_scale *s, const double range[2], cc_breaks *b)
         }
         return;
     }
-    double raw[CC_MAX_BREAKS];
-    int n = cc_extended_breaks(range[0], range[1], 5, raw, CC_MAX_BREAKS);
+    double raw[CC_MAX_BREAKS], data[CC_MAX_BREAKS];
+    int n;
+    if (s->trans == CC_TRANS_IDENTITY) {
+        n = cc_extended_breaks(range[0], range[1], 5, raw, CC_MAX_BREAKS);
+        memcpy(data, raw, (size_t)n * sizeof *raw);
+    } else {
+        /* get_breaks(): the transform's breaks on the inverse of the limits
+         * (squished into its domain), transformed back */
+        double l0 = range[0], l1 = range[1];
+        if (s->trans == CC_TRANS_LOG10) l0 = fmax(l0, -100), l1 = fmax(l1, -100);
+        if (s->trans == CC_TRANS_SQRT) l0 = fmax(l0, 0), l1 = fmax(l1, 0);
+        double d0 = cc_trans_inverse(s->trans, l0), d1 = cc_trans_inverse(s->trans, l1);
+        double lo = fmin(d0, d1), hi = fmax(d0, d1);
+        n = s->trans == CC_TRANS_LOG10 ? log_breaks(lo, hi, data, CC_MAX_BREAKS)
+                                       : cc_extended_breaks(lo, hi, 5, data, CC_MAX_BREAKS);
+        for (int i = 0; i < n; i++) raw[i] = cc_trans_apply(s->trans, data[i]);
+    }
     /* censor breaks outside the range (tolerating rounding) */
     double eps = 1e-10 * (range[1] - range[0]);
+    double kept[CC_MAX_BREAKS];
     for (int i = 0; i < n; i++)
-        if (raw[i] >= range[0] - eps && raw[i] <= range[1] + eps) b->pos[b->n++] = raw[i];
+        if (raw[i] >= range[0] - eps && raw[i] <= range[1] + eps) kept[b->n] = data[i], b->pos[b->n++] = raw[i];
     char (*txt)[CC_NUMBUF] = malloc((size_t)(b->n > 0 ? b->n : 1) * sizeof *txt);
-    if (txt) {
-        cc_format_numbers(b->pos, b->n, 7, txt);
+    if (txt) { /* labels of the untransformed values */
+        cc_format_numbers(kept, b->n, 7, txt);
         for (int i = 0; i < b->n; i++) snprintf(b->label[i], CC_LABEL_MAX, "%s", txt[i]);
         free(txt);
     }
-    /* minor breaks from the uncensored majors, minus the majors */
+    /* minor breaks from the uncensored majors, minus the majors (in
+     * transformed space; regular_minor_breaks(reverse) mirrors the same) */
+    qsort(raw, (size_t)n, sizeof *raw, cmp_dbl_asc);
     double mn[2 * CC_MAX_BREAKS];
     int nm = cc_minor_breaks(raw, n, range[0], range[1], mn, 2 * CC_MAX_BREAKS);
     for (int i = 0; i < nm; i++) {

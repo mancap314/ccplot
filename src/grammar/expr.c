@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: MIT
  */
 #include "grammar/expr.h"
+#include "data/datetime.h"
 #include "data/frame.h"
 #include "scale/format.h"
 
@@ -681,7 +682,11 @@ static const char *str_at(const val *v, int i, char buf[CC_NUMBUF])
         return v->num[j] != 0 ? "TRUE" : "FALSE";
     case V_NUM:
         if (v->num[j] != v->num[j]) return NULL;
-        cc_format_number(v->num[j], buf);
+        if (v->time_kind && isfinite(v->num[j])) /* as.character(<Date>) */
+            cc_format_time(v->num[j], v->time_kind == 2,
+                           v->time_kind == 2 ? "%Y-%m-%d %H:%M:%S" : "%Y-%m-%d", buf, CC_NUMBUF);
+        else
+            cc_format_number(v->num[j], buf);
         return buf;
     default: return NULL;
     }
@@ -906,6 +911,13 @@ static int eval_node(evalctx *c, const cc_expr *e, val *out)
             return -1;
         }
         int rc;
+        if (a.n != b.n && a.n != 1 && b.n != 1) {
+            char o[8];
+            eval_fail(c, "'%s': lengths differ (%d and %d)", op_name(e->op, o), a.n, b.n);
+            val_free(&a);
+            val_free(&b);
+            return -1;
+        }
         switch (e->op) {
         case CC_OP_EQ: case CC_OP_NE: case CC_OP_LT: case CC_OP_GT: case CC_OP_LE: case CC_OP_GE:
             rc = eval_compare(c, e->op, &a, &b, out);
@@ -928,10 +940,733 @@ static int eval_node(evalctx *c, const cc_expr *e, val *out)
 /* Functions                                                                 */
 /* ------------------------------------------------------------------------ */
 
+#define MAX_PARAMS 6
+#define MAX_DOTS 32
+
+/* R's argument matching: named arguments bind to parameters by exact name,
+ * the rest fill the unbound parameters in order; "..." takes every
+ * remaining positional argument (and unknown names). */
+typedef struct {
+    const cc_expr *arg[MAX_PARAMS];
+    const cc_expr *dots[MAX_DOTS];
+    const char *dotname[MAX_DOTS];
+    int ndots;
+} bound;
+
+static int bind_args(evalctx *c, const cc_expr *e, const char *const *params, bound *b)
+{
+    memset(b, 0, sizeof *b);
+    int np = 0, has_dots = 0;
+    while (np < MAX_PARAMS && params[np]) has_dots |= !strcmp(params[np], "..."), np++;
+    int used[MAX_PARAMS] = { 0 };
+    char dep_buf[80];
+    for (int i = 0; i < e->nargs; i++) {
+        const char *nm = e->argnames[i];
+        if (!nm) continue;
+        int k = 0;
+        while (k < np && strcmp(params[k], nm) != 0) k++;
+        if (k < np && strcmp(nm, "...") != 0) {
+            if (used[k]) return eval_fail(c, "%s(): formal argument \"%s\" matched by multiple actual arguments", e->str, nm);
+            used[k] = 1;
+            b->arg[k] = e->args[i];
+        } else if (has_dots && b->ndots < MAX_DOTS) {
+            b->dotname[b->ndots] = nm;
+            b->dots[b->ndots++] = e->args[i];
+        } else {
+            return eval_fail(c, "%s(): unused argument (%s = ...)", e->str, nm);
+        }
+    }
+    int k = 0;
+    for (int i = 0; i < e->nargs; i++) {
+        if (e->argnames[i]) continue;
+        while (k < np && used[k]) k++;
+        if (k < np && !strcmp(params[k], "...")) {
+            if (b->ndots >= MAX_DOTS) return eval_fail(c, "%s(): too many arguments", e->str);
+            b->dots[b->ndots++] = e->args[i];
+            continue;
+        }
+        if (k >= np) {
+            cc_expr_deparse(e->args[i], dep_buf, sizeof dep_buf);
+            return eval_fail(c, "%s(): unused argument (%s)", e->str, dep_buf);
+        }
+        used[k] = 1;
+        b->arg[k++] = e->args[i];
+    }
+    return 0;
+}
+
+static int need(evalctx *c, const cc_expr *call, const cc_expr *a, const char *param)
+{
+    if (a) return 0;
+    return eval_fail(c, "%s(): argument \"%s\" is missing, with no default", call->str, param);
+}
+
+/* Numeric view of a value (logicals as 0 / 1); error for text. */
+static int want_numeric(evalctx *c, const cc_expr *call, const val *v)
+{
+    if (v->k == V_NUM || v->k == V_LGL) return 0;
+    return eval_fail(c, "%s(): non-numeric argument (%s)", call->str, kind_name(v->k));
+}
+
+/* A numeric scalar argument (default when missing). */
+static int scalar_arg(evalctx *c, const cc_expr *call, const cc_expr *a, double dflt, double *out)
+{
+    *out = dflt;
+    if (!a) return 0;
+    val v;
+    if (eval_node(c, a, &v)) return -1;
+    int rc = 0;
+    if (v.k == V_NULL) *out = dflt;
+    else if ((v.k != V_NUM && v.k != V_LGL) || v.n != 1)
+        rc = eval_fail(c, "%s(): expected a single number", call->str);
+    else *out = v.num[0];
+    val_free(&v);
+    return rc;
+}
+
+static int string_arg(evalctx *c, const cc_expr *call, const cc_expr *a, const char *dflt, char *out,
+                      size_t sz)
+{
+    snprintf(out, sz, "%s", dflt);
+    if (!a) return 0;
+    val v;
+    if (eval_node(c, a, &v)) return -1;
+    int rc = 0;
+    if (v.k != V_STR || v.n != 1 || !v.str[0]) rc = eval_fail(c, "%s(): expected a single string", call->str);
+    else snprintf(out, sz, "%s", v.str[0]);
+    val_free(&v);
+    return rc;
+}
+
+/* one-argument math functions (an index into math_names) */
+static const char *const math_names[] = { "sqrt", "exp", "abs", "log10", "log2", "log1p", "expm1",
+                                          "floor", "ceiling", "trunc", "sin", "cos", "tan" };
+
+static double math_apply(int f, double x)
+{
+    switch (f) {
+    case 0: return sqrt(x);
+    case 1: return exp(x);
+    case 2: return fabs(x);
+    case 3: return log10(x);
+    case 4: return log2(x);
+    case 5: return log1p(x);
+    case 6: return expm1(x);
+    case 7: return floor(x);
+    case 8: return ceil(x);
+    case 9: return trunc(x);
+    case 10: return sin(x);
+    case 11: return cos(x);
+    default: return tan(x);
+    }
+}
+
+static int fn_math(evalctx *c, const cc_expr *e, int f, val *out)
+{
+    static const char *const params[] = { "x", NULL };
+    bound b;
+    val x;
+    if (bind_args(c, e, params, &b) || need(c, e, b.arg[0], "x") || eval_node(c, b.arg[0], &x)) return -1;
+    int rc = want_numeric(c, e, &x);
+    if (!rc && val_num(out, V_NUM, x.n)) rc = oom(c);
+    if (!rc)
+        for (int i = 0; i < x.n; i++) out->num[i] = x.num[i] != x.num[i] ? x.num[i] : math_apply(f, x.num[i]);
+    val_free(&x);
+    return rc;
+}
+
+/* log(x, base = exp(1)) */
+static int fn_log(evalctx *c, const cc_expr *e, val *out)
+{
+    static const char *const params[] = { "x", "base", NULL };
+    bound b;
+    double base;
+    val x;
+    if (bind_args(c, e, params, &b) || need(c, e, b.arg[0], "x") ||
+        scalar_arg(c, e, b.arg[1], 2.718281828459045, &base) || eval_node(c, b.arg[0], &x))
+        return -1;
+    int rc = want_numeric(c, e, &x);
+    if (!rc && val_num(out, V_NUM, x.n)) rc = oom(c);
+    if (!rc)
+        for (int i = 0; i < x.n; i++)
+            out->num[i] = base == 2.718281828459045 ? log(x.num[i])
+                          : base == 10             ? log10(x.num[i])
+                          : base == 2              ? log2(x.num[i])
+                                                   : log(x.num[i]) / log(base);
+    val_free(&x);
+    return rc;
+}
+
+/* round(x, digits = 0): halves to even, as R does */
+static int fn_round(evalctx *c, const cc_expr *e, val *out)
+{
+    static const char *const params[] = { "x", "digits", NULL };
+    bound b;
+    double d;
+    val x;
+    if (bind_args(c, e, params, &b) || need(c, e, b.arg[0], "x") || scalar_arg(c, e, b.arg[1], 0, &d) ||
+        eval_node(c, b.arg[0], &x))
+        return -1;
+    int rc = want_numeric(c, e, &x);
+    if (!rc && val_num(out, V_NUM, x.n)) rc = oom(c);
+    double p = pow(10, floor(d));
+    if (!rc)
+        for (int i = 0; i < x.n; i++) {
+            double v = x.num[i];
+            out->num[i] = !isfinite(v) ? v : d == 0 ? nearbyint(v) : nearbyint(v * p) / p;
+        }
+    val_free(&x);
+    return rc;
+}
+
+/* A string view (as.character) of every element */
+static int to_str(evalctx *c, const val *v, val *out)
+{
+    if (val_str(out, v->n)) return oom(c);
+    char buf[CC_NUMBUF];
+    for (int i = 0; i < v->n; i++) {
+        const char *s = str_at(v, i, buf);
+        if (s && !(out->str[i] = dupstr(s))) {
+            val_free(out);
+            return oom(c);
+        }
+    }
+    return 0;
+}
+
+/* Factor value from a cc_vec-producing helper */
+static int fac_from_vec(evalctx *c, cc_vec *v, val *out)
+{
+    v->is_factor = 1;
+    int rc = val_from_vec(out, v);
+    cc_vec_free(v);
+    if (rc) {
+        val_free(out);
+        return oom(c);
+    }
+    return 0;
+}
+
+/* factor() with default levels: sorted values; a factor drops unused
+ * levels. */
+static int default_factor(evalctx *c, const val *x, val *out)
+{
+    cc_vec v;
+    memset(&v, 0, sizeof v);
+    if (x->k == V_NUM) {
+        if (cc_vec_factor_num(x->num, x->n, x->time_kind, &v)) return oom(c);
+        return fac_from_vec(c, &v, out);
+    }
+    if (x->k == V_FAC) {
+        memset(out, 0, sizeof *out);
+        out->k = V_FAC;
+        out->n = x->n;
+        int *map = malloc((size_t)(x->nlevels > 0 ? x->nlevels : 1) * sizeof *map);
+        out->code = malloc((size_t)(x->n > 0 ? x->n : 1) * sizeof *out->code);
+        out->levels = calloc((size_t)(x->nlevels > 0 ? x->nlevels : 1), sizeof *out->levels);
+        if (!map || !out->code || !out->levels) {
+            free(map);
+            val_free(out);
+            return oom(c);
+        }
+        for (int k = 0; k < x->nlevels; k++) map[k] = -1;
+        for (int i = 0; i < x->n; i++)
+            if (x->code[i] >= 0) map[x->code[i]] = 0;
+        for (int k = 0; k < x->nlevels; k++)
+            if (map[k] == 0) {
+                map[k] = out->nlevels;
+                if (!(out->levels[out->nlevels++] = dupstr(x->levels[k]))) {
+                    free(map);
+                    val_free(out);
+                    return oom(c);
+                }
+            }
+        for (int i = 0; i < x->n; i++) out->code[i] = x->code[i] >= 0 ? map[x->code[i]] : -1;
+        free(map);
+        return 0;
+    }
+    /* strings and logicals: sorted unique strings */
+    val s;
+    if (to_str(c, x, &s)) return -1;
+    int rc = cc_vec_from_strings((const char *const *)s.str, s.n, &v);
+    val_free(&s);
+    if (rc) return oom(c);
+    return fac_from_vec(c, &v, out);
+}
+
+/* factor(x, levels, labels) */
+static int fn_factor(evalctx *c, const cc_expr *e, val *out)
+{
+    static const char *const params[] = { "x", "levels", "labels", NULL };
+    bound b;
+    if (bind_args(c, e, params, &b)) return -1;
+    val x, lev, lab;
+    memset(&lev, 0, sizeof lev);
+    memset(&lab, 0, sizeof lab);
+    if (need(c, e, b.arg[0], "x") || eval_node(c, b.arg[0], &x)) return -1;
+    if (!b.arg[1] && !b.arg[2]) {
+        int rc = default_factor(c, &x, out);
+        val_free(&x);
+        return rc;
+    }
+    int rc = 0;
+    if (b.arg[1]) {
+        val l0;
+        if (eval_node(c, b.arg[1], &l0)) {
+            val_free(&x);
+            return -1;
+        }
+        rc = to_str(c, &l0, &lev);
+        val_free(&l0);
+    } else { /* labels without levels: the default levels */
+        val f;
+        rc = default_factor(c, &x, &f);
+        if (!rc) {
+            rc = val_str(&lev, f.nlevels) ? oom(c) : 0;
+            for (int k = 0; !rc && k < f.nlevels; k++)
+                if (!(lev.str[k] = dupstr(f.levels[k]))) rc = oom(c);
+        }
+        val_free(&f);
+    }
+    if (!rc && b.arg[2]) {
+        val l0;
+        rc = eval_node(c, b.arg[2], &l0);
+        if (!rc) {
+            rc = to_str(c, &l0, &lab);
+            val_free(&l0);
+        }
+        if (!rc && lab.n != lev.n)
+            rc = eval_fail(c, "factor(): invalid 'labels'; length %d should be 1 or %d", lab.n, lev.n);
+    }
+    for (int i = 0; !rc && i < lev.n; i++)
+        for (int j = 0; j < i; j++)
+            if (lev.str[i] && lev.str[j] && !strcmp(lev.str[i], lev.str[j]))
+                rc = eval_fail(c, "factor level [%d] is duplicated", i + 1);
+    if (!rc) {
+        memset(out, 0, sizeof *out);
+        out->k = V_FAC;
+        out->n = x.n;
+        out->nlevels = lev.n;
+        out->code = malloc((size_t)(x.n > 0 ? x.n : 1) * sizeof *out->code);
+        out->levels = calloc((size_t)(lev.n > 0 ? lev.n : 1), sizeof *out->levels);
+        if (!out->code || !out->levels) rc = oom(c);
+        const val *names = b.arg[2] ? &lab : &lev;
+        for (int k = 0; !rc && k < lev.n; k++)
+            if (!(out->levels[k] = dupstr(names->str[k] ? names->str[k] : "NA"))) rc = oom(c);
+        char buf[CC_NUMBUF];
+        for (int i = 0; !rc && i < x.n; i++) {
+            const char *s = str_at(&x, i, buf);
+            out->code[i] = -1;
+            for (int k = 0; s && k < lev.n; k++)
+                if (lev.str[k] && !strcmp(lev.str[k], s)) {
+                    out->code[i] = k;
+                    break;
+                }
+        }
+        if (rc) val_free(out);
+    }
+    val_free(&x);
+    val_free(&lev);
+    val_free(&lab);
+    return rc;
+}
+
+/* R's cut() labels: breaks printed with formatC(digits = d) for the
+ * smallest d >= 3 that keeps neighbours apart */
+static void cut_labels(const double *br, int nb, int right, char (*lab)[64])
+{
+    char s[2][28];
+    int dig = 3;
+    for (; dig <= 12; dig++) {
+        int ok = 1;
+        for (int i = 0; i + 1 < nb && ok; i++) {
+            snprintf(s[0], sizeof s[0], "%.*g", dig, br[i]);
+            snprintf(s[1], sizeof s[1], "%.*g", dig, br[i + 1]);
+            ok = strcmp(s[0], s[1]) != 0;
+        }
+        if (ok) break;
+    }
+    if (dig > 12) dig = 12;
+    for (int i = 0; i + 1 < nb; i++) {
+        snprintf(s[0], sizeof s[0], "%.*g", dig, br[i]);
+        snprintf(s[1], sizeof s[1], "%.*g", dig, br[i + 1]);
+        /* include.lowest: the first (right) or last (left) interval closed */
+        int lo_closed = right ? i == 0 : 1, hi_closed = right ? 1 : i + 2 == nb;
+        snprintf(lab[i], 64, "%c%s,%s%c", lo_closed ? '[' : '(', s[0], s[1], hi_closed ? ']' : ')');
+    }
+}
+
+/* cut_width(x, width, center = NULL, boundary = NULL, closed = "right"),
+ * as ggplot2 defines it */
+static int fn_cut_width(evalctx *c, const cc_expr *e, val *out)
+{
+    static const char *const params[] = { "x", "width", "center", "boundary", "closed", NULL };
+    bound b;
+    double width, center, boundary;
+    char closed[16];
+    if (bind_args(c, e, params, &b) || need(c, e, b.arg[0], "x") || need(c, e, b.arg[1], "width") ||
+        scalar_arg(c, e, b.arg[1], NAN, &width) || scalar_arg(c, e, b.arg[2], NAN, &center) ||
+        scalar_arg(c, e, b.arg[3], NAN, &boundary) || string_arg(c, e, b.arg[4], "right", closed, sizeof closed))
+        return -1;
+    int right = !strcmp(closed, "right");
+    if (!right && strcmp(closed, "left") != 0)
+        return eval_fail(c, "cut_width(): closed must be \"right\" or \"left\", not \"%s\"", closed);
+    if (!(width > 0) || !isfinite(width)) return eval_fail(c, "cut_width(): width must be a positive number");
+    if (center == center && boundary == boundary)
+        return eval_fail(c, "cut_width(): only one of boundary and center may be specified");
+    val x;
+    if (eval_node(c, b.arg[0], &x)) return -1;
+    if (want_numeric(c, e, &x)) {
+        val_free(&x);
+        return -1;
+    }
+    double lo = INFINITY, hi = -INFINITY;
+    for (int i = 0; i < x.n; i++)
+        if (isfinite(x.num[i])) lo = fmin(lo, x.num[i]), hi = fmax(hi, x.num[i]);
+    if (!(lo <= hi)) { /* no finite values: unchanged */
+        *out = x;
+        return 0;
+    }
+    if (boundary != boundary) boundary = center == center ? center - width / 2 : width / 2;
+    double min_x = boundary + floor((lo - boundary) / width) * width;
+    double max_x = hi + (1 - 1e-08) * width;
+    /* seq(min_x, max_x, width) */
+    double n = (max_x - min_x) / width;
+    int nb = (int)(n + 1e-10) + 1;
+    if (nb > 100000) {
+        val_free(&x);
+        return eval_fail(c, "cut_width(): too many intervals");
+    }
+    double *br = malloc((size_t)nb * sizeof *br);
+    char (*lab)[64] = malloc((size_t)(nb > 1 ? nb - 1 : 1) * sizeof *lab);
+    int rc = 0;
+    if (!br || !lab) rc = oom(c);
+    if (!rc) {
+        for (int i = 0; i < nb; i++) br[i] = fmin(min_x + i * width, max_x);
+        if (nb < 2) rc = eval_fail(c, "cut_width(): invalid number of intervals");
+    }
+    if (!rc) {
+        cut_labels(br, nb, right, lab);
+        memset(out, 0, sizeof *out);
+        out->k = V_FAC;
+        out->n = x.n;
+        out->nlevels = nb - 1;
+        out->code = malloc((size_t)(x.n > 0 ? x.n : 1) * sizeof *out->code);
+        out->levels = calloc((size_t)(nb - 1), sizeof *out->levels);
+        if (!out->code || !out->levels) rc = oom(c);
+        for (int k = 0; !rc && k < nb - 1; k++)
+            if (!(out->levels[k] = dupstr(lab[k]))) rc = oom(c);
+        for (int i = 0; !rc && i < x.n; i++) {
+            double v = x.num[i];
+            out->code[i] = -1;
+            if (v != v) continue;
+            /* right: (b[k], b[k+1]], the first closed below; left: [b[k],
+             * b[k+1]), the last closed above */
+            for (int k = 0; k < nb - 1; k++) {
+                int in = right ? (v > br[k] || (k == 0 && v == br[0])) && v <= br[k + 1]
+                               : v >= br[k] && (v < br[k + 1] || (k == nb - 2 && v == br[k + 1]));
+                if (in) {
+                    out->code[i] = k;
+                    break;
+                }
+            }
+        }
+        if (rc) val_free(out);
+    }
+    free(br);
+    free(lab);
+    val_free(&x);
+    return rc;
+}
+
+/* as.numeric(x): factors give their codes, strings are parsed */
+static int fn_as_numeric(evalctx *c, const cc_expr *e, val *out)
+{
+    static const char *const params[] = { "x", NULL };
+    bound b;
+    val x;
+    if (bind_args(c, e, params, &b) || need(c, e, b.arg[0], "x") || eval_node(c, b.arg[0], &x)) return -1;
+    int rc = val_num(out, V_NUM, x.n) ? oom(c) : 0;
+    for (int i = 0; !rc && i < x.n; i++) {
+        double v = NAN;
+        if (x.k == V_NUM || x.k == V_LGL) v = x.num[i];
+        else if (x.k == V_FAC) v = x.code[i] >= 0 ? x.code[i] + 1 : NAN;
+        else if (x.k == V_STR && x.str[i]) {
+            char *end;
+            const char *s = x.str[i];
+            while (*s == ' ') s++;
+            v = strtod(s, &end);
+            while (*end == ' ') end++;
+            if (end == s || *end) v = NAN;
+        }
+        out->num[i] = v;
+    }
+    val_free(&x);
+    return rc;
+}
+
+static int fn_as_character(evalctx *c, const cc_expr *e, val *out)
+{
+    static const char *const params[] = { "x", NULL };
+    bound b;
+    val x;
+    if (bind_args(c, e, params, &b) || need(c, e, b.arg[0], "x") || eval_node(c, b.arg[0], &x)) return -1;
+    int rc = to_str(c, &x, out);
+    val_free(&x);
+    return rc;
+}
+
+static int fn_is_na(evalctx *c, const cc_expr *e, val *out)
+{
+    static const char *const params[] = { "x", NULL };
+    bound b;
+    val x;
+    if (bind_args(c, e, params, &b) || need(c, e, b.arg[0], "x") || eval_node(c, b.arg[0], &x)) return -1;
+    int rc = val_num(out, V_LGL, x.n) ? oom(c) : 0;
+    char buf[CC_NUMBUF];
+    for (int i = 0; !rc && i < x.n; i++) out->num[i] = str_at(&x, i, buf) == NULL;
+    val_free(&x);
+    return rc;
+}
+
+static int lengths_ok(evalctx *c, const char *what, int a, int b)
+{
+    if (a == b || a == 1 || b == 1) return 0;
+    return eval_fail(c, "%s: lengths differ (%d and %d)", what, a, b);
+}
+
+/* ifelse(test, yes, no): numeric when both are, else strings (factors
+ * give their codes, as in R) */
+static int fn_ifelse(evalctx *c, const cc_expr *e, val *out)
+{
+    static const char *const params[] = { "test", "yes", "no", NULL };
+    bound b;
+    if (bind_args(c, e, params, &b) || need(c, e, b.arg[0], "test") || need(c, e, b.arg[1], "yes") ||
+        need(c, e, b.arg[2], "no"))
+        return -1;
+    val t, y, n;
+    if (eval_node(c, b.arg[0], &t)) return -1;
+    if (eval_node(c, b.arg[1], &y)) {
+        val_free(&t);
+        return -1;
+    }
+    if (eval_node(c, b.arg[2], &n)) {
+        val_free(&t);
+        val_free(&y);
+        return -1;
+    }
+    int rc = 0;
+    if (t.k != V_NUM && t.k != V_LGL) rc = eval_fail(c, "ifelse(): the test must be logical, not %s", kind_name(t.k));
+    val *yn[2] = { &y, &n };
+    for (int k = 0; k < 2 && !rc; k++)
+        if (yn[k]->k == V_FAC) { /* codes */
+            val v;
+            if (val_num(&v, V_NUM, yn[k]->n)) rc = oom(c);
+            for (int i = 0; !rc && i < v.n; i++) v.num[i] = yn[k]->code[i] >= 0 ? yn[k]->code[i] + 1 : NAN;
+            if (!rc) {
+                val_free(yn[k]);
+                *yn[k] = v;
+            }
+        }
+    int len = t.n;
+    if (!rc) rc = lengths_ok(c, "ifelse()", t.n, y.n) || lengths_ok(c, "ifelse()", t.n, n.n);
+    if (!rc) len = t.n > y.n ? (t.n > n.n ? t.n : n.n) : (y.n > n.n ? y.n : n.n);
+    int text = !rc && (y.k == V_STR || n.k == V_STR);
+    if (!rc && (y.k == V_NULL || n.k == V_NULL)) rc = eval_fail(c, "ifelse(): NULL branch");
+    if (!rc && text) {
+        if (val_str(out, len)) rc = oom(c);
+        char buf[CC_NUMBUF];
+        for (int i = 0; !rc && i < len; i++) {
+            double tv = num_at(&t, i);
+            if (tv != tv) continue;
+            const char *s = str_at(tv != 0 ? &y : &n, i, buf);
+            if (s && !(out->str[i] = dupstr(s))) rc = oom(c);
+        }
+    } else if (!rc) {
+        int lgl = y.k == V_LGL && n.k == V_LGL;
+        if (val_num(out, lgl ? V_LGL : V_NUM, len)) rc = oom(c);
+        for (int i = 0; !rc && i < len; i++) {
+            double tv = num_at(&t, i);
+            out->num[i] = tv != tv ? NAN : tv != 0 ? num_at(&y, i) : num_at(&n, i);
+        }
+    }
+    if (rc) val_free(out);
+    val_free(&t);
+    val_free(&y);
+    val_free(&n);
+    return rc;
+}
+
+/* paste(..., sep = " ") and paste0(...): element-wise, NA as "NA" */
+static int fn_paste(evalctx *c, const cc_expr *e, int zero, val *out)
+{
+    static const char *const params[] = { "...", "sep", NULL };
+    bound b;
+    if (bind_args(c, e, params, &b)) return -1;
+    char sep[64];
+    if (zero) {
+        sep[0] = 0;
+        if (b.arg[1]) { /* paste0 has no sep: it is pasted as a value */
+            if (b.ndots >= MAX_DOTS) return eval_fail(c, "paste0(): too many arguments");
+            b.dots[b.ndots++] = b.arg[1];
+        }
+    } else if (string_arg(c, e, b.arg[1], " ", sep, sizeof sep)) {
+        return -1;
+    }
+    val parts[MAX_DOTS];
+    int np = 0, len = 0, rc = 0;
+    for (int k = 0; k < b.ndots && !rc; k++) {
+        if (eval_node(c, b.dots[k], &parts[np])) rc = -1;
+        else if (parts[np].k == V_NULL) val_free(&parts[np]);
+        else {
+            if (parts[np].n > len) len = parts[np].n;
+            np++;
+        }
+    }
+    for (int k = 0; k < np && !rc; k++)
+        if (parts[k].n != len && parts[k].n != 1) rc = eval_fail(c, "%s(): lengths differ", e->str);
+    if (!rc && val_str(out, np ? len : 0)) rc = oom(c);
+    for (int i = 0; !rc && i < (np ? len : 0); i++) {
+        size_t total = 1;
+        char buf[CC_NUMBUF];
+        for (int k = 0; k < np; k++) {
+            const char *s = str_at(&parts[k], i, buf);
+            total += strlen(s ? s : "NA") + strlen(sep);
+        }
+        char *r = malloc(total);
+        if (!r) {
+            rc = oom(c);
+            break;
+        }
+        r[0] = 0;
+        for (int k = 0; k < np; k++) {
+            const char *s = str_at(&parts[k], i, buf);
+            if (k) strcat(r, sep);
+            strcat(r, s ? s : "NA");
+        }
+        out->str[i] = r;
+    }
+    if (rc) val_free(out);
+    for (int k = 0; k < np; k++) val_free(&parts[k]);
+    return rc;
+}
+
+/* c(...): numbers (and logicals) stay numeric; anything textual makes
+ * strings */
+static int fn_c(evalctx *c, const cc_expr *e, val *out)
+{
+    static const char *const params[] = { "...", NULL };
+    bound b;
+    if (bind_args(c, e, params, &b)) return -1;
+    val parts[MAX_DOTS];
+    int np = 0, len = 0, text = 0, all_lgl = 1, rc = 0;
+    for (int k = 0; k < b.ndots && !rc; k++) {
+        if (eval_node(c, b.dots[k], &parts[np])) rc = -1;
+        else if (parts[np].k == V_NULL) val_free(&parts[np]);
+        else {
+            len += parts[np].n;
+            text |= is_textual(&parts[np]);
+            all_lgl &= parts[np].k == V_LGL;
+            np++;
+        }
+    }
+    if (!rc && np == 0) out->k = V_NULL;
+    else if (!rc && text) {
+        if (val_str(out, len)) rc = oom(c);
+        int j = 0;
+        char buf[CC_NUMBUF];
+        for (int k = 0; k < np && !rc; k++)
+            for (int i = 0; i < parts[k].n && !rc; i++, j++) {
+                const char *s = str_at(&parts[k], i, buf);
+                if (s && !(out->str[j] = dupstr(s))) rc = oom(c);
+            }
+    } else if (!rc) {
+        if (val_num(out, all_lgl ? V_LGL : V_NUM, len)) rc = oom(c);
+        int j = 0;
+        for (int k = 0; k < np && !rc; k++)
+            for (int i = 0; i < parts[k].n; i++) out->num[j++] = parts[k].num[i];
+    }
+    if (rc) val_free(out);
+    for (int k = 0; k < np; k++) val_free(&parts[k]);
+    return rc;
+}
+
+/* min, max, sum, mean (..., na.rm = FALSE): one number */
+static int fn_summary(evalctx *c, const cc_expr *e, int which, val *out)
+{
+    static const char *const params[] = { "...", "na.rm", NULL };
+    bound b;
+    double narm;
+    if (bind_args(c, e, params, &b) || scalar_arg(c, e, b.arg[1], 0, &narm)) return -1;
+    double acc = which == 0 ? INFINITY : which == 1 ? -INFINITY : 0;
+    int cnt = 0, na = 0, rc = 0;
+    for (int k = 0; k < b.ndots && !rc; k++) {
+        val v;
+        if (eval_node(c, b.dots[k], &v)) return -1;
+        if (v.k == V_NULL) continue;
+        rc = want_numeric(c, e, &v);
+        for (int i = 0; !rc && i < v.n; i++) {
+            double x = v.num[i];
+            if (x != x) {
+                na = 1;
+                continue;
+            }
+            cnt++;
+            if (which == 0) acc = fmin(acc, x);
+            else if (which == 1) acc = fmax(acc, x);
+            else acc += x;
+        }
+        val_free(&v);
+    }
+    if (rc) return -1;
+    if (val_num(out, V_NUM, 1)) return oom(c);
+    if (na && narm == 0) out->num[0] = NAN;
+    else if (which == 3) out->num[0] = cnt ? acc / cnt : NAN;
+    else out->num[0] = acc;
+    return 0;
+}
+
+/* seq_along(x): 1, 2, ..., length(x) */
+static int fn_seq_along(evalctx *c, const cc_expr *e, val *out)
+{
+    static const char *const params[] = { "along.with", NULL };
+    bound b;
+    val x;
+    if (bind_args(c, e, params, &b) || need(c, e, b.arg[0], "along.with") || eval_node(c, b.arg[0], &x))
+        return -1;
+    int n = x.k == V_NULL ? 0 : x.n;
+    val_free(&x);
+    if (val_num(out, V_NUM, n)) return oom(c);
+    for (int i = 0; i < n; i++) out->num[i] = i + 1;
+    return 0;
+}
+
 static int eval_call(evalctx *c, const cc_expr *e, val *out)
 {
     memset(out, 0, sizeof *out);
-    return eval_fail(c, "could not find function \"%s\"", e->str);
+    const char *f = e->str;
+    for (size_t k = 0; k < sizeof math_names / sizeof *math_names; k++)
+        if (!strcmp(f, math_names[k])) return fn_math(c, e, (int)k, out);
+    if (!strcmp(f, "log")) return fn_log(c, e, out);
+    if (!strcmp(f, "round")) return fn_round(c, e, out);
+    if (!strcmp(f, "factor") || !strcmp(f, "as.factor")) {
+        if (!strcmp(f, "as.factor") && e->nargs != 1) return eval_fail(c, "as.factor() takes one argument");
+        return fn_factor(c, e, out);
+    }
+    if (!strcmp(f, "cut_width")) return fn_cut_width(c, e, out);
+    if (!strcmp(f, "as.numeric") || !strcmp(f, "as.double")) return fn_as_numeric(c, e, out);
+    if (!strcmp(f, "as.character")) return fn_as_character(c, e, out);
+    if (!strcmp(f, "is.na")) return fn_is_na(c, e, out);
+    if (!strcmp(f, "ifelse")) return fn_ifelse(c, e, out);
+    if (!strcmp(f, "paste")) return fn_paste(c, e, 0, out);
+    if (!strcmp(f, "paste0")) return fn_paste(c, e, 1, out);
+    if (!strcmp(f, "c")) return fn_c(c, e, out);
+    if (!strcmp(f, "min")) return fn_summary(c, e, 0, out);
+    if (!strcmp(f, "max")) return fn_summary(c, e, 1, out);
+    if (!strcmp(f, "sum")) return fn_summary(c, e, 2, out);
+    if (!strcmp(f, "mean")) return fn_summary(c, e, 3, out);
+    if (!strcmp(f, "seq_along")) return fn_seq_along(c, e, out);
+    return eval_fail(c, "could not find function \"%s\"", f);
 }
 
 /* ------------------------------------------------------------------------ */

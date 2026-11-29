@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 131 / 153 tasks done. Current phase: Phase 9 (Phases 0–8 complete; v0.1.0 MVP tagged).
+**Status:** 132 / 153 tasks done. Current phase: Phase 9 (Phases 0–8 complete; v0.1.0 MVP tagged).
 
 ---
 
@@ -154,7 +154,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 ## Phase 9 — Aesthetic expressions
 - [x] Expression tokenizer and parser
 - [x] Evaluator: arithmetic and comparisons
-- [ ] Functions: `log`, `sqrt`, `exp`, `abs`, `factor`, `cut_width`
+- [x] Functions: `log`, `sqrt`, `exp`, `abs`, `factor`, `cut_width`
 - [ ] String literals, plus migrating the `factor()` special case to the parser
 - [ ] Unit tests for the expression engine
 

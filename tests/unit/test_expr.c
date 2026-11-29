@@ -221,6 +221,7 @@ static void check_disc(DataFrame *df, const char *src, const char *want)
             strcat(got, v.levels[k]);
         }
     }
+    if (!strstr(want, " |")) got[strcspn(got, "|") - 1] = 0; /* rows only */
     CHECK_STR_EQ(got, want);
     cc_vec_free(&v);
 }
@@ -325,6 +326,125 @@ static void test_eval_errors(void)
     df_free(df);
 }
 
+/* Expected values: R 4.6 / ggplot2 4.0.4 */
+static void test_functions_math(void)
+{
+    DataFrame *df = frame();
+    check_num(df, "log(x)", (double[]){ NAN, -INFINITY, 0.916290731874155, NAN, 2.30258509299405 });
+    check_num(df, "log(x + 6, 10)", (double[]){ 0, 0.778151250383644, 0.929418925714293, NAN, 1.20411998265592 });
+    check_num(df, "log(base = 2, x = abs(x) + 6)", (double[]){ 3.4594316186373, 2.58496250072116, 3.08746284125034, NAN, 4 });
+    check_num(df, "sqrt(x)", (double[]){ NAN, 0, 1.58113883008419, NAN, 3.16227766016838 });
+    check_num(df, "exp(x / 10)", (double[]){ 0.606530659712633, 1, 1.28402541668774, NAN, 2.71828182845905 });
+    check_num(df, "abs(x)", (double[]){ 5, 0, 2.5, NAN, 10 });
+    check_num(df, "log10(abs(x)) + log2(8) + floor(-0.5) + ceiling(0.2)",
+              (double[]){ 3.69897000433602, -INFINITY, 3.39794000867204, NAN, 4 });
+    check_num(df, "round(x / 4)", (double[]){ -1, 0, 1, NAN, 2 }); /* -1.25, 0.625, 2.5: halves to even */
+    check_num(df, "round(x / 3, 2)", (double[]){ -1.67, 0, 0.83, NAN, 3.33 });
+    check_num(df, "seq_along(x)", (double[]){ 1, 2, 3, 4, 5 });
+    check_num(df, "x - mean(x, na.rm = TRUE)", (double[]){ -6.875, -1.875, 0.625, NAN, 8.125 });
+    check_num(df, "x / max(x, na.rm = TRUE) + min(1, 2) + sum(c(1, 2))", (double[]){ 3.5, 4, 4.25, NAN, 5 });
+    check_num(df, "max(x) + x", (double[]){ NAN, NAN, NAN, NAN, NAN });
+    check_num(df, "ifelse(x > 0, x, -x)", (double[]){ 5, 0, 2.5, NAN, 10 });
+    check_num(df, "as.numeric(f)", (double[]){ 1, 3, 1, 2, NAN });
+    check_num(df, "as.numeric(s)", (double[]){ NAN, NAN, NAN, NAN, 1 });
+    check_num(df, "as.numeric(x > 0)", (double[]){ 0, 0, 1, NAN, 1 });
+    df_free(df);
+}
+
+static void test_functions_factor(void)
+{
+    DataFrame *df = frame();
+    check_disc(df, "factor(x)", "-5,0,2.5,NA,10 | -5 0 2.5 10");
+    check_disc(df, "factor(s)", "b,B,a,NA,1 | 1 a b B");
+    check_disc(df, "factor(f == 'lo')", "TRUE,FALSE,TRUE,FALSE,NA | FALSE TRUE");
+    check_disc(df, "factor(ifelse(f == 'mid', NA, f))", "1,3,1,NA,NA | 1 3"); /* ifelse gives codes */
+    check_disc(df, "factor(s, levels = c('B', 'b'))", "b,B,NA,NA,NA | B b");
+    check_disc(df, "factor(x > 0, levels = c(TRUE, FALSE), labels = c('pos', 'not'))",
+               "not,not,pos,NA,pos | pos not");
+    check_disc(df, "as.factor(d)",
+               "2024-01-01,2024-02-29,2024-03-01,NA,1970-01-02 | 1970-01-02 2024-01-01 2024-02-29 2024-03-01");
+    check_disc(df, "as.character(d + 1)", "2024-01-02,2024-03-01,2024-03-02,NA,1970-01-03");
+    check_disc(df, "as.character(x * 1)", "-5,0,2.5,NA,10");
+    check_disc(df, "ifelse(x > 0, 'pos', 'neg')", "neg,neg,pos,NA,pos | neg pos");
+    check_disc(df, "paste('a', x)", "a -5,a 0,a 2.5,a NA,a 10");
+    check_disc(df, "paste(f, s, sep = '-')", "lo-b,hi-B,lo-a,mid-NA,NA-1");
+    check_disc(df, "paste0('n=', seq_along(x))", "n=1,n=2,n=3,n=4,n=5");
+    check_disc(df, "is.na(x) | is.na(s)", "FALSE,FALSE,FALSE,TRUE,FALSE | FALSE TRUE");
+    df_free(df);
+}
+
+static void check_levels(const cc_vec *v, const char *const *want, int n)
+{
+    CHECK_EQ_INT(v->nlevels, n);
+    for (int k = 0; k < n && k < v->nlevels; k++) CHECK_STR_EQ(v->levels[k], want[k]);
+}
+
+static void test_functions_cut_width(void)
+{
+    DataFrame *mpg_df = mpg;
+    cc_vec v;
+    char err[200];
+    REQUIRE(cc_eval_aes(mpg_df, "cut_width(displ, 1)", &v, err, sizeof err) == 0);
+    CHECK_EQ_INT(v.kind, CC_VEC_DISC);
+    check_levels(&v, (const char *[]){ "[1.5,2.5]", "(2.5,3.5]", "(3.5,4.5]", "(4.5,5.5]", "(5.5,6.5]", "(6.5,7.5]" }, 6);
+    const char *first[] = { "[1.5,2.5]", "[1.5,2.5]", "[1.5,2.5]", "[1.5,2.5]",
+                            "(2.5,3.5]", "(2.5,3.5]", "(2.5,3.5]", "[1.5,2.5]" };
+    for (int i = 0; i < 8; i++) CHECK_STR_EQ(cc_vec_label(&v, i), first[i]);
+    cc_vec_free(&v);
+
+    REQUIRE(cc_eval_aes(mpg_df, "cut_width(displ, 0.5, boundary = 0)", &v, err, sizeof err) == 0);
+    check_levels(&v, (const char *[]){ "[1.5,2]", "(2,2.5]", "(2.5,3]", "(3,3.5]", "(3.5,4]", "(4,4.5]",
+                                       "(4.5,5]", "(5,5.5]", "(5.5,6]", "(6,6.5]", "(6.5,7]" }, 11);
+    cc_vec_free(&v);
+
+    REQUIRE(cc_eval_aes(mpg_df, "cut_width(displ, 1, center = 0, closed = 'left')", &v, err, sizeof err) == 0);
+    check_levels(&v, (const char *[]){ "[1.5,2.5)", "[2.5,3.5)", "[3.5,4.5)", "[4.5,5.5)", "[5.5,6.5)", "[6.5,7.5]" }, 6);
+    cc_vec_free(&v);
+
+    REQUIRE(cc_eval_aes(mpg_df, "cut_width(hwy, 5)", &v, err, sizeof err) == 0);
+    check_levels(&v, (const char *[]){ "[7.5,12.5]", "(12.5,17.5]", "(17.5,22.5]", "(22.5,27.5]",
+                                       "(27.5,32.5]", "(32.5,37.5]", "(37.5,42.5]", "(42.5,47.5]" }, 8);
+    cc_vec_free(&v);
+    df_free(mpg_df);
+
+    /* label digits grow until neighbours differ; %g notation */
+    DataFrame *df = df_new()
+                        ->col_d("small", (double[]){ 0.001, 0.0123, 0.0456 }, 3)
+                        ->col_d("big", (double[]){ 1000, 25000, 123456 }, 3)
+                        ->$$;
+    REQUIRE(cc_eval_aes(df, "cut_width(small, 0.01)", &v, err, sizeof err) == 0);
+    check_levels(&v, (const char *[]){ "[-0.005,0.005]", "(0.005,0.015]", "(0.015,0.025]",
+                                       "(0.025,0.035]", "(0.035,0.045]", "(0.045,0.055]" }, 6);
+    cc_vec_free(&v);
+    REQUIRE(cc_eval_aes(df, "cut_width(big, 20000)", &v, err, sizeof err) == 0);
+    check_levels(&v, (const char *[]){ "[-1e+04,1e+04]", "(1e+04,3e+04]", "(3e+04,5e+04]", "(5e+04,7e+04]",
+                                       "(7e+04,9e+04]", "(9e+04,1.1e+05]", "(1.1e+05,1.3e+05]" }, 7);
+    cc_vec_free(&v);
+    df_free(df);
+}
+
+static void test_function_errors(void)
+{
+    DataFrame *df = frame();
+    check_eval_error(df, "sqrt(s)", "sqrt(): non-numeric argument (character)");
+    check_eval_error(df, "sqrt()", "sqrt(): argument \"x\" is missing, with no default");
+    check_eval_error(df, "sqrt(x, 2)", "sqrt(): unused argument (2)");
+    check_eval_error(df, "log(x, bse = 2)", "log(): unused argument (bse = ...)");
+    check_eval_error(df, "log(x, base = 2, base = 3)",
+                     "log(): formal argument \"base\" matched by multiple actual arguments");
+    check_eval_error(df, "cut_width(x)", "cut_width(): argument \"width\" is missing, with no default");
+    check_eval_error(df, "cut_width(x, 1, center = 0, boundary = 0)",
+                     "cut_width(): only one of boundary and center may be specified");
+    check_eval_error(df, "cut_width(x, -1)", "cut_width(): width must be a positive number");
+    check_eval_error(df, "cut_width(x, 1, closed = 'both')",
+                     "cut_width(): closed must be \"right\" or \"left\", not \"both\"");
+    check_eval_error(df, "factor(s, levels = c('a', 'a'))", "factor level [2] is duplicated");
+    check_eval_error(df, "x + c(1, 2)", "'+': lengths differ (5 and 2)");
+    check_eval_error(df, "c(1, 2)", "the expression has 2 values for 5 rows");
+    check_eval_error(df, "ifelse(s, 1, 2)", "ifelse(): the test must be logical, not character");
+    df_free(df);
+}
+
 TEST_MAIN(TEST_CASE(test_deparse_like_r),
           TEST_CASE(test_precedence),
           TEST_CASE(test_literals_and_calls),
@@ -333,4 +453,8 @@ TEST_MAIN(TEST_CASE(test_deparse_like_r),
           TEST_CASE(test_eval_dates),
           TEST_CASE(test_eval_comparisons),
           TEST_CASE(test_eval_values),
-          TEST_CASE(test_eval_errors))
+          TEST_CASE(test_eval_errors),
+          TEST_CASE(test_functions_math),
+          TEST_CASE(test_functions_factor),
+          TEST_CASE(test_functions_cut_width),
+          TEST_CASE(test_function_errors))

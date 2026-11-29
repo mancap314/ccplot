@@ -757,6 +757,9 @@ static void test_aes_expressions(void)
     /* arithmetic positions; a comparison maps to a FALSE / TRUE legend */
     golden_plot("aes_expr_arith",
                 ccplot(mpg, aes("displ * 2", "hwy/cty", .colour = "hwy > 25"))->geom_point()->render(480, 360));
+    /* functions: binned x, transformed y */
+    golden_plot("aes_expr_cut_width",
+                ccplot(mpg, aes("cut_width(displ, 1)", "log(hwy)"))->geom_boxplot()->render(480, 360));
 }
 
 static void test_geom_reference_lines(void)

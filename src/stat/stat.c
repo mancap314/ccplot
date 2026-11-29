@@ -208,6 +208,13 @@ int cc_bin_breaks_width(const double range[2], double width, double center, doub
     return nb;
 }
 
+/* R's x %% y for doubles (myfmod) */
+static double rmod(double x, double y)
+{
+    double t = x - floor(x / y) * y;
+    return t - floor(t / y) * y;
+}
+
 int cc_bin_breaks_bins(const double range[2], int bins, double center, double boundary,
                        double *breaks, int maxb)
 {
@@ -220,8 +227,12 @@ int cc_bin_breaks_bins(const double range[2], int bins, double center, double bo
         center = NAN;
     } else {
         width = (range[1] - range[0]) / (bins - 1);
-        /* ggplot: boundary <- boundary %||% x_range[1] - width / 2 */
-        if (!is_set(center)) boundary = (is_set(boundary) ? boundary : range[0]) - width / 2;
+        /* ggplot2 >= 4.0: boundary <- boundary %||% (x_range[1] - width / 2) */
+        if (!is_set(center) && !is_set(boundary)) boundary = range[0] - width / 2;
+        /* a range end on the bin grid would add a bin: use bins intervals */
+        if (is_set(boundary) && (rmod(range[0], width) == rmod(boundary, width) ||
+                                 rmod(range[1], width) == rmod(boundary, width)))
+            width = (range[1] - range[0]) / bins;
     }
     return cc_bin_breaks_width(range, width, center, boundary, breaks, maxb);
 }

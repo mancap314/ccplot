@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 112 / 139 tasks done. Current phase: Phase 6 (Phases 0–5 complete; v0.1.0 MVP tagged).
+**Status:** 113 / 139 tasks done. Current phase: Phase 6 (Phases 0–5 complete; v0.1.0 MVP tagged).
 
 ---
 
@@ -130,7 +130,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [x] `position_fill`, `position_jitter`, `position_nudge`, `geom_jitter`
 - [x] Horizontal orientation (`orientation`, flipped aesthetics) for bar, col, histogram, boxplot, density, violin
 - [x] `after_stat()` and `after_scale()` mappings
-- [ ] Unit tests vs R values (KDE, loess, quantiles, binning)
+- [x] Unit tests vs R values (KDE, loess, quantiles, binning)
 
 ## Phase 7 — Scales expansion
 - [ ] Transforms: `log10`, `sqrt`, `reverse`

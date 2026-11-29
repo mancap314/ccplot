@@ -263,18 +263,20 @@ static int compute_density(const CcLayerArgs *p, const double *x, const double *
         snprintf(err, errsz, "%s(): the bandwidth must be positive", fn);
         return -1;
     }
+    int nb = isfinite(b0) + isfinite(b1);
+    if (nb) n_out *= nb + 1; /* the range grows by its width per finite bound */
     out->x = malloc((size_t)n_out * sizeof *out->x);
     out->y = malloc((size_t)n_out * sizeof *out->y);
     if (!out->x || !out->y) goto oom;
-    if (isfinite(b0) || isfinite(b1)) {
-        /* density on R's default range, then reflected at the bounds */
-        double dlo = INFINITY, dhi = -INFINITY;
-        for (int i = 0; i < m; i++) dlo = fmin(dlo, xs[i]), dhi = fmax(dhi, xs[i]);
+    if (nb) {
+        /* compute_density() + reflect_density(): the density over the range
+         * widened beyond each finite bound, folded back at the bounds */
+        double width = to - from;
+        double r0 = from - (isfinite(b0) ? width : 0), r1 = to + (isfinite(b1) ? width : 0);
         fx = malloc((size_t)n_out * sizeof *fx);
         fy = malloc((size_t)n_out * sizeof *fy);
-        if (!fx || !fy || cc_density(xs, ws, m, bw, kern, n_out, dlo - 3 * bw, dhi + 3 * bw, fx, fy))
-            goto oom;
-        double left = fmax(from, b0), right = fmin(to, b1);
+        if (!fx || !fy || cc_density(xs, ws, m, bw, kern, n_out, r0, r1, fx, fy)) goto oom;
+        double left = fmax(r0, b0), right = fmin(r1, b1);
         for (int i = 0; i < n_out; i++) {
             double v = left + i * ((right - left) / (n_out - 1));
             if (i == n_out - 1) v = right;

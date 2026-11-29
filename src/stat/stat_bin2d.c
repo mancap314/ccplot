@@ -1,10 +1,11 @@
 /*
- * stat_bin_2d (ggplot2's StatBin2d) and stat_bin_hex (StatBinhex, with
+ * stat_bin_2d (ggplot2 4.0's StatBin2d via StatSummary2d) and stat_bin_hex (StatBinhex, with
  * hexbin's cell assignment).
  * SPDX-License-Identifier: MIT
  */
 #include "stat/stat.h"
 
+#include <float.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -41,36 +42,30 @@ static int cmp_double(const void *a, const void *b)
 #define MAX_BINS 100000
 
 /*
- * bin2d_breaks(): bins of `binwidth` (default range / bins) from the
- * multiple of binwidth below the range, the last dropped when it lies
- * wholly outside; then adjust_breaks() (right-closed fuzz). Discrete
- * positions get one bin per level. Returns the count, or 0.
+ * One axis of ggplot2 4.0's StatSummary2d: compute_bins() over the scale
+ * dimension with boundary 0 (binwidth, else bins = 30), as stat_bin does.
+ * Writes the breaks to b and their right-closed fuzzy versions (bins():
+ * 1e-8 * median(diff)) to fz. Returns the count, 0 when there are too many.
  */
-static int bin2d_breaks(const double range[2], int discrete, double bins, double binwidth, double *b, int max)
+static int bin2d_breaks(const double range[2], double bins, double binwidth, double *b, double *fz, int max)
 {
     int n;
-    if (discrete) {
-        n = (int)(range[1] - range[0] + 0.5) + 2;
-        if (n > max) return 0;
-        for (int i = 0; i < n; i++) b[i] = range[0] - 0.5 + i;
-        return n;
+    if (binwidth == binwidth) {
+        if (!(binwidth > 0)) return 0;
+        n = cc_bin_breaks_width(range, binwidth, NAN, 0, b, max);
+    } else {
+        n = cc_bin_breaks_bins(range, bins == bins ? (int)bins : 30, NAN, 0, b, max);
     }
-    double bw = binwidth == binwidth ? binwidth : (range[1] - range[0]) / (bins == bins ? bins : 30);
-    if (!(bw > 0)) bw = 1; /* zero-width range */
-    double origin = floor(range[0] / bw) * bw;
-    n = cc_seq_by(origin, range[1] + bw, bw, b, max);
-    if (n > 1 && b[n - 2] >= range[1]) n--;
     if (n < 2) return 0;
-    /* adjust_breaks(right = TRUE): 1e-7 * median(diff) */
     double *d = malloc((size_t)(n - 1) * sizeof *d);
     if (!d) return 0;
     for (int i = 0; i < n - 1; i++) d[i] = b[i + 1] - b[i];
     qsort(d, (size_t)(n - 1), sizeof *d, cmp_double);
     double med = (n - 1) % 2 ? d[(n - 1) / 2] : 0.5 * (d[(n - 1) / 2 - 1] + d[(n - 1) / 2]);
     free(d);
-    double diddle = 1e-7 * med;
-    b[0] -= diddle;
-    for (int i = 1; i < n; i++) b[i] += diddle;
+    double fuzz = 1e-8 * med;
+    if (!isfinite(fuzz)) fuzz = DBL_EPSILON * 1000;
+    for (int i = 0; i < n; i++) fz[i] = b[i] + (i == 0 ? -fuzz : fuzz);
     return n;
 }
 
@@ -95,13 +90,12 @@ static int bin2d_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, cons
     if (!x || !y) return 0;
     int rc = -1;
     double *xb = malloc(MAX_BINS * sizeof *xb), *yb = malloc(MAX_BINS * sizeof *yb);
+    double *xf = malloc(MAX_BINS * sizeof *xf), *yf = malloc(MAX_BINS * sizeof *yf);
     double *sum = NULL, *value = NULL;
     int *seen = NULL;
-    if (!xb || !yb) goto oom;
-    int nxb = bin2d_breaks(ctx->x_range, g->aes[CC_A_X].mapped_discrete, l->params.bins, l->params.binwidth,
-                           xb, MAX_BINS);
-    int nyb = bin2d_breaks(ctx->y_range, g->aes[CC_A_Y].mapped_discrete, l->params.bins, l->params.binwidth,
-                           yb, MAX_BINS);
+    if (!xb || !yb || !xf || !yf) goto oom;
+    int nxb = bin2d_breaks(ctx->x_range, l->params.bins, l->params.binwidth, xb, xf, MAX_BINS);
+    int nyb = bin2d_breaks(ctx->y_range, l->params.bins, l->params.binwidth, yb, yf, MAX_BINS);
     if (nxb < 2 || nyb < 2) {
         snprintf(err, errsz, "too many bins in stat_bin_2d (at most %d per axis)", MAX_BINS - 1);
         goto fail;
@@ -115,7 +109,7 @@ static int bin2d_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, cons
     seen = calloc((size_t)nx * (size_t)ny, sizeof *seen);
     if (!sum || !seen) goto oom;
     for (int i = 0; i < g->n; i++) {
-        int bx = cut_bin(x[i], xb, nxb), by = cut_bin(y[i], yb, nyb);
+        int bx = cut_bin(x[i], xf, nxb), by = cut_bin(y[i], yf, nyb);
         if (bx < 0 || by < 0) continue;
         size_t k = (size_t)by * (size_t)nx + (size_t)bx;
         sum[k] += w ? w[i] : 1;
@@ -153,6 +147,8 @@ fail:
 done:
     free(xb);
     free(yb);
+    free(xf);
+    free(yf);
     free(sum);
     free(seen);
     free(value);

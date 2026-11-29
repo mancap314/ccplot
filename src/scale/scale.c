@@ -421,6 +421,16 @@ static cc_np_val np_na(const cc_scale *s)
     return v;
 }
 
+/* n colours of a brewer / viridis scale (NA past the palette). */
+static int np_palette(const cc_scale *s, int n, cc_rgba *out)
+{
+    const cc_scale_opts *o = s->opts;
+    if (o->palette) return cc_brewer_colours(o->palette, n, o->direction, np_na(s).col, out);
+    if (!cc_viridis_colours(o->viridis, n, o->vbegin, o->vend, o->direction, out)) return 0;
+    for (int i = 0; i < n; i++) out[i].a = (float)o->valpha;
+    return n;
+}
+
 cc_np_val cc_scale_value_disc(const cc_scale *s, int idx)
 {
     if (idx < 0) return np_na(s);
@@ -431,9 +441,9 @@ cc_np_val cc_scale_value_disc(const cc_scale *s, int idx)
     if (o && o->np_kind == CC_NP_BREWER) {
         cc_rgba cols[256];
         int n = s->nlevels < 256 ? s->nlevels : 256;
-        if (idx >= n || !cc_brewer_colours(o->palette, n, o->direction, np_na(s).col, cols)) return np_na(s);
+        if (idx >= n || !np_palette(s, n, cols)) return np_na(s);
         v.col = cols[idx];
-        if (v.col.a <= 0) return np_na(s); /* beyond the palette */
+        if (o->palette && v.col.a <= 0) return np_na(s); /* beyond the palette */
         return v;
     }
     if (o && o->np_kind == CC_NP_MANUAL) {
@@ -582,12 +592,12 @@ cc_np_val cc_scale_value_num(const cc_scale *s, double v)
         double e[66];
         int ne, bin = bin_of(s, v, e, &ne);
         cc_rgba cols[66];
-        if (bin < 0 || !cc_brewer_colours(o->palette, ne - 1, o->direction, np_na(s).col, cols)) return np_na(s);
+        if (bin < 0 || !np_palette(s, ne - 1, cols)) return np_na(s);
         cc_np_val r;
         memset(&r, 0, sizeof r);
         r.num = NAN;
         r.col = cols[bin];
-        return r.col.a > 0 ? r : np_na(s);
+        return !o->palette || r.col.a > 0 ? r : np_na(s);
     }
     if (o && (v < lo || v > hi) && (o->limits[0] == o->limits[0] || o->limits[1] == o->limits[1]))
         return np_na(s); /* oob = censor */

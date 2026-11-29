@@ -583,6 +583,44 @@ typedef struct {
     ((CcScaleDistillerArgs){ ._cc = 0, .limits = { CC_NA, CC_NA }, __VA_ARGS__ })
 
 /*
+ * Viridis scales (ggplot2's scale_colour_viridis_d(), _c(), _b()):
+ *   ->scale_fill_viridis_d(.option = "magma")
+ *   ->scale_colour_viridis_c(.begin = 0.1, .end = 0.9, .direction = -1)
+ * .option: "A".."H" or "magma", "inferno", "plasma", "viridis" (default),
+ * "cividis", "rocket", "mako", "turbo". _d takes discrete limits / breaks /
+ * labels, _c and _b continuous ones (_b bins the data).
+ */
+typedef struct {
+    int _cc;
+    const char *name;
+    double alpha, begin, end;
+    int direction;
+    const char *option;
+    CcStrings limits, breaks, labels;
+    const char *na_value;
+    const char *guide;
+} CcScaleViridisDArgs;
+
+typedef struct {
+    int _cc;
+    const char *name;
+    double alpha, begin, end;
+    int direction;
+    const char *option;
+    CcDoubles values;
+    double limits[2];
+    CcDoubles breaks;
+    CcStrings labels;
+    const char *na_value;
+    const char *guide;
+} CcScaleViridisCArgs;
+
+#define CC_SCALE_VIRIDIS_D_ARGS(...)                                           \
+    ((CcScaleViridisDArgs){ ._cc = 0, .alpha = 1, .end = 1, __VA_ARGS__ })
+#define CC_SCALE_VIRIDIS_C_ARGS(...)                                           \
+    ((CcScaleViridisCArgs){ ._cc = 0, .alpha = 1, .end = 1, .limits = { CC_NA, CC_NA }, __VA_ARGS__ })
+
+/*
  * Discrete position scales (scale_x_discrete()):
  *   ->scale_x_discrete(.limits = cc_s("r", "f", "4"), .labels = cc_s("rear", "front", "4wd"))
  * .limits: the levels shown, in order (others are dropped); .breaks: the
@@ -785,6 +823,12 @@ typedef struct {
     M(CcPlot *, scale_y_reverse_, (CcScaleContinuousArgs a), CC_PLOT_SINK)     \
     M(CcPlot *, scale_x_discrete_, (CcScaleDiscreteArgs a), CC_PLOT_SINK)      \
     M(CcPlot *, scale_y_discrete_, (CcScaleDiscreteArgs a), CC_PLOT_SINK)      \
+    M(CcPlot *, scale_colour_viridis_d_, (CcScaleViridisDArgs a), CC_PLOT_SINK)                         \
+    M(CcPlot *, scale_fill_viridis_d_, (CcScaleViridisDArgs a), CC_PLOT_SINK)                           \
+    M(CcPlot *, scale_colour_viridis_c_, (CcScaleViridisCArgs a), CC_PLOT_SINK)                         \
+    M(CcPlot *, scale_fill_viridis_c_, (CcScaleViridisCArgs a), CC_PLOT_SINK)                           \
+    M(CcPlot *, scale_colour_viridis_b_, (CcScaleViridisCArgs a), CC_PLOT_SINK)                         \
+    M(CcPlot *, scale_fill_viridis_b_, (CcScaleViridisCArgs a), CC_PLOT_SINK)                           \
     M(CcPlot *, scale_colour_brewer_, (CcScaleBrewerArgs a), CC_PLOT_SINK)           \
     M(CcPlot *, scale_fill_brewer_, (CcScaleBrewerArgs a), CC_PLOT_SINK)             \
     M(CcPlot *, scale_colour_distiller_, (CcScaleDistillerArgs a), CC_PLOT_SINK)     \
@@ -925,6 +969,15 @@ typedef CcPlot Plot;
 #define scale_x_discrete(...) scale_x_discrete_(CC_ARGS(CcScaleDiscreteArgs, __VA_ARGS__))
 #define scale_y_discrete(...) scale_y_discrete_(CC_ARGS(CcScaleDiscreteArgs, __VA_ARGS__))
 #define expansion(...) cc_expansion(__VA_ARGS__)
+#define scale_colour_viridis_d(...) scale_colour_viridis_d_(CC_SCALE_VIRIDIS_D_ARGS(__VA_ARGS__))
+#define scale_fill_viridis_d(...) scale_fill_viridis_d_(CC_SCALE_VIRIDIS_D_ARGS(__VA_ARGS__))
+#define scale_colour_viridis_c(...) scale_colour_viridis_c_(CC_SCALE_VIRIDIS_C_ARGS(__VA_ARGS__))
+#define scale_fill_viridis_c(...) scale_fill_viridis_c_(CC_SCALE_VIRIDIS_C_ARGS(__VA_ARGS__))
+#define scale_colour_viridis_b(...) scale_colour_viridis_b_(CC_SCALE_VIRIDIS_C_ARGS(__VA_ARGS__))
+#define scale_fill_viridis_b(...) scale_fill_viridis_b_(CC_SCALE_VIRIDIS_C_ARGS(__VA_ARGS__))
+#define scale_color_viridis_d(...) scale_colour_viridis_d(__VA_ARGS__)
+#define scale_color_viridis_c(...) scale_colour_viridis_c(__VA_ARGS__)
+#define scale_color_viridis_b(...) scale_colour_viridis_b(__VA_ARGS__)
 #define scale_colour_brewer(...) scale_colour_brewer_(CC_ARGS(CcScaleBrewerArgs, __VA_ARGS__))
 #define scale_fill_brewer(...) scale_fill_brewer_(CC_ARGS(CcScaleBrewerArgs, __VA_ARGS__))
 #define scale_colour_distiller(...) scale_colour_distiller_(CC_SCALE_DISTILLER_ARGS(__VA_ARGS__))

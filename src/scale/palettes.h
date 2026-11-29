@@ -28,6 +28,13 @@ cc_rgba cc_pal_ramp(const cc_rgba *cols, int n, double t, cc_rgba na);
 const char *cc_brewer_name(const char *palette, const char *type);
 int cc_brewer_colours(const char *name, int n, int direction, cc_rgba na, cc_rgba *out);
 
+/* viridis family (viridis.c): option index 0..7 from "A".."H" or a name
+ * ("magma", "inferno", "plasma", "viridis", "cividis", "rocket", "mako",
+ * "turbo"; NULL: viridis), -1 if unknown; and viridisLite::viridis(n,
+ * begin, end, direction, option) as 8-bit colours. Returns n. */
+int cc_viridis_option(const char *name);
+int cc_viridis_colours(int option, int n, double begin, double end, int direction, cc_rgba *out);
+
 /* scales::area_pal(range): range[0] + sqrt(t) * (range[1] - range[0]). */
 double cc_pal_area(double t, double lo, double hi);
 

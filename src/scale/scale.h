@@ -51,6 +51,10 @@ typedef struct {
     /* brewer / fermenter: palette name and direction */
     char *palette;
     int direction;
+    /* viridis_d / viridis_b: option 0..7 (-1: the palette is ColorBrewer's),
+     * begin, end and alpha */
+    int viridis;
+    double vbegin, vend, valpha;
 } cc_scale_opts;
 
 typedef enum {

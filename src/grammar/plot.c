@@ -157,6 +157,12 @@ static CcPlot *impl_scale_y_reverse_(CcScaleContinuousArgs a);
 
 static CcPlot *impl_scale_x_discrete_(CcScaleDiscreteArgs a);
 static CcPlot *impl_scale_y_discrete_(CcScaleDiscreteArgs a);
+static CcPlot *impl_scale_colour_viridis_d_(CcScaleViridisDArgs a);
+static CcPlot *impl_scale_fill_viridis_d_(CcScaleViridisDArgs a);
+static CcPlot *impl_scale_colour_viridis_c_(CcScaleViridisCArgs a);
+static CcPlot *impl_scale_fill_viridis_c_(CcScaleViridisCArgs a);
+static CcPlot *impl_scale_colour_viridis_b_(CcScaleViridisCArgs a);
+static CcPlot *impl_scale_fill_viridis_b_(CcScaleViridisCArgs a);
 static CcPlot *impl_scale_colour_brewer_(CcScaleBrewerArgs a);
 static CcPlot *impl_scale_fill_brewer_(CcScaleBrewerArgs a);
 static CcPlot *impl_scale_colour_distiller_(CcScaleDistillerArgs a);
@@ -804,6 +810,82 @@ static CcPlot *impl_scale_colour_distiller_(CcScaleDistillerArgs a) { return set
 static CcPlot *impl_scale_fill_distiller_(CcScaleDistillerArgs a) { return set_distiller_scale(1, 0, a, "scale_fill_distiller"); }
 static CcPlot *impl_scale_colour_fermenter_(CcScaleDistillerArgs a) { return set_distiller_scale(0, 1, a, "scale_colour_fermenter"); }
 static CcPlot *impl_scale_fill_fermenter_(CcScaleDistillerArgs a) { return set_distiller_scale(1, 1, a, "scale_fill_fermenter"); }
+
+/* viridis_d (binned = -1), viridis_c (0), viridis_b (1) */
+static int viridis_check(CcPlot *p, const char *option, double begin, double end, double alpha, const char *fn)
+{
+    int opt = cc_viridis_option(option);
+    if (opt < 0) {
+        cc_obj_fail(&p->obj, "%s(): unknown option \"%s\"", fn, option);
+        return -1;
+    }
+    if (!(begin >= 0 && begin <= 1 && end >= 0 && end <= 1) || !(alpha >= 0 && alpha <= 1)) {
+        cc_obj_fail(&p->obj, "%s(): begin, end and alpha must be in [0, 1]", fn);
+        return -1;
+    }
+    return opt;
+}
+
+static void set_viridis_opts(cc_scale_opts *o, int opt, double begin, double end, double alpha, int direction)
+{
+    free(o->palette);
+    o->palette = NULL;
+    o->viridis = opt;
+    o->vbegin = begin, o->vend = end, o->valpha = alpha;
+    o->direction = direction ? direction : 1;
+}
+
+static CcPlot *set_viridis_d(int k, CcScaleViridisDArgs a, const char *fn)
+{
+    CcPlot *p = cc_plot_self();
+    if (p == &plot_sink || cc_obj_failed(&p->obj)) return p;
+    int opt = viridis_check(p, a.option, a.begin, a.end, a.alpha, fn);
+    if (opt < 0) return p;
+    CcScaleBrewerArgs b;
+    memset(&b, 0, sizeof b);
+    b.name = a.name, b.palette = "Blues", b.limits = a.limits, b.breaks = a.breaks, b.labels = a.labels;
+    b.na_value = a.na_value, b.guide = a.guide;
+    set_brewer_scale(k, b, fn);
+    if (!cc_obj_failed(&p->obj)) set_viridis_opts(&p->impl_->np[k], opt, a.begin, a.end, a.alpha, a.direction);
+    return p;
+}
+
+static CcPlot *set_viridis_cb(int k, int binned, CcScaleViridisCArgs a, const char *fn)
+{
+    CcPlot *p = cc_plot_self();
+    if (p == &plot_sink || cc_obj_failed(&p->obj)) return p;
+    int opt = viridis_check(p, a.option, a.begin, a.end, a.alpha, fn);
+    if (opt < 0) return p;
+    /* _c: pal_gradient_n(pal_viridis(...)(6), values) */
+    cc_rgba c[6];
+    char hex[6][10];
+    const char *cols[6];
+    cc_viridis_colours(opt, 6, a.begin, a.end, a.direction ? a.direction : 1, c);
+    for (int i = 0; i < 6; i++) {
+        snprintf(hex[i], sizeof hex[i], "#%02X%02X%02X%02X", (int)(c[i].r * 255 + 0.5), (int)(c[i].g * 255 + 0.5),
+                 (int)(c[i].b * 255 + 0.5), (int)(a.alpha * 255 + 0.5));
+        cols[i] = hex[i];
+    }
+    CcScaleGradientArgs g;
+    memset(&g, 0, sizeof g);
+    g.name = a.name, g.colours = (CcStrings){ cols, 6 }, g.values = binned ? (CcDoubles){ NULL, 0 } : a.values;
+    g.limits[0] = a.limits[0], g.limits[1] = a.limits[1];
+    g.breaks = a.breaks, g.labels = a.labels, g.na_value = a.na_value;
+    g.guide = a.guide && !strcmp(a.guide, "coloursteps") ? NULL : a.guide;
+    set_gradient_scale(k, 0, g, fn);
+    if (cc_obj_failed(&p->obj) || !binned) return p;
+    cc_scale_opts *o = &p->impl_->np[k];
+    o->np_kind = CC_NP_BINNED;
+    set_viridis_opts(o, opt, a.begin, a.end, a.alpha, a.direction);
+    return p;
+}
+
+static CcPlot *impl_scale_colour_viridis_d_(CcScaleViridisDArgs a) { return set_viridis_d(0, a, "scale_colour_viridis_d"); }
+static CcPlot *impl_scale_fill_viridis_d_(CcScaleViridisDArgs a) { return set_viridis_d(1, a, "scale_fill_viridis_d"); }
+static CcPlot *impl_scale_colour_viridis_c_(CcScaleViridisCArgs a) { return set_viridis_cb(0, 0, a, "scale_colour_viridis_c"); }
+static CcPlot *impl_scale_fill_viridis_c_(CcScaleViridisCArgs a) { return set_viridis_cb(1, 0, a, "scale_fill_viridis_c"); }
+static CcPlot *impl_scale_colour_viridis_b_(CcScaleViridisCArgs a) { return set_viridis_cb(0, 1, a, "scale_colour_viridis_b"); }
+static CcPlot *impl_scale_fill_viridis_b_(CcScaleViridisCArgs a) { return set_viridis_cb(1, 1, a, "scale_fill_viridis_b"); }
 
 static CcPlot *impl_scale_x_discrete_(CcScaleDiscreteArgs a) { return set_discrete_scale(0, a, "scale_x_discrete"); }
 static CcPlot *impl_scale_y_discrete_(CcScaleDiscreteArgs a) { return set_discrete_scale(1, a, "scale_y_discrete"); }

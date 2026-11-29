@@ -523,6 +523,31 @@ static void test_scale_brewer(void)
     ccplot_clear_error();
 }
 
+static void test_scale_viridis(void)
+{
+    ccplot_clear_error();
+    golden_plot("scale_colour_viridis_d",
+                ccplot(mpg, aes("displ", "hwy", .colour = "class"))->geom_point()->scale_colour_viridis_d()->render(460, 320));
+    golden_plot("scale_fill_viridis_d_magma",
+                ccplot(mpg, aes("class", .fill = "drv"))
+                    ->geom_bar()
+                    ->scale_fill_viridis_d(.option = "magma", .begin = 0.2, .end = 0.8)
+                    ->render(460, 300));
+    DataFrame *df = surface();
+    golden_plot("scale_fill_viridis_c",
+                ccplot(df, aes("x", "y", .fill = "z"))
+                    ->geom_raster()
+                    ->scale_fill_viridis_c(.option = "plasma", .direction = -1)
+                    ->render(460, 320));
+    golden_plot("scale_fill_viridis_b",
+                ccplot(df, aes("x", "y", .fill = "z"))->geom_raster()->scale_fill_viridis_b()->render(460, 320));
+    df_free(df);
+    Image *bad = ccplot(mpg, aes("displ", "hwy", .colour = "drv"))->geom_point()->scale_colour_viridis_d(.option = "Z")->render(100, 100);
+    CHECK(bad == NULL);
+    CHECK(strstr(ccplot_last_error(), "unknown option \"Z\"") != NULL);
+    ccplot_clear_error();
+}
+
 static void test_geom_reference_lines(void)
 {
     ccplot_clear_error();
@@ -1205,6 +1230,7 @@ TEST_MAIN(TEST_CASE(test_geom_point),
           TEST_CASE(test_scale_manual_identity),
           TEST_CASE(test_scale_gradients),
           TEST_CASE(test_scale_brewer),
+          TEST_CASE(test_scale_viridis),
           TEST_CASE(test_geom_area),
           TEST_CASE(test_geom_histogram),
           TEST_CASE(test_geom_col_bar),

@@ -132,6 +132,57 @@ static void test_geom_text(void)
     df_free(cars);
 }
 
+static void test_geom_label(void)
+{
+    ccplot_clear_error();
+    DataFrame *cars = mtcars->$$;
+    const char *names[32];
+    for (int i = 0; i < 32; i++) names[i] = cc_df_rowname(cars, i);
+    $(cars)->col_s("model", names, 32);
+    /* boxed labels with a fill legend (draw_key_label), drawn row by row */
+    golden_plot("geom_label_fill",
+                ccplot(cars, aes("wt", "mpg", .label = "model", .fill = "factor(cyl)"))
+                    ->geom_label(.size = 2.5, .alpha = 0.6)
+                    ->render(560, 400));
+    /* justification, rotation, padding, radius, border width; the red
+     * points mark the anchors */
+    DataFrame *df = df_new()
+                        ->col_d("x", (double[]){ 1, 2, 3, 1, 2, 3, 1, 2, 3 }, 9)
+                        ->col_d("y", (double[]){ 1, 1, 1, 2, 2, 2, 3, 3, 3 }, 9)
+                        ->col_s("txt", (const char *[]){ "hjust 0", "vjust 0", "pad 0.5",
+                                                         "gjpqy", "two\nlines", "hjust 1",
+                                                         "angle", "30", "no border" }, 9)
+                        ->$$;
+    golden_plot("geom_label_params",
+                ccplot(df, aes("x", "y", .label = "txt"))
+                    ->geom_label(.data = df_new()->col_d("x", (double[]){ 1, 2, 3 }, 3)
+                                             ->col_d("y", (double[]){ 1, 1, 1 }, 3)
+                                             ->col_s("txt", (const char *[]){ "hjust 0", "vjust 0", "pad 0.5" }, 3),
+                                 .hjust = 0, .vjust = 0, .label_padding = 0.5, .label_r = 0,
+                                 .colour = "navy", .fill = "lightyellow")
+                    ->geom_label(.data = df_new()->col_d("x", (double[]){ 1, 2 }, 2)
+                                             ->col_d("y", (double[]){ 2, 2 }, 2)
+                                             ->col_s("txt", (const char *[]){ "gjpqy", "two\nlines" }, 2),
+                                 .label_size = 1, .size = 6)
+                    ->geom_label(.data = df_new()->col_d("x", (double[]){ 3 }, 1)
+                                             ->col_d("y", (double[]){ 2 }, 1)
+                                             ->col_s("txt", (const char *[]){ "hjust 1" }, 1),
+                                 .hjust = 1, .label_r = 0.5)
+                    ->geom_label(.data = df_new()->col_d("x", (double[]){ 1, 2 }, 2)
+                                             ->col_d("y", (double[]){ 3, 3 }, 2)
+                                             ->col_s("txt", (const char *[]){ "angle", "30" }, 2),
+                                 .angle = 30, .fill = "grey85")
+                    ->geom_label(.data = df_new()->col_d("x", (double[]){ 3 }, 1)
+                                             ->col_d("y", (double[]){ 3 }, 1)
+                                             ->col_s("txt", (const char *[]){ "no border" }, 1),
+                                 .label_size = 0, .fill = "lightblue")
+                    ->geom_point(.colour = "red")
+                    ->coord_cartesian(.xlim = { 0.5, 3.5 }, .ylim = { 0.6, 3.4 })
+                    ->render(480, 360));
+    df_free(df);
+    df_free(cars);
+}
+
 static void test_geom_reference_lines(void)
 {
     ccplot_clear_error();
@@ -803,6 +854,7 @@ TEST_MAIN(TEST_CASE(test_geom_point),
           TEST_CASE(test_labels),
           TEST_CASE(test_geom_reference_lines),
           TEST_CASE(test_geom_text),
+          TEST_CASE(test_geom_label),
           TEST_CASE(test_geom_area),
           TEST_CASE(test_geom_histogram),
           TEST_CASE(test_geom_col_bar),

@@ -97,6 +97,7 @@ static CcPlot *impl_geom_bar_(CcLayerArgs a);
 static CcPlot *impl_geom_histogram_(CcLayerArgs a);
 static CcPlot *impl_geom_area_(CcLayerArgs a);
 static CcPlot *impl_geom_text_(CcLayerArgs a);
+static CcPlot *impl_geom_label_(CcLayerArgs a);
 static CcPlot *impl_geom_hline_(CcLayerArgs a);
 static CcPlot *impl_geom_vline_(CcLayerArgs a);
 static CcPlot *impl_geom_abline_(CcLayerArgs a);
@@ -272,6 +273,7 @@ static CcPlot *impl_geom_bar_(CcLayerArgs a) { return add_geom(&CC_GEOM_BAR, a);
 static CcPlot *impl_geom_histogram_(CcLayerArgs a) { return add_geom(&CC_GEOM_HISTOGRAM, a); }
 static CcPlot *impl_geom_area_(CcLayerArgs a) { return add_geom(&CC_GEOM_AREA, a); }
 static CcPlot *impl_geom_text_(CcLayerArgs a) { return add_geom(&CC_GEOM_TEXT, a); }
+static CcPlot *impl_geom_label_(CcLayerArgs a) { return add_geom(&CC_GEOM_LABEL, a); }
 static CcPlot *impl_geom_hline_(CcLayerArgs a) { return add_geom(&CC_GEOM_HLINE, a); }
 static CcPlot *impl_geom_vline_(CcLayerArgs a) { return add_geom(&CC_GEOM_VLINE, a); }
 static CcPlot *impl_geom_abline_(CcLayerArgs a) { return add_geom(&CC_GEOM_ABLINE, a); }

@@ -54,6 +54,7 @@ typedef struct {
     const char *label;          /* draw_key_text */
     cc_font_face face;
     int se;                     /* draw_key_smooth: the band is shown */
+    double label_padding, label_r, label_size; /* draw_key_label (NaN: default) */
 } cc_key_data;
 
 typedef struct cc_geom {
@@ -155,6 +156,7 @@ extern const cc_geom CC_GEOM_SEGMENT;
 extern const cc_geom CC_GEOM_RECT;
 extern const cc_geom CC_GEOM_STEP;
 extern const cc_geom CC_GEOM_FREQPOLY;
+extern const cc_geom CC_GEOM_LABEL;
 extern const cc_geom CC_GEOM_TILE;
 extern const cc_geom CC_GEOM_RASTER;
 extern const cc_geom CC_GEOM_RUG;

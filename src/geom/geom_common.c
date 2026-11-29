@@ -141,6 +141,9 @@ cc_key_data cc_geom_key_defaults(const cc_layer *l)
     k.label = "a";
     k.face = CC_FACE_PLAIN;
     k.se = l->params.se;
+    k.label_padding = l->params.label_padding;
+    k.label_r = l->params.label_r;
+    k.label_size = l->params.label_size;
     return k;
 }
 

@@ -485,6 +485,34 @@ static void test_stat_smooth(void)
     CHECK(!cc_ldata_has(&out, CC_A_YMIN));
     CHECK_NEAR(cc_ldata_num(&out, CC_A_X)[10], 6, 0);
     cc_ldata_free(&out);
+    /* loess: a local quadratic reproduces a quadratic exactly (se 0) */
+    double qx[30], qy[30], qw[30], qfit[5], qse[5], qdf = 0;
+    double qgrid[5] = { 0, 1.3, 2.9, 4.4, 5.8 };
+    for (int i = 0; i < 30; i++) qx[i] = i * 0.2, qy[i] = 1 + 2 * qx[i] - 0.5 * qx[i] * qx[i], qw[i] = 1;
+    REQUIRE(cc_loess(qx, qy, qw, 30, 0.75, 2, qgrid, 5, qfit, qse, &qdf) == 0);
+    for (int k = 0; k < 5; k++) {
+        CHECK_NEAR(qfit[k], 1 + 2 * qgrid[k] - 0.5 * qgrid[k] * qgrid[k], 1e-9);
+        CHECK_NEAR(qse[k], 0, 1e-6);
+    }
+    CHECK(qdf > 3 && qdf < 30);
+    /* on mtcars: a band from qt(0.975, df) * se, df between 3 and n */
+    l = layer_with(CC_LAYER_ARGS(.method = "loess"));
+    REQUIRE(CC_STAT_SMOOTH.compute(&l, &in, &out, &ctx, err, sizeof err) == 0);
+    CHECK_EQ_INT(out.n, 80);
+    double lfit[1], lse[1], ldf = 0, at[1] = { cc_ldata_num(&out, CC_A_X)[40] };
+    REQUIRE(cc_loess(wt, v, w, n, 0.75, 2, at, 1, lfit, lse, &ldf) == 0);
+    CHECK_NEAR(cc_ldata_num(&out, CC_A_Y)[40], lfit[0], 1e-12);
+    CHECK_NEAR(cc_ldata_num(&out, CC_A_YMAX)[40] - lfit[0], cc_qt_dist(0.975, ldf) * lse[0], 1e-9);
+    CHECK(ldf > 3 && ldf < 32);
+    cc_ldata_free(&out);
+    l = layer_with(CC_LAYER_ARGS(.method = "loess", .formula = "y ~ poly(x, 2)"));
+    CHECK(CC_STAT_SMOOTH.compute(&l, &in, &out, &ctx, err, sizeof err) == -1);
+    /* the automatic method is loess below 1000 points */
+    l = layer_with(CC_LAYER_ARGS());
+    REQUIRE(CC_STAT_SMOOTH.compute(&l, &in, &out, &ctx, err, sizeof err) == 0);
+    CHECK_NEAR(cc_ldata_num(&out, CC_A_Y)[40], lfit[0], 1e-12);
+    cc_ldata_free(&out);
+
     /* errors */
     l = layer_with(CC_LAYER_ARGS(.method = "lm", .formula = "y ~ log(x)"));
     CHECK(CC_STAT_SMOOTH.compute(&l, &in, &out, &ctx, err, sizeof err) == -1);

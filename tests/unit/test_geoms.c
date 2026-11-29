@@ -621,10 +621,20 @@ static void test_geom_smooth(void)
                     ->geom_smooth(.method = "lm", .se = 0, .fullrange = 1, .linetype = "dashed",
                                   .colour = "black", .linewidth = 0.5)
                     ->render(480, 340));
-    /* ggplot2's default methods are loess (< 1000 points) and gam */
-    CHECK(ccplot(mpg, aes("displ", "hwy"))->geom_smooth()->render(100, 100) == NULL);
-    CHECK(strstr(ccplot_last_error(), "method \"loess\" is not available") != NULL);
-    ccplot_clear_error();
+    /* geom_smooth() with no method: loess below 1000 points, as ggplot2 */
+    golden_plot("geom_smooth_loess",
+                ccplot(mpg, aes("displ", "hwy"))->geom_point()->geom_smooth()->render(480, 340));
+    /* loess per group, without bands; a wider span on mtcars */
+    golden_plot("geom_smooth_loess_groups",
+                ccplot(mpg, aes("displ", "hwy", .colour = "drv"))
+                    ->geom_point()
+                    ->geom_smooth(.se = 0)
+                    ->render(480, 340));
+    golden_plot("geom_smooth_loess_span",
+                ccplot(mtcars, aes("wt", "mpg"))
+                    ->geom_point()
+                    ->geom_smooth(.method = "loess", .span = 1.2, .level = 0.9)
+                    ->render(400, 300));
 }
 
 TEST_MAIN(TEST_CASE(test_geom_point),

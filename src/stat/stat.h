@@ -17,6 +17,7 @@ typedef struct {
     double adjust;
     double width; /* stat_boxplot: box width from setup_params */
     int degree;   /* stat_smooth: polynomial degree of the formula */
+    int loess;    /* stat_smooth: method = "loess" */
 } cc_stat_ctx;
 
 typedef struct cc_stat {
@@ -46,6 +47,16 @@ double cc_qt_dist(double p, double df);
  * degrees of freedom, or -1 (rank deficient / out of memory). */
 int cc_lm_poly(const double *x, const double *y, const double *w, int n, int degree, const double *xs,
                int nout, double *fit, double *se);
+
+/*
+ * loess(y ~ x, span, degree, weights = w) evaluated directly at xs (R's
+ * surface = "direct"): tricube-weighted local polynomials over the
+ * floor(n * span) nearest points. With se != NULL also the standard
+ * errors of the fit and, in *df, the residual degrees of freedom
+ * delta1^2 / delta2 for the t quantile. 0, or -1 if no fit.
+ */
+int cc_loess(const double *x, const double *y, const double *w, int n, double span, int degree,
+             const double *xs, int nout, double *fit, double *se, double *df);
 
 /* Kernels of R's density(). */
 typedef enum {

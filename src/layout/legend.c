@@ -181,6 +181,7 @@ int cc_legends_build(const cc_plot_impl *p, const cc_built *b, cc_legend *out, i
         lg->byrow = gd && gd->byrow;
         lg->order = gd ? gd->order : NAN;
         if (s->kind == CC_SCALE_DISC) {
+            lg->discrete = 1;
             /* entries: the breaks (default: every level), labelled in order */
             int nk = 0;
             /* given breaks keep their order (intersect(breaks, limits)) */
@@ -280,6 +281,35 @@ static cc_key_data key_for(const cc_legend *lg, const cc_layer *l, int j)
         }
     }
     return k;
+}
+
+/* ggplot2 3.5's keep_key_data(): with show.legend NA, a layer draws the
+ * key of a discrete level only when its data holds that level for one of
+ * the legend's aesthetics it maps (a layer mapping none of them, and
+ * continuous keys, always draw). */
+static int key_drawn(const cc_plot_impl *p, const cc_built *b, const cc_legend *lg, int i, int j)
+{
+    if (!lg->discrete || p->layers[i].params.show_legend > 0) return 1;
+    int mapped = 0;
+    for (int q = 0; q < CC_NP_COUNT; q++) {
+        if (!lg->has[q] || b->np[q].kind != CC_SCALE_DISC) continue;
+        const cc_scale *s = &b->np[q];
+        if (lg->level[j] < 0 || lg->level[j] >= s->nlevels) continue;
+        const char *want = s->levels[lg->level[j]];
+        cc_aes_id a = CC_NP_AES[q];
+        for (int pn = 0; pn < b->npanels; pn++) {
+            const cc_vec *v = &cc_built_ld(b, i, pn)->aes[a];
+            if (v->kind == CC_VEC_NONE) continue;
+            mapped = 1;
+            if (v->kind != CC_VEC_DISC) return 1; /* cannot tell: drawn */
+            int k = 0;
+            while (k < v->nlevels && strcmp(v->levels[k], want) != 0) k++;
+            if (k == v->nlevels) continue;
+            for (int r = 0; r < v->n; r++)
+                if (v->code[r] == k) return 1;
+        }
+    }
+    return !mapped;
 }
 
 static int layer_in(const cc_plot_impl *p, const cc_built *b, const cc_legend *lg, int i)
@@ -551,7 +581,7 @@ void cc_legend_draw(const cc_draw_ctx *c, const cc_theme *t, const cc_plot_impl 
         cc_box kb = { kx0, ky0, kx1, ky1 };
         cc_draw_rect_el(c->cv, &keybg, lw, kb);
         for (int i = 0; i < p->nlayers; i++) {
-            if (!layer_in(p, b, lg, i)) continue;
+            if (!layer_in(p, b, lg, i) || !key_drawn(p, b, lg, i, j)) continue;
             cc_key_data k = key_for(lg, &p->layers[i], j);
             key_after_scale(p, i, &k);
             if (b->flipped && b->flipped[i] && p->layers[i].geom->key_flips) {

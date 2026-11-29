@@ -32,6 +32,7 @@ typedef struct {
     double nrow, ncol;                   /* key grid; NA: the default */
     int byrow;
     double order;                        /* guide order; NA or 0: unordered */
+    int discrete;                        /* keys are levels of a discrete scale */
 } cc_legend;
 
 /*

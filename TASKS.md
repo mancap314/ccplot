@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 137 / 154 tasks done. Current phase: Phase 10 (Phases 0–9 complete; v0.1.0 MVP tagged).
+**Status:** 138 / 154 tasks done. Current phase: Phase 10 (Phases 0–9 complete; v0.1.0 MVP tagged).
 
 ---
 
@@ -169,7 +169,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [ ] Physical output sizes for all backends: width/height in in, cm, mm or px plus dpi (as `ggsave(units, dpi)`), with text and line sizes in points
 - [ ] API reference documentation
 - [ ] Full gallery
-- [ ] Legend keys: a layer draws a key only for the values present in its own data (ggplot2 3.5+; see the `aes_expr_literal` golden)
+- [x] Legend keys: a layer draws a key only for the values present in its own data (ggplot2 3.5+; see the `aes_expr_literal` golden)
 - [ ] Align drawing defaults with ggplot2 4.0 (boxplot median and whisker widths, violin quantiles, `geom_label` border/text colours, ink/paper theme), checked against R
 
 ## Phase 11 — Performance optimisation

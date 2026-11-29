@@ -710,6 +710,15 @@ int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
             }
     }
 
+    /* geom default colours from the theme (ggplot2 4.0's from_theme()) */
+    for (int i = 0; i < p->nlayers; i++)
+        for (int q = 0; q < b->npanels; q++) {
+            cc_ldata *d = cc_built_ld(b, i, q);
+            d->has_def = 1;
+            d->def_colour = cc_theme_spec(&p->theme, p->layers[i].geom->def.colour);
+            d->def_fill = cc_theme_spec(&p->theme, p->layers[i].geom->def.fill);
+        }
+
     /* after_scale(): colours from the scaled values */
     for (int i = 0; i < p->nlayers; i++)
         for (int q = 0; q < b->npanels; q++)

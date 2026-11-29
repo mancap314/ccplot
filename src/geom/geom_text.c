@@ -80,7 +80,7 @@ const cc_geom CC_GEOM_TEXT = {
     .setup_data = setup_text,
     .draw = draw_text,
     .draw_key = cc_draw_key_text,
-    .def = { .colour = "black", .fill = "NA", .linetype = "solid", .size = 3.88,
+    .def = { .colour = "ink", .fill = "NA", .linetype = "solid", .size = 3.88,
              .linewidth = NAN, .alpha = NAN, .shape = NAN, .stroke = NAN }, .aes_used = CC_AES_USED_TEXT,
 };
 
@@ -221,7 +221,7 @@ const cc_geom CC_GEOM_LABEL = {
     .setup_data = setup_text,
     .draw = draw_label,
     .draw_key = draw_key_label,
-    .def = { .colour = "black", .fill = "white", .linetype = "solid", .size = 3.88,
+    .def = { .colour = "ink", .fill = "paper", .linetype = "solid", .size = 3.88,
              .linewidth = NAN, .alpha = NAN, .shape = NAN, .stroke = NAN },
     .aes_used = CC_AES_USED_TEXT | CC_AES_BIT(CC_A_FILL),
 };

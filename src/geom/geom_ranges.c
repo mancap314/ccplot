@@ -171,7 +171,7 @@ static void draw_key_crossbar(const cc_draw_ctx *c, const cc_key_data *k, double
 }
 
 #define RANGE_DEFAULTS(fill_, size_, stroke_)                                                \
-    { .colour = "black", .fill = fill_, .linetype = "solid", .size = size_, .linewidth = 0.5, \
+    { .colour = "ink", .fill = fill_, .linetype = "solid", .size = size_, .linewidth = 0.5, \
       .alpha = NAN, .shape = 19, .stroke = stroke_ }
 
 const cc_geom CC_GEOM_ERRORBAR = {

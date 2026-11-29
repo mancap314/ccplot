@@ -237,7 +237,7 @@ const cc_geom CC_GEOM_BOXPLOT = {
     .setup_data = setup_boxplot,
     .draw = draw_boxplot,
     .draw_key = cc_draw_key_boxplot,
-    .def = { .colour = "grey20", .fill = "white", .linetype = "solid", .size = NAN,
+    .def = { .colour = "mix:0.2", .fill = "paper", .linetype = "solid", .size = NAN,
              .linewidth = 0.5, .alpha = NAN, .shape = 19, .stroke = 0.5 },
     .aes_used = CC_AES_BIT(CC_A_COLOUR) | CC_AES_BIT(CC_A_FILL) | CC_AES_BIT(CC_A_SIZE) |
                 CC_AES_BIT(CC_A_ALPHA) | CC_AES_BIT(CC_A_SHAPE) | CC_AES_BIT(CC_A_LINETYPE) |

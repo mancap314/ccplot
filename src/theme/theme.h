@@ -100,7 +100,21 @@ typedef struct {
     int title_position_plot;      /* plot.title.position = "plot" */
     int caption_position_plot;    /* plot.caption.position = "plot" */
     double panel_spacing;
+    /* ggplot2 4.0: the colours the theme and the geom defaults derive from */
+    cc_rgba ink, paper, accent;
 } cc_theme;
+
+/* ink, paper and accent of a complete theme (NULL: black, white, #3366FF) */
+typedef struct {
+    cc_rgba ink, paper, accent;
+} cc_ink;
+
+/* scales::col_mix(): a * (1 - amount) + b * amount on 0-255 RGBA, rounded */
+cc_rgba cc_col_mix(cc_rgba a, cc_rgba b, double amount);
+
+/* A colour spec of the theme: "ink", "paper", "accent", "mix:<amount>"
+ * (col_mix(ink, paper, amount)), else a colour name or "NA". */
+cc_rgba cc_theme_spec(const cc_theme *t, const char *spec);
 
 cc_el_kind cc_el_kind_of(cc_el_id id);
 cc_el_id cc_el_parent(cc_el_id id); /* CC_EL_COUNT for roots */
@@ -117,14 +131,21 @@ int cc_theme_apply(cc_theme *t, const CcThemeArgs *a, char *err, size_t errsz);
 /* Element constructors for theme definitions. */
 cc_element cc_el_blank(void);
 
-/* Complete themes, as in ggplot2 3.5 (base_line_size = base_rect_size =
- * base_size / 22 unless given). */
-void cc_theme_grey(cc_theme *t, double base_size, double base_line_size, double base_rect_size);
-void cc_theme_bw(cc_theme *t, double base_size, double base_line_size, double base_rect_size);
-void cc_theme_minimal(cc_theme *t, double base_size, double base_line_size, double base_rect_size);
-void cc_theme_classic(cc_theme *t, double base_size, double base_line_size, double base_rect_size);
-void cc_theme_light(cc_theme *t, double base_size, double base_line_size, double base_rect_size);
-void cc_theme_dark(cc_theme *t, double base_size, double base_line_size, double base_rect_size);
-void cc_theme_void(cc_theme *t, double base_size, double base_line_size, double base_rect_size);
+/* Complete themes, as in ggplot2 4.0 (base_line_size = base_rect_size =
+ * base_size / 22 unless given; element colours mixed from ink and paper). */
+void cc_theme_grey(cc_theme *t, double base_size, double base_line_size, double base_rect_size,
+                   const cc_ink *ink);
+void cc_theme_bw(cc_theme *t, double base_size, double base_line_size, double base_rect_size,
+                 const cc_ink *ink);
+void cc_theme_minimal(cc_theme *t, double base_size, double base_line_size, double base_rect_size,
+                      const cc_ink *ink);
+void cc_theme_classic(cc_theme *t, double base_size, double base_line_size, double base_rect_size,
+                      const cc_ink *ink);
+void cc_theme_light(cc_theme *t, double base_size, double base_line_size, double base_rect_size,
+                    const cc_ink *ink);
+void cc_theme_dark(cc_theme *t, double base_size, double base_line_size, double base_rect_size,
+                   const cc_ink *ink);
+void cc_theme_void(cc_theme *t, double base_size, double base_line_size, double base_rect_size,
+                   const cc_ink *ink);
 
 #endif /* CC_THEME_THEME_H */

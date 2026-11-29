@@ -855,6 +855,10 @@ typedef struct {
 typedef struct {
     int _cc;
     double base_size, base_line_size, base_rect_size;
+    /* ggplot2 4.0: the foreground ("black"), background ("white") and
+     * accent ("#3366FF") colours that theme elements and geom defaults are
+     * mixed from, e.g. theme_grey(.ink = "white", .paper = "grey20") */
+    const char *ink, *paper, *accent;
 } CcThemeBaseArgs;
 #define CC_THEME_BASE_ARGS(...)                                                \
     ((CcThemeBaseArgs){ .base_size = CC_NA, .base_line_size = CC_NA,           \

@@ -28,7 +28,7 @@ static void test_elements(void)
 
     /* element_text / line / rect resolution and element_blank */
     cc_theme t;
-    cc_theme_grey(&t, 11, CC_NA, CC_NA);
+    cc_theme_grey(&t, 11, CC_NA, CC_NA, NULL);
     char b[10];
     cc_line_el al = cc_theme_line(&t, CC_EL_AXIS_LINE_X); /* axis.line is blank */
     CHECK(al.blank);
@@ -52,7 +52,7 @@ static void test_inheritance_and_base_size(void)
 {
     cc_theme t;
     char b[10];
-    cc_theme_grey(&t, 11, CC_NA, CC_NA);
+    cc_theme_grey(&t, 11, CC_NA, CC_NA, NULL);
     /* axis.text.x <- axis.text (rel 0.8, grey30) <- text (11) */
     cc_text_el ax = cc_theme_text(&t, CC_EL_AXIS_TEXT_X);
     CHECK_NEAR(ax.size, 8.8, 1e-12);
@@ -76,7 +76,7 @@ static void test_inheritance_and_base_size(void)
     CHECK_NEAR(cc_theme_text(&t, CC_EL_AXIS_TEXT_X).size, 9, 0);
 
     /* base_size scales everything relative; base_line_size the lines */
-    cc_theme_grey(&t, 16, 1, CC_NA);
+    cc_theme_grey(&t, 16, 1, CC_NA, NULL);
     CHECK_NEAR(cc_theme_text(&t, CC_EL_AXIS_TEXT_Y).size, 12.8, 1e-12);
     CHECK_NEAR(cc_theme_text(&t, CC_EL_PLOT_TITLE).size, 19.2, 1e-12);
     cc_text_el ay = cc_theme_text(&t, CC_EL_AXIS_TEXT_Y);

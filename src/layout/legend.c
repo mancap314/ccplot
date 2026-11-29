@@ -264,9 +264,9 @@ int cc_legends_build(const cc_plot_impl *p, const cc_built *b, cc_legend *out, i
 /* Keys                                                                      */
 /* ------------------------------------------------------------------------ */
 
-static cc_key_data key_for(const cc_legend *lg, const cc_layer *l, int j)
+static cc_key_data key_for(const cc_legend *lg, const cc_layer *l, int j, const cc_theme *t)
 {
-    cc_key_data k = cc_geom_key_defaults(l);
+    cc_key_data k = cc_geom_key_defaults(l, t);
     for (int q = 0; q < CC_NP_COUNT; q++) {
         if (!lg->has[q]) continue;
         switch (CC_NP_AES[q]) {
@@ -327,7 +327,7 @@ static double key_size_pt(const cc_theme *t, const cc_plot_impl *p, const cc_bui
     double s = t->legend_key_size;
     for (int i = 0; i < p->nlayers; i++) {
         if (!layer_in(p, b, lg, i)) continue;
-        cc_key_data k = key_for(lg, &p->layers[i], j);
+        cc_key_data k = key_for(lg, &p->layers[i], j, &p->theme);
         double g = 0;
         if (p->layers[i].geom->draw_key == cc_draw_key_point && k.size == k.size)
             g = k.size * CC_PT + (k.stroke == k.stroke ? k.stroke : 0.5) * CC_STROKE / 2;
@@ -582,7 +582,7 @@ void cc_legend_draw(const cc_draw_ctx *c, const cc_theme *t, const cc_plot_impl 
         cc_draw_rect_el(c->cv, &keybg, lw, kb);
         for (int i = 0; i < p->nlayers; i++) {
             if (!layer_in(p, b, lg, i) || !key_drawn(p, b, lg, i, j)) continue;
-            cc_key_data k = key_for(lg, &p->layers[i], j);
+            cc_key_data k = key_for(lg, &p->layers[i], j, &p->theme);
             key_after_scale(p, i, &k);
             if (b->flipped && b->flipped[i] && p->layers[i].geom->key_flips) {
                 /* drawn transposed about the key centre */

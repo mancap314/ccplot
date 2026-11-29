@@ -54,7 +54,7 @@ const cc_geom CC_GEOM_HEX = {
     .nrequired = 2,
     .draw = draw_hex,
     .draw_key = cc_draw_key_polygon,
-    .def = { .colour = "NA", .fill = "grey50", .linetype = "solid", .size = NAN, .linewidth = 0.5,
+    .def = { .colour = "NA", .fill = "mix:0.5", .linetype = "solid", .size = NAN, .linewidth = 0.5,
              .alpha = NAN, .shape = NAN, .stroke = NAN },
     .aes_used = CC_AES_USED_RECT,
 };

@@ -117,7 +117,7 @@ static void draw_abline(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer 
 }
 
 #define REFLINE_DEFAULTS                                                                     \
-    { .colour = "black", .fill = "NA", .linetype = "solid", .size = NAN, .linewidth = 0.5,   \
+    { .colour = "ink", .fill = "NA", .linetype = "solid", .size = NAN, .linewidth = 0.5,   \
       .alpha = NAN, .shape = NAN, .stroke = NAN }
 
 const cc_geom CC_GEOM_HLINE = {

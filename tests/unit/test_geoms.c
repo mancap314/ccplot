@@ -910,6 +910,30 @@ static void test_ggplot2_4_styles(void)
     df_free(d);
 }
 
+static void test_theme_ink_paper(void)
+{
+    ccplot_clear_error();
+    /* ggplot2 4.0: theme colours and geom defaults mixed from ink and paper */
+    golden_plot("theme_ink_paper",
+                ccplot(mpg, aes("displ", "hwy", .colour = "drv"))
+                    ->geom_point()
+                    ->geom_smooth(.method = "lm")
+                    ->theme_grey(.ink = "white", .paper = "grey20")
+                    ->render(480, 360));
+    golden_plot("theme_ink_geoms",
+                ccplot(mpg, aes("class", "hwy"))
+                    ->geom_boxplot()
+                    ->geom_bar(aes(.y = "after_stat(count) / 2"), .alpha = 0.3)
+                    ->geom_smooth(aes(.group = "1"), .method = "lm")
+                    ->facet_wrap("~ year")
+                    ->theme_bw(.ink = "navy", .paper = "ivory", .accent = "darkorange")
+                    ->render(560, 360));
+    Image *bad = ccplot(mpg, aes("displ", "hwy"))->geom_point()->theme_grey(.paper = "nocolour")->render(100, 100);
+    CHECK(bad == NULL);
+    CHECK(strstr(ccplot_last_error(), "theme: unknown paper colour \"nocolour\"") != NULL);
+    ccplot_clear_error();
+}
+
 static void test_geom_reference_lines(void)
 {
     ccplot_clear_error();
@@ -1605,6 +1629,7 @@ TEST_MAIN(TEST_CASE(test_geom_point),
           TEST_CASE(test_legend_guides),
           TEST_CASE(test_title_alignment),
           TEST_CASE(test_ggplot2_4_styles),
+          TEST_CASE(test_theme_ink_paper),
           TEST_CASE(test_geom_area),
           TEST_CASE(test_geom_histogram),
           TEST_CASE(test_geom_col_bar),

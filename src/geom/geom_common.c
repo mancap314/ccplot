@@ -42,6 +42,7 @@ cc_rgba cc_geom_colour(const cc_ldata *d, const cc_layer *l, int i)
 {
     if (d->colour_v) return d->colour_v[i];
     if (l->params.colour) return parse_or_na(l->params.colour);
+    if (d->has_def) return d->def_colour;
     return parse_or_na(l->geom->def.colour);
 }
 
@@ -49,6 +50,7 @@ cc_rgba cc_geom_fill(const cc_ldata *d, const cc_layer *l, int i)
 {
     if (d->fill_v) return d->fill_v[i];
     if (l->params.fill) return parse_or_na(l->params.fill);
+    if (d->has_def) return d->def_fill;
     return parse_or_na(l->geom->def.fill);
 }
 
@@ -330,10 +332,15 @@ void cc_draw_polyline(CcCanvas *cv, const double *x, const double *y, int n, cc_
 /* Legend keys (ggplot2's draw_key_*)                                        */
 /* ------------------------------------------------------------------------ */
 
-cc_key_data cc_geom_key_defaults(const cc_layer *l)
+cc_key_data cc_geom_key_defaults(const cc_layer *l, const cc_theme *t)
 {
     cc_ldata none;
     memset(&none, 0, sizeof none);
+    if (t) {
+        none.has_def = 1;
+        none.def_colour = cc_theme_spec(t, l->geom->def.colour);
+        none.def_fill = cc_theme_spec(t, l->geom->def.fill);
+    }
     cc_key_data k;
     memset(&k, 0, sizeof k);
     k.colour = cc_geom_colour(&none, l, 0);

@@ -34,6 +34,10 @@ typedef struct {
     cc_rgba *colour_v, *fill_v;
     double *size_v, *alpha_v, *linewidth_v, *shape_v;
     const char **linetype_v; /* static strings */
+    /* the geom's default colour and fill, resolved with the theme's ink,
+     * paper and accent (has_def = 0: parse the geom's spec as a colour) */
+    int has_def;
+    cc_rgba def_colour, def_fill;
 } cc_ldata;
 
 void cc_ldata_free(cc_ldata *d);

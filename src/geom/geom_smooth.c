@@ -115,7 +115,7 @@ const cc_geom CC_GEOM_SMOOTH = {
     .setup_data = setup_smooth,
     .draw = draw_smooth,
     .draw_key = draw_key_smooth,
-    .def = { .colour = "#3366FF", .fill = "grey60", .linetype = "solid", .size = NAN,
+    .def = { .colour = "accent", .fill = "mix:0.6", .linetype = "solid", .size = NAN,
              .linewidth = 1, .alpha = 0.4, .shape = NAN, .stroke = NAN },
     .aes_used = CC_AES_USED_RECT,
     .orient = { .ok = 1, .ambiguous = 1 },

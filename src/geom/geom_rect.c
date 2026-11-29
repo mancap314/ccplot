@@ -67,7 +67,7 @@ static void draw_rect(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer *l
 }
 
 #define BAR_DEFAULTS                                                                         \
-    { .colour = "NA", .fill = "grey35", .linetype = "solid", .size = NAN, .linewidth = 0.5,  \
+    { .colour = "NA", .fill = "mix:0.35", .linetype = "solid", .size = NAN, .linewidth = 0.5,  \
       .alpha = NAN, .shape = NAN, .stroke = NAN }
 
 const cc_geom CC_GEOM_COL = {
@@ -162,7 +162,7 @@ const cc_geom CC_GEOM_BIN_2D = {
     .setup_data = setup_tile,
     .draw = draw_rect,
     .draw_key = cc_draw_key_polygon,
-    .def = { .colour = "NA", .fill = "grey20", .linetype = "solid", .size = NAN, .linewidth = 0.1,
+    .def = { .colour = "NA", .fill = "mix:0.2", .linetype = "solid", .size = NAN, .linewidth = 0.1,
              .alpha = NAN, .shape = NAN, .stroke = NAN },
     .aes_used = CC_AES_USED_RECT,
 };
@@ -176,7 +176,7 @@ const cc_geom CC_GEOM_TILE = {
     .setup_data = setup_tile,
     .draw = draw_rect,
     .draw_key = cc_draw_key_polygon,
-    .def = { .colour = "NA", .fill = "grey20", .linetype = "solid", .size = NAN, .linewidth = 0.1,
+    .def = { .colour = "NA", .fill = "mix:0.2", .linetype = "solid", .size = NAN, .linewidth = 0.1,
              .alpha = NAN, .shape = NAN, .stroke = NAN },
     .aes_used = CC_AES_USED_RECT,
 };
@@ -265,7 +265,7 @@ const cc_geom CC_GEOM_RASTER = {
     .setup_data = setup_tile,
     .draw = draw_raster,
     .draw_key = cc_draw_key_rect,
-    .def = { .colour = "NA", .fill = "grey35", .linetype = "solid", .size = NAN, .linewidth = 0.5,
+    .def = { .colour = "NA", .fill = "mix:0.2", .linetype = "solid", .size = NAN, .linewidth = 0.5,
              .alpha = NAN, .shape = NAN, .stroke = NAN },
     .aes_used = CC_AES_BIT(CC_A_FILL) | CC_AES_BIT(CC_A_ALPHA),
 };

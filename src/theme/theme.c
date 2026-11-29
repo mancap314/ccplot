@@ -4,6 +4,7 @@
 #include <math.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* ------------------------------------------------------------------------ */
@@ -197,6 +198,57 @@ static void hjust(cc_element *e, double v) { e->hjust = v, e->set |= CC_P_HJUST;
 static void vjust(cc_element *e, double v) { e->vjust = v, e->set |= CC_P_VJUST; }
 static void angle(cc_element *e, double v) { e->angle = v, e->set |= CC_P_ANGLE; }
 
+static void colour_c(cc_element *e, cc_rgba c)
+{
+    e->colour = c;
+    e->set |= CC_P_COLOUR;
+}
+
+static void fill_c(cc_element *e, cc_rgba c)
+{
+    e->fill = c;
+    e->set |= CC_P_FILL;
+}
+
+static const cc_rgba NA_COLOUR = { 0, 0, 0, 0 };
+
+cc_rgba cc_col_mix(cc_rgba a, cc_rgba b, double amount)
+{
+    float va[4] = { a.r, a.g, a.b, a.a }, vb[4] = { b.r, b.g, b.b, b.a }, r[4];
+    for (int k = 0; k < 4; k++) {
+        double v = (va[k] * 255.0) * (1 - amount) + (vb[k] * 255.0) * amount;
+        r[k] = (float)(floor(v + 0.5) / 255.0);
+    }
+    cc_rgba c = { r[0], r[1], r[2], r[3] };
+    return c;
+}
+
+cc_rgba cc_theme_spec(const cc_theme *t, const char *spec)
+{
+    cc_rgba c = NA_COLOUR;
+    if (!spec) return c;
+    if (!strcmp(spec, "ink")) return t->ink;
+    if (!strcmp(spec, "paper")) return t->paper;
+    if (!strcmp(spec, "accent")) return t->accent;
+    if (!strncmp(spec, "mix:", 4)) return cc_col_mix(t->ink, t->paper, atof(spec + 4));
+    cc_color_parse(spec, &c);
+    return c;
+}
+
+/* ink, paper and accent into a fresh theme */
+static void set_ink(cc_theme *t, const cc_ink *ink)
+{
+    if (ink) {
+        t->ink = ink->ink, t->paper = ink->paper, t->accent = ink->accent;
+    } else {
+        t->ink = cc_rgba8(0, 0, 0, 255);
+        t->paper = cc_rgba8(255, 255, 255, 255);
+        t->accent = cc_rgba8(0x33, 0x66, 0xFF, 255);
+    }
+}
+
+static cc_rgba mix(const cc_theme *t, double amount) { return cc_col_mix(t->ink, t->paper, amount); }
+
 static void margin(cc_element *e, double t_, double r_, double b_, double l_)
 {
     e->margin[0] = t_, e->margin[1] = r_, e->margin[2] = b_, e->margin[3] = l_;
@@ -206,31 +258,33 @@ static void margin(cc_element *e, double t_, double r_, double b_, double l_)
 static double def(double v, double d) { return v == v && v > 0 ? v : d; }
 
 /* ------------------------------------------------------------------------ */
-/* Complete themes (values of ggplot2 3.5)                                   */
+/* Complete themes (values of ggplot2 4.0)                                   */
 /* ------------------------------------------------------------------------ */
 
-void cc_theme_grey(cc_theme *t, double base_size, double base_line_size, double base_rect_size)
+void cc_theme_grey(cc_theme *t, double base_size, double base_line_size, double base_rect_size,
+                   const cc_ink *ink)
 {
     memset(t, 0, sizeof *t);
     double bs = def(base_size, 11);
     double bl = def(base_line_size, bs / 22), br = def(base_rect_size, bs / 22);
     double h = bs / 2; /* half_line */
     t->base_size = bs;
+    set_ink(t, ink);
     cc_element *e;
 
-    e = put(t, CC_EL_LINE); colour(e, "black"); lw(e, bl);
+    e = put(t, CC_EL_LINE); colour_c(e, t->ink); lw(e, bl);
     snprintf(e->linetype, sizeof e->linetype, "solid"); e->set |= CC_P_LINETYPE | CC_P_LINEEND;
-    e = put(t, CC_EL_RECT); fill(e, "white"); colour(e, "black"); lw(e, br);
+    e = put(t, CC_EL_RECT); fill_c(e, t->paper); colour_c(e, t->ink); lw(e, br);
     snprintf(e->linetype, sizeof e->linetype, "solid"); e->set |= CC_P_LINETYPE;
-    e = put(t, CC_EL_TEXT); e->face = CC_FACE_PLAIN; e->set |= CC_P_FACE; colour(e, "black");
+    e = put(t, CC_EL_TEXT); e->face = CC_FACE_PLAIN; e->set |= CC_P_FACE; colour_c(e, t->ink);
     size(e, bs); e->lineheight = 0.9; e->set |= CC_P_LINEHEIGHT; hjust(e, 0.5); vjust(e, 0.5);
     angle(e, 0); margin(e, 0, 0, 0, 0);
 
     blank(t, CC_EL_AXIS_LINE);
-    e = put(t, CC_EL_AXIS_TEXT); size_rel(e, 0.8); colour(e, "grey30");
+    e = put(t, CC_EL_AXIS_TEXT); size_rel(e, 0.8); colour_c(e, mix(t, 0.302));
     e = put(t, CC_EL_AXIS_TEXT_X); margin(e, 0.8 * h / 2, 0, 0, 0); vjust(e, 1);
     e = put(t, CC_EL_AXIS_TEXT_Y); margin(e, 0, 0.8 * h / 2, 0, 0); hjust(e, 1);
-    e = put(t, CC_EL_AXIS_TICKS); colour(e, "grey20");
+    e = put(t, CC_EL_AXIS_TICKS); colour_c(e, mix(t, 0.2));
     e = put(t, CC_EL_AXIS_TITLE_X); margin(e, h / 2, 0, 0, 0); vjust(e, 1);
     e = put(t, CC_EL_AXIS_TITLE_Y); angle(e, 90); margin(e, 0, h / 2, 0, 0); vjust(e, 1);
 
@@ -238,17 +292,17 @@ void cc_theme_grey(cc_theme *t, double base_size, double base_line_size, double 
     e = put(t, CC_EL_LEGEND_TEXT); size_rel(e, 0.8);
     e = put(t, CC_EL_LEGEND_TITLE); hjust(e, 0);
 
-    e = put(t, CC_EL_PANEL_BACKGROUND); fill(e, "grey92"); colour(e, "NA");
+    e = put(t, CC_EL_PANEL_BACKGROUND); fill_c(e, mix(t, 0.92)); colour(e, "NA");
     blank(t, CC_EL_PANEL_BORDER);
-    e = put(t, CC_EL_PANEL_GRID); colour(e, "white");
+    e = put(t, CC_EL_PANEL_GRID); colour_c(e, t->paper);
     e = put(t, CC_EL_PANEL_GRID_MINOR); lw_rel(e, 0.5);
 
-    e = put(t, CC_EL_STRIP_BACKGROUND); fill(e, "grey85"); colour(e, "NA");
-    e = put(t, CC_EL_STRIP_TEXT); colour(e, "grey10"); size_rel(e, 0.8);
+    e = put(t, CC_EL_STRIP_BACKGROUND); fill_c(e, mix(t, 0.85)); colour(e, "NA");
+    e = put(t, CC_EL_STRIP_TEXT); colour_c(e, mix(t, 0.1)); size_rel(e, 0.8);
     margin(e, 0.8 * h, 0.8 * h, 0.8 * h, 0.8 * h);
     e = put(t, CC_EL_STRIP_TEXT_Y); angle(e, -90);
 
-    e = put(t, CC_EL_PLOT_BACKGROUND); colour(e, "white");
+    e = put(t, CC_EL_PLOT_BACKGROUND); colour_c(e, t->paper);
     e = put(t, CC_EL_PLOT_TITLE); size_rel(e, 1.2); hjust(e, 0); vjust(e, 1); margin(e, 0, 0, h, 0);
     e = put(t, CC_EL_PLOT_SUBTITLE); hjust(e, 0); vjust(e, 1); margin(e, 0, 0, h, 0);
     e = put(t, CC_EL_PLOT_CAPTION); size_rel(e, 0.8); hjust(e, 1); vjust(e, 1); margin(e, h, 0, 0, 0);
@@ -265,87 +319,101 @@ void cc_theme_grey(cc_theme *t, double base_size, double base_line_size, double 
 }
 
 /* theme_bw: theme_grey with a white panel, grey20 border, grey92 grid. */
-void cc_theme_bw(cc_theme *t, double base_size, double base_line_size, double base_rect_size)
+void cc_theme_bw(cc_theme *t, double base_size, double base_line_size, double base_rect_size,
+                 const cc_ink *ink)
 {
-    cc_theme_grey(t, base_size, base_line_size, base_rect_size);
+    cc_theme_grey(t, base_size, base_line_size, base_rect_size, ink);
     cc_element *e;
-    e = put(t, CC_EL_PANEL_BACKGROUND); fill(e, "white"); colour(e, "NA");
-    e = put(t, CC_EL_PANEL_BORDER); fill(e, "NA"); colour(e, "grey20");
-    e = put(t, CC_EL_PANEL_GRID); colour(e, "grey92");
+    e = put(t, CC_EL_PANEL_BACKGROUND); fill_c(e, t->paper); colour(e, "NA");
+    e = put(t, CC_EL_PANEL_BORDER); fill(e, "NA"); colour_c(e, mix(t, 0.2));
+    e = put(t, CC_EL_PANEL_GRID); colour_c(e, mix(t, 0.92));
     e = put(t, CC_EL_PANEL_GRID_MINOR); lw_rel(e, 0.5);
-    e = put(t, CC_EL_STRIP_BACKGROUND); fill(e, "grey85"); colour(e, "grey20");
+    e = put(t, CC_EL_STRIP_BACKGROUND); fill_c(e, mix(t, 0.851)); colour_c(e, mix(t, 0.2));
 }
 
 /* theme_minimal: theme_bw without ticks, backgrounds or border. */
-void cc_theme_minimal(cc_theme *t, double base_size, double base_line_size, double base_rect_size)
+void cc_theme_minimal(cc_theme *t, double base_size, double base_line_size, double base_rect_size,
+                      const cc_ink *ink)
 {
-    cc_theme_bw(t, base_size, base_line_size, base_rect_size);
+    cc_theme_bw(t, base_size, base_line_size, base_rect_size, ink);
+    cc_element *e;
     blank(t, CC_EL_AXIS_TICKS);
+    e = put(t, CC_EL_AXIS_TEXT_X); margin(e, 0.45 * t->base_size, 0, 0, 0); vjust(e, 1);
+    e = put(t, CC_EL_AXIS_TEXT_Y); margin(e, 0, 0.45 * t->base_size, 0, 0); hjust(e, 1);
     blank(t, CC_EL_LEGEND_BACKGROUND);
     blank(t, CC_EL_LEGEND_KEY);
     blank(t, CC_EL_PANEL_BACKGROUND);
     blank(t, CC_EL_PANEL_BORDER);
     blank(t, CC_EL_STRIP_BACKGROUND);
-    blank(t, CC_EL_PLOT_BACKGROUND);
+    e = put(t, CC_EL_PLOT_BACKGROUND); fill_c(e, t->paper); colour(e, "NA");
 }
 
 /* theme_classic: theme_bw with axis lines and no grid or border. */
-void cc_theme_classic(cc_theme *t, double base_size, double base_line_size, double base_rect_size)
+void cc_theme_classic(cc_theme *t, double base_size, double base_line_size, double base_rect_size,
+                      const cc_ink *ink)
 {
-    cc_theme_bw(t, base_size, base_line_size, base_rect_size);
+    cc_theme_bw(t, base_size, base_line_size, base_rect_size, ink);
     cc_element *e;
     blank(t, CC_EL_PANEL_BORDER);
     blank(t, CC_EL_PANEL_GRID_MAJOR);
     blank(t, CC_EL_PANEL_GRID_MINOR);
-    e = put(t, CC_EL_AXIS_LINE); colour(e, "black"); lw_rel(e, 1);
-    e = put(t, CC_EL_STRIP_BACKGROUND); fill(e, "white"); colour(e, "black"); lw_rel(e, 2);
+    e = put(t, CC_EL_AXIS_TEXT); size_rel(e, 0.8);
+    put(t, CC_EL_AXIS_TICKS);
+    e = put(t, CC_EL_AXIS_LINE); e->lineend = 2; e->set |= CC_P_LINEEND;
+    e = put(t, CC_EL_STRIP_BACKGROUND); lw_rel(e, 2);
 }
 
 /* theme_light: light grey border, grid and ticks on a white panel. */
-void cc_theme_light(cc_theme *t, double base_size, double base_line_size, double base_rect_size)
+void cc_theme_light(cc_theme *t, double base_size, double base_line_size, double base_rect_size,
+                    const cc_ink *ink)
 {
-    cc_theme_grey(t, base_size, base_line_size, base_rect_size);
+    cc_theme_grey(t, base_size, base_line_size, base_rect_size, ink);
     double h = t->base_size / 2;
     cc_element *e;
-    e = put(t, CC_EL_PANEL_BACKGROUND); fill(e, "white"); colour(e, "NA");
-    e = put(t, CC_EL_PANEL_BORDER); fill(e, "NA"); colour(e, "grey70"); lw_rel(e, 1);
-    e = put(t, CC_EL_PANEL_GRID); colour(e, "grey87");
+    e = put(t, CC_EL_PANEL_BACKGROUND); fill_c(e, t->paper); colour(e, "NA");
+    e = put(t, CC_EL_PANEL_BORDER); fill(e, "NA"); colour_c(e, mix(t, 0.702)); lw_rel(e, 1);
+    e = put(t, CC_EL_PANEL_GRID); colour_c(e, mix(t, 0.871));
     e = put(t, CC_EL_PANEL_GRID_MAJOR); lw_rel(e, 0.5);
     e = put(t, CC_EL_PANEL_GRID_MINOR); lw_rel(e, 0.25);
-    e = put(t, CC_EL_AXIS_TICKS); colour(e, "grey70"); lw_rel(e, 0.5);
-    e = put(t, CC_EL_STRIP_BACKGROUND); fill(e, "grey70"); colour(e, "NA");
-    e = put(t, CC_EL_STRIP_TEXT); colour(e, "white"); size_rel(e, 0.8);
+    e = put(t, CC_EL_AXIS_TICKS); colour_c(e, mix(t, 0.702)); lw_rel(e, 0.5);
+    e = put(t, CC_EL_STRIP_BACKGROUND); fill_c(e, mix(t, 0.702)); colour(e, "NA");
+    e = put(t, CC_EL_STRIP_TEXT); colour_c(e, t->paper); size_rel(e, 0.8);
     margin(e, 0.8 * h, 0.8 * h, 0.8 * h, 0.8 * h);
 }
 
 /* theme_dark: grey50 panel with darker grid lines. */
-void cc_theme_dark(cc_theme *t, double base_size, double base_line_size, double base_rect_size)
+void cc_theme_dark(cc_theme *t, double base_size, double base_line_size, double base_rect_size,
+                   const cc_ink *ink)
 {
-    cc_theme_grey(t, base_size, base_line_size, base_rect_size);
+    cc_theme_grey(t, base_size, base_line_size, base_rect_size, ink);
     double h = t->base_size / 2;
     cc_element *e;
-    e = put(t, CC_EL_PANEL_BACKGROUND); fill(e, "grey50"); colour(e, "NA");
-    e = put(t, CC_EL_PANEL_GRID); colour(e, "grey42");
+    e = put(t, CC_EL_PANEL_BACKGROUND); fill_c(e, mix(t, 0.499)); colour(e, "NA");
+    e = put(t, CC_EL_PANEL_GRID); colour_c(e, mix(t, 0.42));
     e = put(t, CC_EL_PANEL_GRID_MAJOR); lw_rel(e, 0.5);
     e = put(t, CC_EL_PANEL_GRID_MINOR); lw_rel(e, 0.25);
-    e = put(t, CC_EL_AXIS_TICKS); colour(e, "grey20"); lw_rel(e, 0.5);
-    e = put(t, CC_EL_STRIP_BACKGROUND); fill(e, "grey15"); colour(e, "NA");
-    e = put(t, CC_EL_STRIP_TEXT); colour(e, "grey90"); size_rel(e, 0.8);
+    e = put(t, CC_EL_AXIS_TICKS); colour_c(e, mix(t, 0.2)); lw_rel(e, 0.5);
+    e = put(t, CC_EL_STRIP_BACKGROUND); fill_c(e, mix(t, 0.15)); colour(e, "NA");
+    e = put(t, CC_EL_STRIP_TEXT); colour_c(e, mix(t, 0.899)); size_rel(e, 0.8);
     margin(e, 0.8 * h, 0.8 * h, 0.8 * h, 0.8 * h);
 }
 
 /* theme_void: built from scratch; only text (titles, legend) remains. */
-void cc_theme_void(cc_theme *t, double base_size, double base_line_size, double base_rect_size)
+void cc_theme_void(cc_theme *t, double base_size, double base_line_size, double base_rect_size,
+                   const cc_ink *ink)
 {
     memset(t, 0, sizeof *t);
     double bs = def(base_size, 11), h = bs / 2;
     (void)base_line_size;
     (void)base_rect_size;
     t->base_size = bs;
+    set_ink(t, ink);
     cc_element *e;
     blank(t, CC_EL_LINE);
-    blank(t, CC_EL_RECT);
-    e = put(t, CC_EL_TEXT); e->face = CC_FACE_PLAIN; e->set |= CC_P_FACE; colour(e, "black");
+    e = put(t, CC_EL_RECT); fill_c(e, t->paper); colour(e, "NA"); lw(e, 0);
+    e->inherit_blank = 0;
+    snprintf(e->linetype, sizeof e->linetype, "solid"); e->set |= CC_P_LINETYPE;
+    e = put(t, CC_EL_TEXT); e->face = CC_FACE_PLAIN; e->set |= CC_P_FACE; colour_c(e, t->ink);
     size(e, bs); e->lineheight = 0.9; e->set |= CC_P_LINEHEIGHT; hjust(e, 0.5); vjust(e, 0.5);
     angle(e, 0); margin(e, 0, 0, 0, 0);
     blank(t, CC_EL_AXIS_TEXT);
@@ -356,12 +424,17 @@ void cc_theme_void(cc_theme *t, double base_size, double base_line_size, double 
     e = put(t, CC_EL_PLOT_TITLE); size_rel(e, 1.2); hjust(e, 0); vjust(e, 1); margin(e, h, 0, 0, 0);
     e = put(t, CC_EL_PLOT_SUBTITLE); hjust(e, 0); vjust(e, 1); margin(e, h, 0, 0, 0);
     e = put(t, CC_EL_PLOT_CAPTION); size_rel(e, 0.8); hjust(e, 1); vjust(e, 1); margin(e, h, 0, 0, 0);
+    blank(t, CC_EL_LEGEND_BACKGROUND);
+    blank(t, CC_EL_STRIP_BACKGROUND);
+    blank(t, CC_EL_PANEL_BACKGROUND);
+    blank(t, CC_EL_PANEL_BORDER);
+    put(t, CC_EL_PLOT_BACKGROUND);
     t->axis_ticks_length = 0;
     t->legend_key_size = 1.2 * 12 * 1.2;
     t->legend_key_spacing = h;
-    t->legend_spacing = 2 * h;
-    t->legend_box_spacing = 2 * h;
-    for (int k = 0; k < 4; k++) t->legend_margin[k] = h, t->plot_margin[k] = 0;
+    t->legend_spacing = h;                       /* spacing */
+    t->legend_box_spacing = 0.2 * 72.27 / 2.54;  /* 0.2 cm */
+    for (int k = 0; k < 4; k++) t->legend_margin[k] = 0, t->plot_margin[k] = 0;
     t->legend_position = CC_LEGEND_RIGHT;
     t->legend_inside[0] = t->legend_inside[1] = 0.5;
     t->panel_spacing = h;

@@ -281,7 +281,7 @@ CcPlot *cc_ccplot_(CcPlotArgs a)
     cc_scale_opts_free(&d->pos[1]);
     for (int k = 0; k < 7; k++) cc_scale_opts_free(&d->np[k]);
     d->expand = 1;
-    cc_theme_grey(&d->theme, 11, CC_NA, CC_NA);
+    cc_theme_grey(&d->theme, 11, CC_NA, CC_NA, NULL);
     cc_obj_push(&p->obj);
     if (a.data) {
         if (!cc_obj_is(&a.data->obj, &CC_DATAFRAME_TYPE)) {
@@ -1283,7 +1283,7 @@ static CcPlot *impl_guides_(CcGuidesArgs a)
 /* Themes                                                                    */
 /* ------------------------------------------------------------------------ */
 
-typedef void (*theme_fn)(cc_theme *, double, double, double);
+typedef void (*theme_fn)(cc_theme *, double, double, double, const cc_ink *);
 
 /* A complete theme replaces the whole theme, as `+ theme_bw()` does. */
 static CcPlot *set_theme(theme_fn fn, CcThemeBaseArgs a)
@@ -1294,7 +1294,16 @@ static CcPlot *set_theme(theme_fn fn, CcThemeBaseArgs a)
         cc_obj_fail(&p->obj, "theme: base_size must be positive");
         return p;
     }
-    fn(&p->impl_->theme, a.base_size, a.base_line_size, a.base_rect_size);
+    cc_ink ink = { cc_rgba8(0, 0, 0, 255), cc_rgba8(255, 255, 255, 255), cc_rgba8(0x33, 0x66, 0xFF, 255) };
+    const char *names[3] = { a.ink, a.paper, a.accent };
+    cc_rgba *slots[3] = { &ink.ink, &ink.paper, &ink.accent };
+    static const char *const what[3] = { "ink", "paper", "accent" };
+    for (int k = 0; k < 3; k++)
+        if (names[k] && cc_color_parse(names[k], slots[k]) != 0) {
+            cc_obj_fail(&p->obj, "theme: unknown %s colour \"%s\"", what[k], names[k]);
+            return p;
+        }
+    fn(&p->impl_->theme, a.base_size, a.base_line_size, a.base_rect_size, &ink);
     return p;
 }
 

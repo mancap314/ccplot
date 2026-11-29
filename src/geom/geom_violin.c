@@ -148,7 +148,7 @@ const cc_geom CC_GEOM_VIOLIN = {
     .setup_data = setup_violin,
     .draw = draw_violin,
     .draw_key = cc_draw_key_polygon,
-    .def = { .colour = "grey20", .fill = "white", .linetype = "solid", .size = NAN,
+    .def = { .colour = "mix:0.2", .fill = "paper", .linetype = "solid", .size = NAN,
              .linewidth = 0.5, .alpha = NAN, .shape = NAN, .stroke = NAN },
     .aes_used = CC_AES_USED_RECT,
     .orient = { .ok = 1 },

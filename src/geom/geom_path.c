@@ -107,7 +107,7 @@ oom:
 }
 
 #define PATH_DEFAULTS                                                                         \
-    { .colour = "black", .fill = "NA", .linetype = "solid", .size = NAN, .linewidth = 0.5,  \
+    { .colour = "ink", .fill = "NA", .linetype = "solid", .size = NAN, .linewidth = 0.5,  \
       .alpha = NAN, .shape = NAN, .stroke = NAN }
 
 const cc_geom CC_GEOM_PATH = {
@@ -130,7 +130,7 @@ const cc_geom CC_GEOM_CONTOUR = {
     .nrequired = 2,
     .draw = draw_path,
     .draw_key = cc_draw_key_path,
-    .def = { .colour = "#3366FF", .fill = "NA", .linetype = "solid", .size = NAN,
+    .def = { .colour = "accent", .fill = "NA", .linetype = "solid", .size = NAN,
              .linewidth = 0.5, .alpha = NAN, .shape = NAN, .stroke = NAN },
     .aes_used = CC_AES_USED_PATH,
 };
@@ -144,7 +144,7 @@ const cc_geom CC_GEOM_DENSITY_2D = {
     .nrequired = 2,
     .draw = draw_path,
     .draw_key = cc_draw_key_path,
-    .def = { .colour = "#3366FF", .fill = "NA", .linetype = "solid", .size = NAN,
+    .def = { .colour = "accent", .fill = "NA", .linetype = "solid", .size = NAN,
              .linewidth = 0.5, .alpha = NAN, .shape = NAN, .stroke = NAN },
     .aes_used = CC_AES_USED_PATH,
 };

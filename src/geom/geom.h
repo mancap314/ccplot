@@ -230,8 +230,9 @@ cc_rgba cc_with_alpha(cc_rgba c, double alpha);
 void cc_draw_polyline(CcCanvas *cv, const double *x, const double *y, int n, cc_rgba col,
                       double lwd_px, const char *linetype, int round_ends);
 
-/* Key data from the layer's constants and the geom's defaults. */
-cc_key_data cc_geom_key_defaults(const cc_layer *l);
+/* Key data from the layer's constants and the geom's defaults (colours
+ * resolved with theme t). */
+cc_key_data cc_geom_key_defaults(const cc_layer *l, const cc_theme *t);
 
 /* ggplot2's draw_key_point / path / polygon / rect / text / vline / abline. */
 void cc_draw_key_point(const cc_draw_ctx *c, const cc_key_data *k, double x0, double y0, double x1, double y1);

@@ -288,6 +288,43 @@ static double line_path(cc_font *f, double size, const char *s, const char **end
     return pen;
 }
 
+int cc_text_glyphs(cc_fontset *fs, cc_font_face face, double size, const char *utf8, cc_glyph_pos *out,
+                   int max)
+{
+    cc_font *f = get_font(fs, face);
+    double sc = f->scale1 * size, pen = 0;
+    int prev = -1, n = 0;
+    const char *s = utf8 ? utf8 : "";
+    while (*s && *s != '\n') {
+        unsigned int cp = cc_utf8_next(&s);
+        const glyph_entry *g = font_glyph(f, cp);
+        if (!g) break;
+        if (prev >= 0) pen += stbtt_GetGlyphKernAdvance(&f->info, prev, g->glyph) * sc;
+        if (n < max) {
+            out[n].glyph = g->glyph;
+            out[n].cp = cp;
+            out[n].x = pen;
+        }
+        n++;
+        pen += g->advance * sc;
+        prev = g->glyph;
+    }
+    return n;
+}
+
+int cc_font_units_per_em(cc_fontset *fs, cc_font_face face)
+{
+    cc_font *f = get_font(fs, face);
+    return f->scale1 > 0 ? (int)floor(1.0 / f->scale1 + 0.5) : 2048;
+}
+
+int cc_font_glyph_advance(cc_fontset *fs, cc_font_face face, int glyph)
+{
+    int adv, lsb;
+    stbtt_GetGlyphHMetrics(&get_font(fs, face)->info, glyph, &adv, &lsb);
+    return adv;
+}
+
 double cc_text_path(cc_fontset *fs, cc_font_face face, double size, const char *utf8,
                     CcPath *p)
 {

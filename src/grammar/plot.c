@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #include "grammar/plot.h"
 #include "draw/svg.h"
+#include "draw/pdf.h"
 #include "data/frame.h"
 #include "geom/geom.h"
 #include "layout/render.h"
@@ -226,6 +227,7 @@ static CcImage *impl_render_dpi(int width, int height, double dpi);
 static int impl_save_png(const char *path, int width, int height);
 static char *impl_render_svg_(CcSvgArgs a);
 static int impl_save_svg_(CcSvgSaveArgs a);
+static int impl_save_pdf_(CcPdfSaveArgs a);
 
 typedef struct { CC_PLOT_METHODS(CC_METHOD_MEMBER) } CcPlotMethods;
 static const CcPlotMethods plot_live = { CC_PLOT_METHODS(CC_LIVE_ENTRY) };
@@ -1397,6 +1399,46 @@ static int impl_save_svg_(CcSvgSaveArgs a)
     }
     free(svg);
     if (rc) cc_error("Plot: save_svg(): cannot write \"%s\"", a.path);
+    return rc;
+}
+
+static int impl_save_pdf_(CcPdfSaveArgs a)
+{
+    CcPlot *p = cc_plot_self();
+    if (p == &plot_sink) return -1;
+    if (!a.path) {
+        cc_obj_fail(&p->obj, "save_pdf(): path is NULL");
+        cc_obj_consume(&p->obj);
+        return -1;
+    }
+    unsigned char *pdf = NULL;
+    size_t n = 0;
+    if (!cc_obj_failed(&p->obj)) {
+        char err[512];
+        double dpi = a.dpi > 0 ? a.dpi : 96;
+        cc_fontset *fs = cc_fontset_new();
+        cc_dlist dl;
+        cc_dlist_init(&dl, a.width, a.height);
+        if (!fs) {
+            snprintf(err, sizeof err, "out of memory");
+        } else if (cc_plot_record(p->impl_, dpi, fs, &dl, err, sizeof err) == 0) {
+            cc_pdf_opts o = { a.width * 72.0 / dpi, a.height * 72.0 / dpi };
+            if (!(pdf = cc_pdf_write(&dl, fs, &o, &n))) snprintf(err, sizeof err, "out of memory");
+        }
+        if (!pdf) cc_obj_fail(&p->obj, "save_pdf(): %s", err);
+        cc_dlist_free(&dl);
+        cc_fontset_free(fs);
+    }
+    cc_obj_consume(&p->obj);
+    if (!pdf) return -1;
+    FILE *f = fopen(a.path, "wb");
+    int rc = -1;
+    if (f) {
+        rc = fwrite(pdf, 1, n, f) == n ? 0 : -1;
+        if (fclose(f)) rc = -1;
+    }
+    free(pdf);
+    if (rc) cc_error("Plot: save_pdf(): cannot write \"%s\"", a.path);
     return rc;
 }
 

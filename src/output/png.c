@@ -30,3 +30,9 @@ unsigned char *cc_png_encode(const unsigned char *rgba, int w, int h, int *len)
     if (!rgba || w <= 0 || h <= 0) return NULL;
     return stbi_write_png_to_mem(rgba, w * 4, w, h, 4, len);
 }
+
+unsigned char *cc_zlib_compress(const unsigned char *data, int n, int *len)
+{
+    if (!data || n < 0) return NULL;
+    return stbi_zlib_compress((unsigned char *)data, n, len, 8);
+}

@@ -74,6 +74,24 @@ double cc_text_path(cc_fontset *fs, cc_font_face face, double size, const char *
 double cc_text_m_ascent(cc_fontset *fs, cc_font_face face, double size);
 double cc_text_g_descent(cc_fontset *fs, cc_font_face face, double size);
 
+/* One glyph of a laid-out line (what cc_canvas_text() draws): the font's
+ * glyph index, the code point it shows, and the pen position in pixels
+ * from the line start (kerning included). */
+typedef struct {
+    int glyph;
+    unsigned int cp;
+    double x;
+} cc_glyph_pos;
+
+/* The glyphs of one line of `utf8` (up to '\n'); at most `max` are stored.
+ * Returns the number of glyphs in the line. */
+int cc_text_glyphs(cc_fontset *fs, cc_font_face face, double size, const char *utf8, cc_glyph_pos *out,
+                   int max);
+
+/* Font units per em, and a glyph's advance width in font units. */
+int cc_font_units_per_em(cc_fontset *fs, cc_font_face face);
+int cc_font_glyph_advance(cc_fontset *fs, cc_font_face face, int glyph);
+
 /* Decodes one UTF-8 code point and advances *s. Invalid bytes give U+FFFD. */
 unsigned int cc_utf8_next(const char **s);
 

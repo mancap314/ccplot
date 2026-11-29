@@ -955,6 +955,22 @@ typedef struct {
 #define CC_SVG_SAVE_ARGS(...) ((CcSvgSaveArgs){ .dpi = 96, ._cc = 0, __VA_ARGS__ })
 #define CC_SVG_ARGS(...) ((CcSvgArgs){ .dpi = 96, ._cc = 0, __VA_ARGS__ })
 
+/*
+ * PDF output (PDF 1.4, one page): the same drawing as render(), with
+ * vector paths, transparency, selectable text in the embedded Liberation
+ * Sans faces (subsets) and geom_raster as an image.
+ *   ->save_pdf("plot.pdf", 800, 600)     0 on success
+ * width and height are in pixels at .dpi (96); the page is that size in
+ * points (800 x 600 px at 96 dpi: 600 x 450 pt).
+ */
+typedef struct {
+    int _cc;
+    const char *path;
+    int width, height;
+    double dpi;
+} CcPdfSaveArgs;
+#define CC_PDF_SAVE_ARGS(...) ((CcPdfSaveArgs){ .dpi = 96, ._cc = 0, __VA_ARGS__ })
+
 /* Frees a string returned by ccplot (render_svg()). NULL is ignored. */
 void cc_string_free(char *s);
 
@@ -1071,7 +1087,8 @@ void cc_string_free(char *s);
     M(CcImage *, render_dpi, (int width, int height, double dpi), NULL)        \
     M(int, save_png, (const char *path, int width, int height), -1)            \
     M(char *, render_svg_, (CcSvgArgs a), NULL)                                \
-    M(int, save_svg_, (CcSvgSaveArgs a), -1)
+    M(int, save_svg_, (CcSvgSaveArgs a), -1)                                   \
+    M(int, save_pdf_, (CcPdfSaveArgs a), -1)
 
 /*
  * ->render(width, height) draws the plot at 96 dpi and returns a new image
@@ -1229,6 +1246,7 @@ typedef CcPlot Plot;
 #define annotate(...) annotate_(CC_ANNOTATE_ARGS(__VA_ARGS__))
 #define render_svg(...) render_svg_(CC_SVG_ARGS(__VA_ARGS__))
 #define save_svg(...) save_svg_(CC_SVG_SAVE_ARGS(__VA_ARGS__))
+#define save_pdf(...) save_pdf_(CC_PDF_SAVE_ARGS(__VA_ARGS__))
 #define coord_cartesian(...) coord_cartesian_(CC_COORD_ARGS(__VA_ARGS__))
 #define coord_flip(...) coord_flip_(CC_COORD_ARGS(__VA_ARGS__))
 #define coord_fixed(...) coord_fixed_(CC_COORD_ARGS(.ratio = 1, __VA_ARGS__))

@@ -73,6 +73,13 @@ jobs:
         if: hashFiles('CMakeLists.txt') != ''
         run: ctest --test-dir build --output-on-failure
 
+      # PDF output rasterised by MuPDF against ccplot's own PNG of each plot
+      - name: Compare PDF pages with the PNG renders
+        if: matrix.name == 'linux-gcc' && hashFiles('CMakeLists.txt') != ''
+        run: |
+          python3 -m pip install --quiet pymupdf pillow
+          python3 tools/pdf_compare.py build/tests/output
+
       - name: Upload test images on failure
         if: failure()
         uses: actions/upload-artifact@v4

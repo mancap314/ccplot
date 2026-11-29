@@ -27,6 +27,7 @@ typedef struct {
     /* colour bar: break positions as fractions of the bar */
     int bar_np;
     double bar_frac[CC_LEGEND_MAX_KEYS];
+    int steps;                           /* coloursteps: equal blocks, one per bin */
 } cc_legend;
 
 /*

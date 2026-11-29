@@ -118,6 +118,7 @@ void cc_scale_opts_free(cc_scale_opts *o)
     free(o->na_value);
     free(o->name);
     free(o->gvalues);
+    free(o->palette);
     memset(o, 0, sizeof *o);
     o->limits[0] = o->limits[1] = NAN;
 }
@@ -427,6 +428,14 @@ cc_np_val cc_scale_value_disc(const cc_scale *s, int idx)
     memset(&v, 0, sizeof v);
     v.num = NAN;
     const cc_scale_opts *o = s->opts;
+    if (o && o->np_kind == CC_NP_BREWER) {
+        cc_rgba cols[256];
+        int n = s->nlevels < 256 ? s->nlevels : 256;
+        if (idx >= n || !cc_brewer_colours(o->palette, n, o->direction, np_na(s).col, cols)) return np_na(s);
+        v.col = cols[idx];
+        if (v.col.a <= 0) return np_na(s); /* beyond the palette */
+        return v;
+    }
     if (o && o->np_kind == CC_NP_MANUAL) {
         int vi = idx;
         if (o->ndbreaks > 0) { /* manual_scale(): unnamed values are named by the breaks */
@@ -495,10 +504,91 @@ cc_np_val cc_scale_value_cont(const cc_scale *s, double t)
     return v;
 }
 
+void cc_scale_bin(cc_scale *s)
+{
+    const cc_scale_opts *o = s->opts;
+    double lim[2] = { s->range[0], s->range[1] };
+    double raw[CC_MAX_BREAKS];
+    int n = 0;
+    if (o->nbreaks > 0) {
+        n = o->nbreaks < CC_MAX_BREAKS ? o->nbreaks : CC_MAX_BREAKS;
+        memcpy(raw, o->breaks, (size_t)n * sizeof *raw);
+    } else if (o->nbreaks == 0) {
+        double b[CC_MAX_BREAKS];
+        int m = cc_extended_breaks(lim[0], lim[1], 5, b, CC_MAX_BREAKS);
+        for (int i = 0; i < m; i++) /* oob_discard() */
+            if (b[i] >= lim[0] && b[i] <= lim[1]) raw[n++] = b[i];
+        int user_limits = o->limits[0] == o->limits[0] || o->limits[1] == o->limits[1];
+        if (!user_limits) {
+            int k = 0;
+            for (int i = 0; i < n; i++)
+                if (raw[i] != lim[0] && raw[i] != lim[1]) raw[k++] = raw[i];
+            n = k;
+            double nl[2];
+            if (n >= 2) { /* whole bins beyond the outer breaks */
+                nl[0] = raw[0] + (raw[0] - raw[1]);
+                nl[1] = raw[n - 1] + (raw[n - 1] - raw[n - 2]);
+                if (raw[n - 1] > lim[1]) nl[1] = raw[n - 1], n--;
+                if (raw[0] < lim[0]) {
+                    nl[0] = raw[0];
+                    memmove(raw, raw + 1, (size_t)(n - 1) * sizeof *raw);
+                    n--;
+                }
+            } else if (n == 1) {
+                double bin = fmax(raw[0] - lim[0], lim[1] - raw[0]);
+                nl[0] = raw[0] - bin, nl[1] = raw[0] + bin;
+            } else {
+                nl[0] = lim[0], nl[1] = lim[1];
+                if (fabs(nl[1] - nl[0]) < 1e-10) nl[0] -= 0.05, nl[1] += 0.05;
+                raw[0] = nl[0], raw[1] = nl[1], n = 2;
+            }
+            s->range[0] = nl[0], s->range[1] = nl[1];
+        }
+    }
+    s->nbins = n < 64 ? n : 64;
+    memcpy(s->bins, raw, (size_t)s->nbins * sizeof *raw);
+}
+
+/* Bin index of v among the edges range[0], bins..., range[1] (right-closed,
+ * the lowest included); the edge list in edges/nedges. -1 outside. */
+static int bin_of(const cc_scale *s, double v, double *edges, int *nedges)
+{
+    double e[66];
+    int ne = 0;
+    e[ne++] = s->range[0];
+    for (int i = 0; i < s->nbins; i++) /* sort(unique(c(limits, breaks))) */
+        if (s->bins[i] > e[ne - 1] && s->bins[i] < s->range[1]) e[ne++] = s->bins[i];
+    if (s->range[1] > e[ne - 1]) e[ne++] = s->range[1];
+    if (edges) memcpy(edges, e, (size_t)ne * sizeof *e), *nedges = ne;
+    if (!(v >= e[0] && v <= e[ne - 1])) return -1;
+    for (int i = 1; i < ne; i++)
+        if (v <= e[i]) return i - 1;
+    return ne - 2;
+}
+
+int cc_scale_nbins(const cc_scale *s)
+{
+    double e[66];
+    int ne;
+    bin_of(s, s->range[0], e, &ne);
+    return ne - 1;
+}
+
 cc_np_val cc_scale_value_num(const cc_scale *s, double v)
 {
     const cc_scale_opts *o = s->opts;
     double lo = s->range[0], hi = s->range[1];
+    if (o && o->np_kind == CC_NP_BINNED) { /* pal_binned(pal_brewer())(nbins)[bin] */
+        double e[66];
+        int ne, bin = bin_of(s, v, e, &ne);
+        cc_rgba cols[66];
+        if (bin < 0 || !cc_brewer_colours(o->palette, ne - 1, o->direction, np_na(s).col, cols)) return np_na(s);
+        cc_np_val r;
+        memset(&r, 0, sizeof r);
+        r.num = NAN;
+        r.col = cols[bin];
+        return r.col.a > 0 ? r : np_na(s);
+    }
     if (o && (v < lo || v > hi) && (o->limits[0] == o->limits[0] || o->limits[1] == o->limits[1]))
         return np_na(s); /* oob = censor */
     double t;

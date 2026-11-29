@@ -546,6 +546,43 @@ typedef struct {
     ((CcScaleGradientArgs){ ._cc = 0, .limits = { CC_NA, CC_NA }, __VA_ARGS__ })
 
 /*
+ * ColorBrewer scales (ggplot2's scale_colour_brewer(), _distiller(),
+ * _fermenter()):
+ *   ->scale_fill_brewer(.palette = "Set1")                   discrete
+ *   ->scale_colour_distiller(.palette = "Spectral")         continuous
+ *   ->scale_fill_fermenter(.palette = "Greens", .direction = 1)  binned
+ * .palette: a name, or an index within .type ("seq" default, "div",
+ * "qual") as a string ("2"). .direction: 1 or -1 (default 1 for brewer, -1
+ * for distiller and fermenter). Brewer takes discrete .limits / .breaks /
+ * .labels; distiller and fermenter continuous ones.
+ */
+typedef struct {
+    int _cc;
+    const char *name;
+    const char *type, *palette;
+    int direction;
+    CcStrings limits, breaks, labels;
+    const char *na_value;
+    const char *guide;
+} CcScaleBrewerArgs;
+
+typedef struct {
+    int _cc;
+    const char *name;
+    const char *type, *palette;
+    int direction;
+    CcDoubles values;
+    double limits[2];
+    CcDoubles breaks;
+    CcStrings labels;
+    const char *na_value;
+    const char *guide;
+} CcScaleDistillerArgs;
+
+#define CC_SCALE_DISTILLER_ARGS(...)                                           \
+    ((CcScaleDistillerArgs){ ._cc = 0, .limits = { CC_NA, CC_NA }, __VA_ARGS__ })
+
+/*
  * Discrete position scales (scale_x_discrete()):
  *   ->scale_x_discrete(.limits = cc_s("r", "f", "4"), .labels = cc_s("rear", "front", "4wd"))
  * .limits: the levels shown, in order (others are dropped); .breaks: the
@@ -748,6 +785,12 @@ typedef struct {
     M(CcPlot *, scale_y_reverse_, (CcScaleContinuousArgs a), CC_PLOT_SINK)     \
     M(CcPlot *, scale_x_discrete_, (CcScaleDiscreteArgs a), CC_PLOT_SINK)      \
     M(CcPlot *, scale_y_discrete_, (CcScaleDiscreteArgs a), CC_PLOT_SINK)      \
+    M(CcPlot *, scale_colour_brewer_, (CcScaleBrewerArgs a), CC_PLOT_SINK)           \
+    M(CcPlot *, scale_fill_brewer_, (CcScaleBrewerArgs a), CC_PLOT_SINK)             \
+    M(CcPlot *, scale_colour_distiller_, (CcScaleDistillerArgs a), CC_PLOT_SINK)     \
+    M(CcPlot *, scale_fill_distiller_, (CcScaleDistillerArgs a), CC_PLOT_SINK)       \
+    M(CcPlot *, scale_colour_fermenter_, (CcScaleDistillerArgs a), CC_PLOT_SINK)     \
+    M(CcPlot *, scale_fill_fermenter_, (CcScaleDistillerArgs a), CC_PLOT_SINK)       \
     M(CcPlot *, scale_colour_gradient_, (CcScaleGradientArgs a), CC_PLOT_SINK)         \
     M(CcPlot *, scale_fill_gradient_, (CcScaleGradientArgs a), CC_PLOT_SINK)           \
     M(CcPlot *, scale_colour_gradient2_, (CcScaleGradientArgs a), CC_PLOT_SINK)        \
@@ -882,6 +925,15 @@ typedef CcPlot Plot;
 #define scale_x_discrete(...) scale_x_discrete_(CC_ARGS(CcScaleDiscreteArgs, __VA_ARGS__))
 #define scale_y_discrete(...) scale_y_discrete_(CC_ARGS(CcScaleDiscreteArgs, __VA_ARGS__))
 #define expansion(...) cc_expansion(__VA_ARGS__)
+#define scale_colour_brewer(...) scale_colour_brewer_(CC_ARGS(CcScaleBrewerArgs, __VA_ARGS__))
+#define scale_fill_brewer(...) scale_fill_brewer_(CC_ARGS(CcScaleBrewerArgs, __VA_ARGS__))
+#define scale_colour_distiller(...) scale_colour_distiller_(CC_SCALE_DISTILLER_ARGS(__VA_ARGS__))
+#define scale_fill_distiller(...) scale_fill_distiller_(CC_SCALE_DISTILLER_ARGS(__VA_ARGS__))
+#define scale_colour_fermenter(...) scale_colour_fermenter_(CC_SCALE_DISTILLER_ARGS(__VA_ARGS__))
+#define scale_fill_fermenter(...) scale_fill_fermenter_(CC_SCALE_DISTILLER_ARGS(__VA_ARGS__))
+#define scale_color_brewer(...) scale_colour_brewer(__VA_ARGS__)
+#define scale_color_distiller(...) scale_colour_distiller(__VA_ARGS__)
+#define scale_color_fermenter(...) scale_colour_fermenter(__VA_ARGS__)
 #define scale_colour_gradient(...) scale_colour_gradient_(CC_SCALE_GRADIENT_ARGS(__VA_ARGS__))
 #define scale_fill_gradient(...) scale_fill_gradient_(CC_SCALE_GRADIENT_ARGS(__VA_ARGS__))
 #define scale_colour_gradient2(...) scale_colour_gradient2_(CC_SCALE_GRADIENT_ARGS(__VA_ARGS__))

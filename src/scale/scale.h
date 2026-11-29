@@ -48,9 +48,16 @@ typedef struct {
     double *gvalues;
     int has_mid;
     double midpoint;
+    /* brewer / fermenter: palette name and direction */
+    char *palette;
+    int direction;
 } cc_scale_opts;
 
-typedef enum { CC_NP_DEFAULT = 0, CC_NP_MANUAL, CC_NP_IDENTITY, CC_NP_GRADIENT } cc_np_kind;
+typedef enum {
+    CC_NP_DEFAULT = 0, CC_NP_MANUAL, CC_NP_IDENTITY, CC_NP_GRADIENT,
+    CC_NP_BREWER,  /* discrete ColorBrewer */
+    CC_NP_BINNED   /* binned ColorBrewer (fermenter) */
+} cc_np_kind;
 
 /* A non-position visual value: colour, number (size, alpha, shape,
  * linewidth) or linetype, by aesthetic. */
@@ -78,7 +85,17 @@ typedef struct {
     char *title;   /* owned */
     cc_trans trans; /* continuous position scales: data are already transformed */
     const cc_scale_opts *opts; /* position scales: user settings, or NULL */
+    /* binned scales: the inner breaks (bin edges are range[0], bins..., range[1]) */
+    int nbins;
+    double bins[64];
 } cc_scale;
+
+/* ScaleBinned$get_breaks(): the inner breaks of a binned scale, widening
+ * its range to whole bins when the limits come from the data. */
+void cc_scale_bin(cc_scale *s);
+
+/* Number of bins of a binned scale. */
+int cc_scale_nbins(const cc_scale *s);
 
 /* The value of level idx (-1: NA) or of rescaled t (NaN: NA) on a
  * non-position scale, by its palette or manual values. */

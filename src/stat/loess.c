@@ -14,6 +14,21 @@
  *  - standard errors from the interpolated operator rows (loess_ise).
  *
  * Arrays below are 1-based where they mirror the Fortran ones.
+ *
+ * The routines translated here come from dloess, whose notice follows:
+ *
+ *   The authors of this software are Cleveland, Grosse, and Shyu.
+ *   Copyright (c) 1989, 1992 by AT&T.
+ *   Permission to use, copy, modify, and distribute this software for any
+ *   purpose without fee is hereby granted, provided that this entire notice
+ *   is included in all copies of any software which is or includes a copy
+ *   or modification of this software and in all copies of the supporting
+ *   documentation for such software.
+ *   THIS SOFTWARE IS BEING PROVIDED "AS IS", WITHOUT ANY EXPRESS OR IMPLIED
+ *   WARRANTY.  IN PARTICULAR, NEITHER THE AUTHORS NOR AT&T MAKE ANY
+ *   REPRESENTATION OR WARRANTY OF ANY KIND CONCERNING THE MERCHANTABILITY
+ *   OF THIS SOFTWARE OR ITS FITNESS FOR ANY PARTICULAR PURPOSE.
+ *
  * SPDX-License-Identifier: MIT
  */
 #include "stat/stat.h"

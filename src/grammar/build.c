@@ -594,6 +594,19 @@ int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
                     if (!s->has_range) s->range[0] = s->range[1] = o->limits[q], s->has_range = 1;
                     s->range[q] = o->limits[q];
                 }
+        if (o->np_kind == CC_NP_BINNED) {
+            if (s->kind != CC_SCALE_CONT) {
+                snprintf(err, errsz, "scale_%s_fermenter(): binned scales only support continuous data",
+                         cc_aes_name(a));
+                goto fail;
+            }
+            cc_scale_bin(s);
+        }
+        if (o->np_kind == CC_NP_BREWER && s->kind == CC_SCALE_CONT) {
+            snprintf(err, errsz, "scale_%s_brewer(): continuous values supplied to a discrete scale "
+                                 "(use scale_%s_distiller())", cc_aes_name(a), cc_aes_name(a));
+            goto fail;
+        }
         /* limits: exactly these levels, in this order */
         if (s->kind == CC_SCALE_DISC && o->ndlimits > 0 && cc_scale_set_levels(s, o->dlimits, o->ndlimits))
             goto oom;

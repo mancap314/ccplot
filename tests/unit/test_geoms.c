@@ -496,6 +496,33 @@ static void test_scale_gradients(void)
                     ->render(440, 320));
 }
 
+static void test_scale_brewer(void)
+{
+    ccplot_clear_error();
+    golden_plot("scale_fill_brewer",
+                ccplot(mpg, aes("class", .fill = "drv"))->geom_bar()->scale_fill_brewer(.palette = "Set1")->render(460, 300));
+    /* a palette by index within its type */
+    golden_plot("scale_colour_brewer_div",
+                ccplot(mpg, aes("displ", "hwy", .colour = "class"))
+                    ->geom_point()
+                    ->scale_colour_brewer(.type = "div", .palette = "2")
+                    ->render(460, 320));
+    DataFrame *df = surface();
+    golden_plot("scale_fill_distiller",
+                ccplot(df, aes("x", "y", .fill = "z"))->geom_raster()->scale_fill_distiller(.palette = "Spectral")->render(460, 320));
+    /* binned: whole bins and a coloursteps legend */
+    golden_plot("scale_fill_fermenter",
+                ccplot(df, aes("x", "y", .fill = "z"))
+                    ->geom_raster()
+                    ->scale_fill_fermenter(.palette = "Greens", .direction = 1)
+                    ->render(460, 320));
+    df_free(df);
+    Image *bad = ccplot(mpg, aes("displ", "hwy", .colour = "drv"))->geom_point()->scale_colour_brewer(.palette = "Nope")->render(100, 100);
+    CHECK(bad == NULL);
+    CHECK(strstr(ccplot_last_error(), "unknown palette \"Nope\"") != NULL);
+    ccplot_clear_error();
+}
+
 static void test_geom_reference_lines(void)
 {
     ccplot_clear_error();
@@ -1177,6 +1204,7 @@ TEST_MAIN(TEST_CASE(test_geom_point),
           TEST_CASE(test_scale_arguments),
           TEST_CASE(test_scale_manual_identity),
           TEST_CASE(test_scale_gradients),
+          TEST_CASE(test_scale_brewer),
           TEST_CASE(test_geom_area),
           TEST_CASE(test_geom_histogram),
           TEST_CASE(test_geom_col_bar),

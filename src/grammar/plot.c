@@ -3,7 +3,9 @@
 #include "data/frame.h"
 #include "geom/geom.h"
 #include "layout/render.h"
+#include "scale/palettes.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -155,6 +157,12 @@ static CcPlot *impl_scale_y_reverse_(CcScaleContinuousArgs a);
 
 static CcPlot *impl_scale_x_discrete_(CcScaleDiscreteArgs a);
 static CcPlot *impl_scale_y_discrete_(CcScaleDiscreteArgs a);
+static CcPlot *impl_scale_colour_brewer_(CcScaleBrewerArgs a);
+static CcPlot *impl_scale_fill_brewer_(CcScaleBrewerArgs a);
+static CcPlot *impl_scale_colour_distiller_(CcScaleDistillerArgs a);
+static CcPlot *impl_scale_fill_distiller_(CcScaleDistillerArgs a);
+static CcPlot *impl_scale_colour_fermenter_(CcScaleDistillerArgs a);
+static CcPlot *impl_scale_fill_fermenter_(CcScaleDistillerArgs a);
 static CcPlot *impl_scale_colour_gradient_(CcScaleGradientArgs a);
 static CcPlot *impl_scale_fill_gradient_(CcScaleGradientArgs a);
 static CcPlot *impl_scale_colour_gradient2_(CcScaleGradientArgs a);
@@ -717,6 +725,85 @@ static CcPlot *impl_scale_colour_gradientn_(CcScaleGradientArgs a) { return set_
 static CcPlot *impl_scale_fill_gradientn_(CcScaleGradientArgs a) { return set_gradient_scale(1, 0, a, "scale_fill_gradientn"); }
 static CcPlot *impl_scale_colour_continuous_(CcScaleGradientArgs a) { return set_gradient_scale(0, 1, a, "scale_colour_continuous"); }
 static CcPlot *impl_scale_fill_continuous_(CcScaleGradientArgs a) { return set_gradient_scale(1, 1, a, "scale_fill_continuous"); }
+
+/* Resolves a ColorBrewer palette for fn(); NULL with the plot failed. */
+static const char *brewer_palette(CcPlot *p, const char *type, const char *palette, const char *fn)
+{
+    if (type && strcmp(type, "seq") && strcmp(type, "div") && strcmp(type, "qual")) {
+        cc_obj_fail(&p->obj, "%s(): type must be \"seq\", \"div\" or \"qual\", not \"%s\"", fn, type);
+        return NULL;
+    }
+    const char *name = cc_brewer_name(palette, type);
+    if (!name) cc_obj_fail(&p->obj, "%s(): unknown palette \"%s\"", fn, palette ? palette : "1");
+    return name;
+}
+
+static CcPlot *set_brewer_scale(int k, CcScaleBrewerArgs a, const char *fn)
+{
+    CcPlot *p = cc_plot_self();
+    if (p == &plot_sink || cc_obj_failed(&p->obj)) return p;
+    const char *name = brewer_palette(p, a.type, a.palette, fn);
+    if (!name) return p;
+    CcScaleManualArgs m;
+    memset(&m, 0, sizeof m);
+    m.name = a.name, m.limits = a.limits, m.breaks = a.breaks, m.labels = a.labels;
+    m.na_value = a.na_value, m.guide = a.guide;
+    m.values = (CcStrings){ (const char *const[]){ "black" }, 1 }; /* placeholder, replaced below */
+    set_np_scale(k, CC_NP_MANUAL, m, fn);
+    if (cc_obj_failed(&p->obj)) return p;
+    cc_scale_opts *o = &p->impl_->np[k];
+    for (int i = 0; i < o->nvalues; i++) free(o->values[i]);
+    free(o->values);
+    o->values = NULL, o->nvalues = 0;
+    o->np_kind = CC_NP_BREWER;
+    o->direction = a.direction ? a.direction : 1;
+    if (!(o->palette = dupstr(name))) cc_obj_fail(&p->obj, "out of memory in %s()", fn);
+    return p;
+}
+
+/* distiller (binned = 0) and fermenter (binned = 1) */
+static CcPlot *set_distiller_scale(int k, int binned, CcScaleDistillerArgs a, const char *fn)
+{
+    CcPlot *p = cc_plot_self();
+    if (p == &plot_sink || cc_obj_failed(&p->obj)) return p;
+    const char *name = brewer_palette(p, a.type, a.palette, fn);
+    if (!name) return p;
+    int dir = a.direction ? a.direction : -1;
+    char hex[7][8];
+    const char *cols[7];
+    if (!binned) { /* pal_gradient_n(pal_brewer(type, palette, direction)(7), values) */
+        cc_rgba c[7];
+        cc_brewer_colours(name, 7, dir, (cc_rgba){ 0, 0, 0, 0 }, c);
+        for (int i = 0; i < 7; i++) {
+            snprintf(hex[i], sizeof hex[i], "#%02X%02X%02X", (int)(c[i].r * 255 + 0.5), (int)(c[i].g * 255 + 0.5),
+                     (int)(c[i].b * 255 + 0.5));
+            cols[i] = hex[i];
+        }
+    }
+    CcScaleGradientArgs g;
+    memset(&g, 0, sizeof g);
+    g.name = a.name, g.colours = (CcStrings){ cols, 7 }, g.values = binned ? (CcDoubles){ NULL, 0 } : a.values;
+    g.limits[0] = a.limits[0], g.limits[1] = a.limits[1];
+    g.breaks = a.breaks, g.labels = a.labels, g.na_value = a.na_value;
+    g.guide = a.guide && !strcmp(a.guide, "coloursteps") ? NULL : a.guide;
+    if (binned) { /* colours come from the bins at build time */
+        for (int i = 0; i < 7; i++) cols[i] = "black";
+    }
+    set_gradient_scale(k, 0, g, fn);
+    if (cc_obj_failed(&p->obj) || !binned) return p;
+    cc_scale_opts *o = &p->impl_->np[k];
+    o->np_kind = CC_NP_BINNED;
+    o->direction = dir;
+    if (!(o->palette = dupstr(name))) cc_obj_fail(&p->obj, "out of memory in %s()", fn);
+    return p;
+}
+
+static CcPlot *impl_scale_colour_brewer_(CcScaleBrewerArgs a) { return set_brewer_scale(0, a, "scale_colour_brewer"); }
+static CcPlot *impl_scale_fill_brewer_(CcScaleBrewerArgs a) { return set_brewer_scale(1, a, "scale_fill_brewer"); }
+static CcPlot *impl_scale_colour_distiller_(CcScaleDistillerArgs a) { return set_distiller_scale(0, 0, a, "scale_colour_distiller"); }
+static CcPlot *impl_scale_fill_distiller_(CcScaleDistillerArgs a) { return set_distiller_scale(1, 0, a, "scale_fill_distiller"); }
+static CcPlot *impl_scale_colour_fermenter_(CcScaleDistillerArgs a) { return set_distiller_scale(0, 1, a, "scale_colour_fermenter"); }
+static CcPlot *impl_scale_fill_fermenter_(CcScaleDistillerArgs a) { return set_distiller_scale(1, 1, a, "scale_fill_fermenter"); }
 
 static CcPlot *impl_scale_x_discrete_(CcScaleDiscreteArgs a) { return set_discrete_scale(0, a, "scale_x_discrete"); }
 static CcPlot *impl_scale_y_discrete_(CcScaleDiscreteArgs a) { return set_discrete_scale(1, a, "scale_y_discrete"); }

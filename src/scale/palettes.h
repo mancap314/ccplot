@@ -21,6 +21,13 @@ cc_rgba cc_pal_gradient_default(double t);
  * CIE Lab (alpha linear too). NaN or t outside [0, 1]: na. */
 cc_rgba cc_pal_ramp(const cc_rgba *cols, int n, double t, cc_rgba na);
 
+/* ColorBrewer (brewer.c): a palette's name from a name or a 1-based index
+ * within type "seq", "div" or "qual" (NULL if unknown), and the n colours
+ * pal_brewer(type, palette, direction)(n) gives (NA beyond the palette's
+ * maximum). Returns n, or 0 for an unknown name. */
+const char *cc_brewer_name(const char *palette, const char *type);
+int cc_brewer_colours(const char *name, int n, int direction, cc_rgba na, cc_rgba *out);
+
 /* scales::area_pal(range): range[0] + sqrt(t) * (range[1] - range[0]). */
 double cc_pal_area(double t, double lo, double hi);
 

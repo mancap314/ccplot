@@ -139,6 +139,24 @@ int cc_legends_build(const cc_plot_impl *p, const cc_built *b, cc_legend *out, i
             }
             lg->nkeys = nk;
             if (nk == 0) continue;
+        } else if (o && o->np_kind == CC_NP_BINNED) {
+            /* guide_coloursteps(even.steps = TRUE): labels at the inner
+             * breaks, evenly spaced */
+            int nb = cc_scale_nbins(s), m = 0;
+            double pos[CC_MAX_BREAKS];
+            for (int i = 0; i < s->nbins && m < CC_LEGEND_MAX_KEYS; i++)
+                if (s->bins[i] > s->range[0] && s->bins[i] < s->range[1]) pos[m++] = s->bins[i];
+            char txt[CC_MAX_BREAKS][CC_NUMBUF];
+            cc_format_numbers(pos, m, 7, txt);
+            for (int j = 0; j < m; j++) {
+                const char *lab = o->nlabels > 0 ? (j < o->nlabels ? o->labels[j] : "") : o->nlabels < 0 ? "" : txt[j];
+                snprintf(lg->label[j], CC_LABEL_MAX, "%.*s", CC_LABEL_MAX - 1, lab);
+                lg->bar_frac[j] = nb > 0 ? (double)(j + 1) / nb : 0;
+            }
+            lg->nkeys = m;
+            lg->colourbar = 1;
+            lg->steps = nb;
+            lg->bar_np = k;
         } else {
             double pos[CC_MAX_BREAKS];
             int m = cont_breaks(s, pos, lg->label, CC_LEGEND_MAX_KEYS);
@@ -306,6 +324,29 @@ static void draw_bar(const cc_draw_ctx *c, const cc_theme *t, const cc_built *b,
     double len = horizontal ? w : h, start = horizontal ? x0 : y0;
     CcPath r;
     cc_path_init(&r);
+    if (lg->steps > 0) { /* coloursteps: one block per bin, no ticks */
+        const cc_scale *s = &b->np[lg->bar_np];
+        double e[66];
+        int ns = lg->steps;
+        for (int i = 0; i < ns; i++) {
+            /* the colour of the bin: its midpoint between edges */
+            double lo = s->range[0], hi = s->range[1];
+            int nb = 0;
+            e[nb++] = lo;
+            for (int q = 0; q < s->nbins; q++)
+                if (s->bins[q] > e[nb - 1] && s->bins[q] < hi) e[nb++] = s->bins[q];
+            e[nb++] = hi;
+            double mid = i + 1 < nb ? 0.5 * (e[i] + e[i + 1]) : hi;
+            cc_rgba col = cc_scale_value_num(s, mid).col;
+            double a = start + len * i / ns, z = start + len * (i + 1) / ns;
+            cc_path_reset(&r);
+            if (horizontal) cc_path_rect(&r, a, y0, z - a, h);
+            else cc_path_rect(&r, x0, y0 + h - (z - start), w, z - a);
+            cc_canvas_fill_path(c->cv, &r, CC_FILL_NONZERO, col);
+        }
+        cc_path_free(&r);
+        return;
+    }
     for (double p0 = floor(start); p0 < start + len; p0 += 1) {
         double a = fmax(p0, start), z = fmin(p0 + 1, start + len);
         double mid = 0.5 * (a + z) - start;

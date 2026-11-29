@@ -181,27 +181,79 @@ const cc_geom CC_GEOM_TILE = {
     .aes_used = CC_AES_USED_RECT,
 };
 
-/* geom_raster: the cells as an image, edges on whole pixels so that
- * neighbouring cells meet without anti-aliasing seams */
+static int cmp_dbl(const void *a, const void *b)
+{
+    double x = *(const double *)a, y = *(const double *)b;
+    return x < y ? -1 : x > y ? 1 : 0;
+}
+
+/* Sorted distinct values of v[0..n-1] (finite ones), in place into u. */
+static int distinct(const double *v, int n, double *u)
+{
+    int m = 0;
+    for (int i = 0; i < n; i++)
+        if (isfinite(v[i])) u[m++] = v[i];
+    qsort(u, (size_t)m, sizeof *u, cmp_dbl);
+    int w = 0;
+    for (int i = 0; i < m; i++)
+        if (w == 0 || u[w - 1] != u[i]) u[w++] = u[i];
+    return w;
+}
+
+static int find(const double *u, int n, double v)
+{
+    int lo = 0, hi = n - 1;
+    while (lo <= hi) {
+        int mid = (lo + hi) / 2;
+        if (u[mid] < v) lo = mid + 1;
+        else if (u[mid] > v) hi = mid - 1;
+        else return mid;
+    }
+    return -1;
+}
+
+/* geom_raster: the cells as one image (one cell per distinct column and
+ * row), edges on whole pixels so that neighbouring cells meet without
+ * anti-aliasing seams; vector backends embed it as a picture */
 static void draw_raster(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer *l)
 {
     const double *xmin = cc_ldata_num(d, CC_A_XMIN), *xmax = cc_ldata_num(d, CC_A_XMAX);
     const double *ymin = cc_ldata_num(d, CC_A_YMIN), *ymax = cc_ldata_num(d, CC_A_YMAX);
-    if (!xmin || !xmax || !ymin || !ymax) return;
-    CcPath p;
-    cc_path_init(&p);
-    for (int i = 0; i < d->n; i++) {
-        if (!isfinite(xmin[i]) || !isfinite(xmax[i]) || !isfinite(ymin[i]) || !isfinite(ymax[i])) continue;
-        double x0 = floor(cc_map_x(c, xmin[i]) + 0.5), x1 = floor(cc_map_x(c, xmax[i]) + 0.5);
-        double y0 = floor(cc_map_y(c, ymax[i]) + 0.5), y1 = floor(cc_map_y(c, ymin[i]) + 0.5);
-        if (x1 <= x0 || y1 <= y0) continue;
-        cc_rgba fill = cc_with_alpha(cc_geom_fill(d, l, i), cc_geom_alpha(d, l, i));
-        if (fill.a <= 0) continue;
-        cc_path_reset(&p);
-        cc_path_rect(&p, x0, y0, x1 - x0, y1 - y0);
-        cc_canvas_fill_path(c->cv, &p, CC_FILL_NONZERO, fill);
+    if (!xmin || !xmax || !ymin || !ymax || d->n == 0) return;
+    int n = d->n;
+    double *ux = malloc((size_t)n * sizeof *ux), *uy = malloc((size_t)n * sizeof *uy);
+    double *xs = malloc((size_t)n * 2 * sizeof *xs), *ys = malloc((size_t)n * 2 * sizeof *ys);
+    cc_rgba *cells = NULL;
+    if (!ux || !uy || !xs || !ys) goto done;
+    int nx = distinct(xmin, n, ux), ny = distinct(ymax, n, uy);
+    if (nx == 0 || ny == 0) goto done;
+    /* rows top to bottom: the largest ymax first */
+    for (int i = 0, j = ny - 1; i < j; i++, j--) {
+        double t = uy[i];
+        uy[i] = uy[j], uy[j] = t;
     }
-    cc_path_free(&p);
+    cells = calloc((size_t)nx * ny, sizeof *cells);
+    if (!cells) goto done;
+    for (int k = 0; k < 2 * nx; k++) xs[k] = 0;
+    for (int k = 0; k < 2 * ny; k++) ys[k] = 0;
+    for (int i = 0; i < n; i++) {
+        if (!isfinite(xmin[i]) || !isfinite(xmax[i]) || !isfinite(ymin[i]) || !isfinite(ymax[i])) continue;
+        int cx = find(ux, nx, xmin[i]), ry = -1;
+        for (int k = 0; k < ny; k++)
+            if (uy[k] == ymax[i]) ry = k;
+        if (cx < 0 || ry < 0) continue;
+        xs[2 * cx] = floor(cc_map_x(c, xmin[i]) + 0.5), xs[2 * cx + 1] = floor(cc_map_x(c, xmax[i]) + 0.5);
+        ys[2 * ry] = floor(cc_map_y(c, ymax[i]) + 0.5), ys[2 * ry + 1] = floor(cc_map_y(c, ymin[i]) + 0.5);
+        cc_rgba fill = cc_with_alpha(cc_geom_fill(d, l, i), cc_geom_alpha(d, l, i));
+        if (fill.a > 0) cells[(size_t)ry * nx + cx] = fill;
+    }
+    cc_canvas_raster(c->cv, nx, ny, xs, ys, cells);
+done:
+    free(ux);
+    free(uy);
+    free(xs);
+    free(ys);
+    free(cells);
 }
 
 const cc_geom CC_GEOM_RASTER = {

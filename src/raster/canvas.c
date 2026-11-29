@@ -185,6 +185,26 @@ void cc_canvas_fill_polyset(CcCanvas *cv, const cc_polyset *s, cc_fill_rule rule
         cc_canvas_paint_mask(cv, &cv->scratch_mask, c);
 }
 
+void cc_canvas_raster(CcCanvas *cv, int nx, int ny, const double *xs, const double *ys, const cc_rgba *cells)
+{
+    if (cv->rec) {
+        cc_dl_raster(cv->rec, nx, ny, xs, ys, cells);
+        return;
+    }
+    CcPath p;
+    cc_path_init(&p);
+    for (int r = 0; r < ny; r++)
+        for (int c = 0; c < nx; c++) {
+            cc_rgba col = cells[r * nx + c];
+            double x0 = xs[2 * c], x1 = xs[2 * c + 1], y0 = ys[2 * r], y1 = ys[2 * r + 1];
+            if (col.a <= 0 || !(x1 > x0) || !(y1 > y0)) continue;
+            cc_path_reset(&p);
+            cc_path_rect(&p, x0, y0, x1 - x0, y1 - y0);
+            cc_canvas_fill_path(cv, &p, CC_FILL_NONZERO, col);
+        }
+    cc_path_free(&p);
+}
+
 void cc_canvas_fill_path(CcCanvas *cv, const CcPath *p, cc_fill_rule rule, cc_rgba c)
 {
     if (cv->rec) {

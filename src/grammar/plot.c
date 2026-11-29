@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "grammar/plot.h"
+#include "draw/svg.h"
 #include "data/frame.h"
 #include "geom/geom.h"
 #include "layout/render.h"
@@ -223,6 +224,8 @@ static CcPlot *impl_facet_grid_(CcFacetGridArgs a);
 static CcImage *impl_render(int width, int height);
 static CcImage *impl_render_dpi(int width, int height, double dpi);
 static int impl_save_png(const char *path, int width, int height);
+static char *impl_render_svg_(CcSvgArgs a);
+static int impl_save_svg_(CcSvgSaveArgs a);
 
 typedef struct { CC_PLOT_METHODS(CC_METHOD_MEMBER) } CcPlotMethods;
 static const CcPlotMethods plot_live = { CC_PLOT_METHODS(CC_LIVE_ENTRY) };
@@ -1343,6 +1346,58 @@ static CcPlot *impl_facet_grid_(CcFacetGridArgs a)
     }
     p->impl_->facet = f;
     return p;
+}
+
+void cc_string_free(char *s) { free(s); }
+
+/* The SVG of the current plot (consumes a one-shot plot). */
+static char *svg_of(const char *fn, int width, int height, double dpi, int text_as_paths)
+{
+    CcPlot *p = cc_plot_self();
+    if (p == &plot_sink) return NULL;
+    char *svg = NULL;
+    if (!cc_obj_failed(&p->obj)) {
+        char err[512];
+        cc_fontset *fs = cc_fontset_new();
+        cc_dlist dl;
+        cc_dlist_init(&dl, width, height);
+        if (!fs) {
+            snprintf(err, sizeof err, "out of memory");
+        } else if (cc_plot_record(p->impl_, dpi, fs, &dl, err, sizeof err) == 0) {
+            cc_svg_opts o = { text_as_paths, 0, 0 };
+            if (!(svg = cc_svg_write(&dl, fs, &o, NULL))) snprintf(err, sizeof err, "out of memory");
+        }
+        if (!svg) cc_obj_fail(&p->obj, "%s(): %s", fn, err);
+        cc_dlist_free(&dl);
+        cc_fontset_free(fs);
+    }
+    cc_obj_consume(&p->obj);
+    return svg;
+}
+
+static char *impl_render_svg_(CcSvgArgs a) { return svg_of("render_svg", a.width, a.height, a.dpi, a.text_as_paths); }
+
+static int impl_save_svg_(CcSvgSaveArgs a)
+{
+    CcPlot *p = cc_plot_self();
+    if (p == &plot_sink) return -1;
+    if (!a.path) {
+        cc_obj_fail(&p->obj, "save_svg(): path is NULL");
+        cc_obj_consume(&p->obj);
+        return -1;
+    }
+    char *svg = svg_of("save_svg", a.width, a.height, a.dpi, a.text_as_paths);
+    if (!svg) return -1;
+    FILE *f = fopen(a.path, "wb");
+    int rc = -1;
+    if (f) {
+        size_t n = strlen(svg);
+        rc = fwrite(svg, 1, n, f) == n ? 0 : -1;
+        if (fclose(f)) rc = -1;
+    }
+    free(svg);
+    if (rc) cc_error("Plot: save_svg(): cannot write \"%s\"", a.path);
+    return rc;
 }
 
 static int impl_save_png(const char *path, int width, int height)

@@ -931,6 +931,34 @@ typedef struct {
 } CcFacetGridArgs;
 
 /*
+ * SVG output: the same drawing as render(), as an SVG 1.1 document with
+ * native paths, clip paths, selectable text (Liberation Sans, laid out with
+ * ccplot's metrics) and geom_raster as an embedded PNG.
+ *   ->save_svg("plot.svg", 800, 600)              0 on success
+ *   char *svg = ...->render_svg(800, 600);       free with cc_string_free()
+ * width and height are in pixels at .dpi (96); .text_as_paths = 1 writes
+ * glyph outlines instead of text (exact, not selectable).
+ */
+typedef struct {
+    int _cc;
+    const char *path;
+    int width, height;
+    double dpi;
+    int text_as_paths;
+} CcSvgSaveArgs;
+typedef struct {
+    int _cc;
+    int width, height;
+    double dpi;
+    int text_as_paths;
+} CcSvgArgs;
+#define CC_SVG_SAVE_ARGS(...) ((CcSvgSaveArgs){ .dpi = 96, ._cc = 0, __VA_ARGS__ })
+#define CC_SVG_ARGS(...) ((CcSvgArgs){ .dpi = 96, ._cc = 0, __VA_ARGS__ })
+
+/* Frees a string returned by ccplot (render_svg()). NULL is ignored. */
+void cc_string_free(char *s);
+
+/*
  * Plot methods (fluent; they act on the current plot). See the short names
  * below for the ggplot2-style spellings.
  */
@@ -1041,7 +1069,9 @@ typedef struct {
     M(CcPlot *, facet_grid_, (CcFacetGridArgs a), CC_PLOT_SINK)                \
     M(CcImage *, render, (int width, int height), NULL)                        \
     M(CcImage *, render_dpi, (int width, int height, double dpi), NULL)        \
-    M(int, save_png, (const char *path, int width, int height), -1)
+    M(int, save_png, (const char *path, int width, int height), -1)            \
+    M(char *, render_svg_, (CcSvgArgs a), NULL)                                \
+    M(int, save_svg_, (CcSvgSaveArgs a), -1)
 
 /*
  * ->render(width, height) draws the plot at 96 dpi and returns a new image
@@ -1197,6 +1227,8 @@ typedef CcPlot Plot;
 #define ylab(...) ylab_(CC_ARGS(CcLabelArg, __VA_ARGS__))
 #define ggtitle(...) ggtitle_(CC_ARGS(CcTitleArgs, __VA_ARGS__))
 #define annotate(...) annotate_(CC_ANNOTATE_ARGS(__VA_ARGS__))
+#define render_svg(...) render_svg_(CC_SVG_ARGS(__VA_ARGS__))
+#define save_svg(...) save_svg_(CC_SVG_SAVE_ARGS(__VA_ARGS__))
 #define coord_cartesian(...) coord_cartesian_(CC_COORD_ARGS(__VA_ARGS__))
 #define coord_flip(...) coord_flip_(CC_COORD_ARGS(__VA_ARGS__))
 #define coord_fixed(...) coord_fixed_(CC_COORD_ARGS(.ratio = 1, __VA_ARGS__))

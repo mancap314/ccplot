@@ -43,6 +43,7 @@ target_link_libraries(test_image PRIVATE ccplot_imgio)
 
 ccplot_add_test(test_canvas unit/test_canvas.c)
 ccplot_add_test(test_dlist unit/test_dlist.c)
+ccplot_add_test(test_svg unit/test_svg.c)
 ccplot_add_test(test_path unit/test_path.c)
 ccplot_add_test(test_raster unit/test_raster.c)
 ccplot_add_test(test_color unit/test_color.c)

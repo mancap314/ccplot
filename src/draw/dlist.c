@@ -17,6 +17,7 @@ void cc_dlist_free(cc_dlist *dl)
     free(dl->verbs);
     free(dl->pts);
     free(dl->strs);
+    free(dl->nums);
     memset(dl, 0, sizeof *dl);
 }
 
@@ -134,6 +135,42 @@ void cc_dl_text(cc_dlist *dl, cc_font_face face, double size, double lineheight,
     op->col = col;
 }
 
+void cc_dl_raster(cc_dlist *dl, int nx, int ny, const double *xs, const double *ys, const cc_rgba *cells)
+{
+    if (nx <= 0 || ny <= 0) return;
+    size_t need = 2 * (size_t)nx + 2 * (size_t)ny + 4 * (size_t)nx * ny;
+    if (dl->nnums + need > dl->nums_cap) {
+        size_t ncap = dl->nums_cap ? dl->nums_cap : 1024;
+        while (ncap < dl->nnums + need) ncap *= 2;
+        double *nn = realloc(dl->nums, ncap * sizeof *nn);
+        if (!nn) {
+            dl->oom = 1;
+            return;
+        }
+        dl->nums = nn;
+        dl->nums_cap = ncap;
+    }
+    cc_dl_op *op = push(dl, CC_DL_RASTER);
+    if (!op) return;
+    op->nx = nx, op->ny = ny, op->d0 = dl->nnums;
+    double *d = dl->nums + dl->nnums;
+    memcpy(d, xs, 2 * (size_t)nx * sizeof *d);
+    memcpy(d + 2 * nx, ys, 2 * (size_t)ny * sizeof *d);
+    double *col = d + 2 * nx + 2 * ny;
+    for (size_t i = 0; i < (size_t)nx * ny; i++) {
+        col[4 * i] = cells[i].r, col[4 * i + 1] = cells[i].g;
+        col[4 * i + 2] = cells[i].b, col[4 * i + 3] = cells[i].a;
+    }
+    dl->nnums += need;
+}
+
+cc_rgba cc_dl_raster_cell(const cc_dlist *dl, const cc_dl_op *op, int r, int c)
+{
+    const double *v = dl->nums + op->d0 + 2 * (size_t)op->nx + 2 * (size_t)op->ny + 4 * ((size_t)r * op->nx + c);
+    cc_rgba col = { (float)v[0], (float)v[1], (float)v[2], (float)v[3] };
+    return col;
+}
+
 CcPath cc_dl_path(const cc_dlist *dl, const cc_dl_op *op)
 {
     CcPath p;
@@ -169,6 +206,16 @@ void cc_dlist_replay(const cc_dlist *dl, CcCanvas *cv, cc_fontset *fs)
             cc_canvas_text(cv, fs, op->face, op->size, op->lineheight, cc_dl_str(dl, op), op->x, op->y, op->hjust,
                            op->vjust, op->angle, op->col);
             break;
+        case CC_DL_RASTER: {
+            size_t n = (size_t)op->nx * op->ny;
+            cc_rgba *cells = malloc((n ? n : 1) * sizeof *cells);
+            if (!cells) break;
+            for (int r = 0; r < op->ny; r++)
+                for (int c = 0; c < op->nx; c++) cells[(size_t)r * op->nx + c] = cc_dl_raster_cell(dl, op, r, c);
+            cc_canvas_raster(cv, op->nx, op->ny, cc_dl_raster_xs(dl, op), cc_dl_raster_ys(dl, op), cells);
+            free(cells);
+            break;
+        }
         }
     }
 }

@@ -75,6 +75,13 @@ void cc_canvas_fill_polyset(CcCanvas *cv, const cc_polyset *s, cc_fill_rule rule
 /* Fills a user-space path with the current transform and clip. */
 void cc_canvas_fill_path(CcCanvas *cv, const CcPath *p, cc_fill_rule rule, cc_rgba c);
 
+/*
+ * A grid of cells (geom_raster): row r spans user y ys[2r]..ys[2r+1] and
+ * column c spans xs[2c]..xs[2c+1]; cells[r * nx + c] is its colour
+ * (straight alpha; a = 0: no cell). Each cell is filled as a rectangle.
+ */
+void cc_canvas_raster(CcCanvas *cv, int nx, int ny, const double *xs, const double *ys, const cc_rgba *cells);
+
 /* Converts to a new RGBA8 straight-alpha image. */
 CcImage *cc_canvas_to_image(const CcCanvas *cv);
 

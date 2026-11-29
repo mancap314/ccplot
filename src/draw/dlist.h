@@ -28,7 +28,8 @@ typedef enum {
     CC_DL_CLIP,      /* r: user-space rectangle x0, y0, x1, y1 */
     CC_DL_FILL,      /* path, rule, col */
     CC_DL_STROKE,    /* path, stroke, col */
-    CC_DL_TEXT       /* text: str, face, size, lineheight, x, y, hjust, vjust, angle, col */
+    CC_DL_TEXT,      /* text: str, face, size, lineheight, x, y, hjust, vjust, angle, col */
+    CC_DL_RASTER     /* cells: nx x ny colours, column and row edges (cc_canvas_raster) */
 } cc_dl_kind;
 
 typedef struct {
@@ -42,6 +43,8 @@ typedef struct {
     size_t str;          /* offset of the text in the string arena */
     cc_font_face face;
     double size, lineheight, x, y, hjust, vjust, angle;
+    int nx, ny;          /* raster: grid size; edges and colours at nums[d0] */
+    size_t d0;
 } cc_dl_op;
 
 typedef struct cc_dlist {
@@ -54,6 +57,8 @@ typedef struct cc_dlist {
     int npts, pts_cap;
     char *strs;
     size_t nstrs, strs_cap;
+    double *nums;        /* raster edges (2 nx + 2 ny) then colours (4 per cell) */
+    size_t nnums, nums_cap;
     int oom;             /* an allocation failed: the list is incomplete */
 } cc_dlist;
 
@@ -70,6 +75,17 @@ void cc_dl_fill(cc_dlist *dl, const CcPath *p, cc_fill_rule rule, cc_rgba c);
 void cc_dl_stroke(cc_dlist *dl, const CcPath *p, const cc_stroke_style *st, cc_rgba c);
 void cc_dl_text(cc_dlist *dl, cc_font_face face, double size, double lineheight, const char *utf8, double x,
                 double y, double hjust, double vjust, double angle, cc_rgba col);
+
+void cc_dl_raster(cc_dlist *dl, int nx, int ny, const double *xs, const double *ys, const cc_rgba *cells);
+
+/* A raster op's column edges (2 nx), row edges (2 ny) and colour of cell
+ * (r, c). */
+static inline const double *cc_dl_raster_xs(const cc_dlist *dl, const cc_dl_op *op) { return dl->nums + op->d0; }
+static inline const double *cc_dl_raster_ys(const cc_dlist *dl, const cc_dl_op *op)
+{
+    return dl->nums + op->d0 + 2 * (size_t)op->nx;
+}
+cc_rgba cc_dl_raster_cell(const cc_dlist *dl, const cc_dl_op *op, int r, int c);
 
 /* A read-only view of an op's path (no memory of its own: do not free). */
 CcPath cc_dl_path(const cc_dlist *dl, const cc_dl_op *op);

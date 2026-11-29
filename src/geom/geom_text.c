@@ -56,7 +56,7 @@ static void draw_text(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer *l
     double lineheight = p->lineheight == p->lineheight ? p->lineheight : 1.2;
     cc_font_face face = parse_face(p->fontface);
     for (int i = 0; i < d->n; i++) {
-        if (!isfinite(x[i]) || !isfinite(y[i])) continue;
+        if (x[i] != x[i] || y[i] != y[i]) continue; /* NA; Inf sits on the edge */
         char buf[CC_NUMBUF];
         const char *s = row_label(lab, p, i, buf);
         if (!s || !*s) continue;
@@ -172,7 +172,7 @@ static void draw_label(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer *
     st.face = parse_face(p->fontface);
     /* row by row, each box with its text, as ggplot2 draws them */
     for (int i = 0; i < d->n; i++) {
-        if (!isfinite(x[i]) || !isfinite(y[i])) continue;
+        if (x[i] != x[i] || y[i] != y[i]) continue; /* NA; Inf sits on the edge */
         char buf[CC_NUMBUF];
         const char *s = row_label(lab, p, i, buf);
         if (!s || !*s) continue;

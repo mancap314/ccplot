@@ -35,7 +35,7 @@ static int setup_width(cc_ldata *d, const cc_layer *l, char *err, size_t errsz)
 static void seg(const cc_draw_ctx *c, double x0, double y0, double x1, double y1, cc_rgba col, double lw,
                 const char *lt)
 {
-    if (!isfinite(x0) || !isfinite(y0) || !isfinite(x1) || !isfinite(y1)) return;
+    if (x0 != x0 || y0 != y0 || x1 != x1 || y1 != y1) return; /* NA */
     if (c->polar || (!cc_coord_linear(c) && x0 != x1 && y0 != y1)) { /* bends: munched */
         cc_dline dl = { 0 };
         cc_dline_add(c, &dl, x0, y0);

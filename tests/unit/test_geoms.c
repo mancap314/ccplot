@@ -783,6 +783,35 @@ static void test_aes_expressions(void)
     df_free(ref);
 }
 
+static void test_annotate(void)
+{
+    ccplot_clear_error();
+    golden_plot("annotate_all",
+                ccplot(mtcars, aes("wt", "mpg"))
+                    ->geom_point()
+                    ->annotate("rect", .xmin = 3, .xmax = 4.2, .ymin = -INFINITY, .ymax = INFINITY, .alpha = 0.2,
+                               .fill = "blue")
+                    ->annotate("segment", .x = 2.5, .xend = 4, .y = 15, .yend = 25, .colour = "red")
+                    ->annotate("text", .xs = cc_c(2, 5), .ys = cc_c(30, 15), .labels = cc_s("start", "end"),
+                               .fontface = "bold")
+                    ->annotate("label", .x = 4, .y = 32, .label = "a label")
+                    ->annotate("point", .x = 5.4, .y = 10.4, .size = 5, .colour = "orange", .shape = 1)
+                    ->annotate("text", .x = INFINITY, .y = INFINITY, .label = "corner", .hjust = 1.1, .vjust = 1.5)
+                    ->render(480, 360));
+    Image *bad = ccplot(mtcars, aes("wt", "mpg"))->annotate("blob", .x = 1)->render(100, 100);
+    CHECK(bad == NULL);
+    CHECK(strstr(ccplot_last_error(), "annotate(): unknown geom \"blob\"") != NULL);
+    ccplot_clear_error();
+    bad = ccplot(mtcars, aes("wt", "mpg"))->annotate("point", .xs = cc_c(1, 2), .ys = cc_c(1, 2, 3))->render(100, 100);
+    CHECK(bad == NULL);
+    CHECK(strstr(ccplot_last_error(), "annotate(): unequal parameter lengths") != NULL);
+    ccplot_clear_error();
+    bad = ccplot(mtcars, aes("wt", "mpg"))->annotate("point")->render(100, 100);
+    CHECK(bad == NULL);
+    CHECK(strstr(ccplot_last_error(), "annotate(): no position given") != NULL);
+    ccplot_clear_error();
+}
+
 static void test_geom_reference_lines(void)
 {
     ccplot_clear_error();
@@ -1474,6 +1503,7 @@ TEST_MAIN(TEST_CASE(test_geom_point),
           TEST_CASE(test_coord_polar),
           TEST_CASE(test_coord_radial),
           TEST_CASE(test_aes_expressions),
+          TEST_CASE(test_annotate),
           TEST_CASE(test_geom_area),
           TEST_CASE(test_geom_histogram),
           TEST_CASE(test_geom_col_bar),

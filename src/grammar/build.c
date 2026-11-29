@@ -196,7 +196,7 @@ static void censor_positions(const cc_plot_impl *p, const cc_built *b, int in_fr
                 if (axis < 0 || v->kind != CC_VEC_NUM || v->mapped_discrete) continue;
                 double lo = lim[axis][0], hi = lim[axis][1];
                 for (int r = 0; r < d->n; r++)
-                    if (v->num[r] < lo || v->num[r] > hi) v->num[r] = NAN;
+                    if (isfinite(v->num[r]) && (v->num[r] < lo || v->num[r] > hi)) v->num[r] = NAN;
             }
         }
 }

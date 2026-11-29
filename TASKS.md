@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 134 / 154 tasks done. Current phase: Phase 10 (Phases 0–9 complete; v0.1.0 MVP tagged).
+**Status:** 135 / 154 tasks done. Current phase: Phase 10 (Phases 0–9 complete; v0.1.0 MVP tagged).
 
 ---
 
@@ -159,7 +159,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [x] Unit tests for the expression engine
 
 ## Phase 10 — Polish
-- [ ] `annotate()`
+- [x] `annotate()`
 - [ ] `guides()`, `guide_legend(nrow, reverse)`
 - [ ] Title and caption alignment options
 - [x] Verify axis titles when x or y is not mapped (now "x"/"y"; ggplot2 may show none or the first mapped `ymin`-family variable)

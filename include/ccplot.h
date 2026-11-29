@@ -312,6 +312,16 @@ typedef struct {
     ((CcDoubles){ (const double[]){ __VA_ARGS__ },                            \
                   (int)(sizeof((double[]){ __VA_ARGS__ }) / sizeof(double)) })
 
+/* A vector of strings, R's c("a", "b"): cc_s("a", "b"). */
+typedef struct {
+    const char *const *v;
+    int n;
+} CcStrings;
+
+#define cc_s(...)                                                              \
+    ((CcStrings){ (const char *const[]){ __VA_ARGS__ },                        \
+                  (int)(sizeof((const char *[]){ __VA_ARGS__ }) / sizeof(const char *)) })
+
 /* ccplot(data, mapping): both optional, both positional. */
 typedef struct {
     int _cc;
@@ -413,6 +423,40 @@ typedef struct {
                     ._cc = 0, __VA_ARGS__ })
 
 /*
+ * Annotations (ggplot2's annotate()): a layer from values instead of data,
+ * not inheriting the plot mapping and not in the legend.
+ *   ->annotate("text", .x = 4, .y = 25, .label = "Note")
+ *   ->annotate("rect", .xmin = 3, .xmax = 4.2, .ymin = -INFINITY, .ymax = INFINITY,
+ *              .alpha = 0.2, .fill = "blue")
+ *   ->annotate("segment", .x = 2.5, .xend = 4, .y = 15, .yend = 25, .colour = "red")
+ *   ->annotate("point", .xs = cc_c(2, 4), .ys = cc_c(20, 30), .size = 4)
+ * Positions are single values (.x) or vectors (.xs = cc_c(...)); .labels =
+ * cc_s(...) for several labels. Vectors of length 1 are recycled. Infinite
+ * positions sit on the panel edges. The other fields are constants, as in
+ * geom_*().
+ */
+typedef struct {
+    double x, y, xmin, xmax, ymin, ymax, xend, yend;
+    double alpha, size, linewidth, stroke, shape, hjust, vjust, angle, lineheight;
+    double label_padding, label_r, label_size;
+    int _cc;
+    const char *geom;
+    const char *label, *colour, *color, *fill, *linetype, *fontface;
+    CcDoubles xs, ys, xmins, xmaxs, ymins, ymaxs, xends, yends;
+    CcStrings labels;
+    int na_rm;
+} CcAnnotateArgs;
+#define CC_ANNOTATE_ARGS(...)                                                  \
+    ((CcAnnotateArgs){ .x = CC_NA, .y = CC_NA, .xmin = CC_NA, .xmax = CC_NA,   \
+                       .ymin = CC_NA, .ymax = CC_NA, .xend = CC_NA,             \
+                       .yend = CC_NA, .alpha = CC_NA, .size = CC_NA,            \
+                       .linewidth = CC_NA, .stroke = CC_NA, .shape = CC_NA,     \
+                       .hjust = CC_NA, .vjust = CC_NA, .angle = CC_NA,          \
+                       .lineheight = CC_NA, .label_padding = CC_NA,             \
+                       .label_r = CC_NA, .label_size = CC_NA, ._cc = 0,         \
+                       __VA_ARGS__ })
+
+/*
  * Position adjustments with parameters (ggplot2's position_*() functions).
  * They return a spec string for a layer's .position, which also accepts
  * a plain name ("identity", "stack", "fill", "dodge", "dodge2", "jitter",
@@ -470,15 +514,6 @@ typedef struct { int _cc; const char *label; } CcLabelArg;
  * and are labelled with the original values. .name replaces the axis title
  * (it wins over labs()).
  */
-/* A vector of strings, R's c("a", "b"): cc_s("a", "b"). */
-typedef struct {
-    const char *const *v;
-    int n;
-} CcStrings;
-
-#define cc_s(...)                                                              \
-    ((CcStrings){ (const char *const[]){ __VA_ARGS__ },                        \
-                  (int)(sizeof((const char *[]){ __VA_ARGS__ }) / sizeof(const char *)) })
 
 /*
  * Label formatters (the scales package's label_*() functions), for the
@@ -948,6 +983,7 @@ typedef struct {
     M(CcPlot *, scale_linewidth_identity_, (CcScaleManualArgs a), CC_PLOT_SINK)     \
     M(CcPlot *, ylab_, (CcLabelArg a), CC_PLOT_SINK)                           \
     M(CcPlot *, ggtitle_, (CcTitleArgs a), CC_PLOT_SINK)                       \
+    M(CcPlot *, annotate_, (CcAnnotateArgs a), CC_PLOT_SINK)                   \
     M(CcPlot *, coord_cartesian_, (CcCoordArgs a), CC_PLOT_SINK)               \
     M(CcPlot *, coord_flip_, (CcCoordArgs a), CC_PLOT_SINK)                    \
     M(CcPlot *, coord_fixed_, (CcCoordArgs a), CC_PLOT_SINK)                   \
@@ -1122,6 +1158,7 @@ typedef CcPlot Plot;
 #define scale_color_identity(...) scale_colour_identity(__VA_ARGS__)
 #define ylab(...) ylab_(CC_ARGS(CcLabelArg, __VA_ARGS__))
 #define ggtitle(...) ggtitle_(CC_ARGS(CcTitleArgs, __VA_ARGS__))
+#define annotate(...) annotate_(CC_ANNOTATE_ARGS(__VA_ARGS__))
 #define coord_cartesian(...) coord_cartesian_(CC_COORD_ARGS(__VA_ARGS__))
 #define coord_flip(...) coord_flip_(CC_COORD_ARGS(__VA_ARGS__))
 #define coord_fixed(...) coord_fixed_(CC_COORD_ARGS(.ratio = 1, __VA_ARGS__))

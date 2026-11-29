@@ -46,8 +46,8 @@ static void draw_rect(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer *l
     CcPath p;
     cc_path_init(&p);
     for (int i = 0; i < d->n; i++) {
-        if (!isfinite(xmin[i]) || !isfinite(xmax[i]) || !isfinite(ymin[i]) || !isfinite(ymax[i]))
-            continue;
+        if (xmin[i] != xmin[i] || xmax[i] != xmax[i] || ymin[i] != ymin[i] || ymax[i] != ymax[i])
+            continue; /* NA; infinite sides reach the panel edges */
         cc_path_reset(&p);
         cc_geom_rect_path(c, &p, xmin[i], xmax[i], ymin[i], ymax[i]);
         double alpha = cc_geom_alpha(d, l, i);

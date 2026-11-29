@@ -200,6 +200,7 @@ static CcPlot *impl_scale_alpha_identity_(CcScaleManualArgs a);
 static CcPlot *impl_scale_linewidth_identity_(CcScaleManualArgs a);
 static CcPlot *impl_ylab_(CcLabelArg a);
 static CcPlot *impl_ggtitle_(CcTitleArgs a);
+static CcPlot *impl_annotate_(CcAnnotateArgs a);
 static CcPlot *impl_coord_cartesian_(CcCoordArgs a);
 static CcPlot *impl_coord_flip_(CcCoordArgs a);
 static CcPlot *impl_coord_fixed_(CcCoordArgs a);
@@ -349,6 +350,86 @@ static CcPlot *add_geom(const cc_geom *g, CcLayerArgs a)
     if (g->no_inherit) a.inherit_aes = 0; /* reference lines never inherit */
     cc_layer *l = cc_plot_add_layer(p, g, stat, pos, &a);
     if (l) l->pos = pp;
+    return p;
+}
+
+/* annotate(geom, ...): the given positions become the layer's own data
+ * (one column per position, mapped to it), as ggplot2's annotate() does */
+static CcPlot *impl_annotate_(CcAnnotateArgs a)
+{
+    CcPlot *p = cc_plot_self();
+    if (p == &plot_sink || cc_obj_failed(&p->obj)) return p;
+    const cc_geom *g = a.geom ? cc_geom_find(a.geom) : NULL;
+    if (!g) {
+        cc_obj_fail(&p->obj, "annotate(): unknown geom \"%s\"", a.geom ? a.geom : "");
+        return p;
+    }
+    struct {
+        const char *name;
+        double one;
+        CcDoubles many;
+    } pos[8] = { { "x", a.x, a.xs },          { "y", a.y, a.ys },          { "xmin", a.xmin, a.xmins },
+                 { "xmax", a.xmax, a.xmaxs }, { "ymin", a.ymin, a.ymins }, { "ymax", a.ymax, a.ymaxs },
+                 { "xend", a.xend, a.xends }, { "yend", a.yend, a.yends } };
+    const double *val[8];
+    int len[8], n = 0;
+    for (int k = 0; k < 8; k++) {
+        len[k] = 0, val[k] = NULL;
+        if (pos[k].many.n > 0) val[k] = pos[k].many.v, len[k] = pos[k].many.n;
+        else if (pos[k].one == pos[k].one) val[k] = &pos[k].one, len[k] = 1;
+        if (len[k] > n) n = len[k];
+    }
+    const char *const *labels = a.labels.n > 0 ? a.labels.v : a.label ? &a.label : NULL;
+    int nlab = a.labels.n > 0 ? a.labels.n : a.label ? 1 : 0;
+    if (nlab > n) n = nlab;
+    if (n == 0) {
+        cc_obj_fail(&p->obj, "annotate(): no position given (.x, .y, .xmin, ...)");
+        return p;
+    }
+    for (int k = 0; k <= 8; k++) {
+        int l = k < 8 ? len[k] : nlab;
+        if (l > 1 && l != n) {
+            cc_obj_fail(&p->obj, "annotate(): unequal parameter lengths: %s has %d values, others %d",
+                        k < 8 ? pos[k].name : "label", l, n);
+            return p;
+        }
+    }
+    CcDataFrame *df = cc_df_alloc();
+    double *col = malloc((size_t)n * sizeof *col);
+    const char **scol = malloc((size_t)n * sizeof *scol);
+    int bad = !df || !col || !scol;
+    CcLayerArgs l = CC_LAYER_ARGS();
+    const char **slot[8] = { &l.mapping.x,    &l.mapping.y,    &l.mapping.xmin, &l.mapping.xmax,
+                             &l.mapping.ymin, &l.mapping.ymax, &l.mapping.xend, &l.mapping.yend };
+    for (int k = 0; k < 8 && !bad; k++) {
+        if (!len[k]) continue;
+        for (int i = 0; i < n; i++) col[i] = val[k][len[k] == 1 ? 0 : i];
+        bad = cc_df_add_num(df, pos[k].name, col, n) != 0;
+        *slot[k] = pos[k].name;
+    }
+    if (!bad && nlab) {
+        for (int i = 0; i < n; i++) scol[i] = labels[nlab == 1 ? 0 : i];
+        bad = cc_df_add_str(df, "label", scol, n) != 0;
+        l.mapping.label = "label";
+    }
+    free(col);
+    free(scol);
+    if (bad) {
+        if (df) cc_obj_release(&df->obj);
+        cc_obj_fail(&p->obj, "annotate(): out of memory");
+        return p;
+    }
+    /* the constants, as geom parameters */
+    l.alpha = a.alpha, l.size = a.size, l.linewidth = a.linewidth, l.stroke = a.stroke, l.shape = a.shape;
+    l.hjust = a.hjust, l.vjust = a.vjust, l.angle = a.angle, l.lineheight = a.lineheight;
+    l.label_padding = a.label_padding, l.label_r = a.label_r, l.label_size = a.label_size;
+    l.colour = a.colour, l.color = a.color, l.fill = a.fill, l.linetype = a.linetype;
+    l.fontface = a.fontface, l.na_rm = a.na_rm;
+    l.data = df;
+    l.inherit_aes = 0;
+    l.show_legend = 0;
+    /* a new frame has no references: the layer's is the only one */
+    if (!cc_plot_add_layer(p, g, &CC_STAT_IDENTITY, &CC_POS_IDENTITY, &l)) cc_obj_release(&df->obj);
     return p;
 }
 

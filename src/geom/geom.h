@@ -5,6 +5,8 @@
 #ifndef CC_GEOM_GEOM_H
 #define CC_GEOM_GEOM_H
 
+#include <math.h>
+
 #include "grammar/ldata.h"
 #include "grammar/plot.h"
 #include "position/position.h"
@@ -45,12 +47,14 @@ double cc_coord_value(int trans, double v, const double range[2]);
 static inline double cc_map_x(const cc_draw_ctx *c, double v)
 {
     if (c->tx) v = cc_coord_value(c->tx, v, c->xr);
+    else if (isinf(v)) v = v < 0 ? c->xr[0] : c->xr[1]; /* squish_infinite() */
     return c->px0 + (v - c->xr[0]) / (c->xr[1] - c->xr[0]) * (c->px1 - c->px0);
 }
 
 static inline double cc_map_y(const cc_draw_ctx *c, double v)
 {
     if (c->ty) v = cc_coord_value(c->ty, v, c->yr);
+    else if (isinf(v)) v = v < 0 ? c->yr[0] : c->yr[1];
     return c->py1 - (v - c->yr[0]) / (c->yr[1] - c->yr[0]) * (c->py1 - c->py0);
 }
 

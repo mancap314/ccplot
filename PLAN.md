@@ -31,8 +31,8 @@ image_save_png(img, "plot.png");
   `stb_image_write.h`. No other runtime dependencies.
 - Build with both MinGW gcc and MSVC. Linux and macOS should come for free.
 - Output looks visually close to ggplot2. Pixel-identical output is not a goal.
-- The renderer is behind a small backend interface, so SVG or PDF output can be
-  added later.
+- The renderer is behind a small backend interface. PNG, SVG and PDF output
+  are all required: vector formats are what scientific publishers ask for.
 
 **Non-goals**
 - The R operator syntax (`+`) and R's non-standard evaluation. Column names and
@@ -260,7 +260,8 @@ and fix iterations. Each phase ends with passing tests and a short demo image.
 - `annotate()`, `guides()`, `guide_legend(nrow, reverse)`, and
   `ggtitle`/`caption` alignment options.
 - Performance: large scatter plots of 1M points, and glyph and shape caching.
-- An optional SVG backend through the canvas interface.
+- SVG and PDF backends through the drawing interface (PDF with the bundled
+  font embedded), and physical output sizes (in, cm, mm, px with dpi).
 - API reference docs and a gallery showing the ccplot code next to each
   image.
 

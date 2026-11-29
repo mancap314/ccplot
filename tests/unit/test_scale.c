@@ -3,6 +3,7 @@
 #include "scale/palettes.h"
 #include "scale/scale.h"
 #include "scale/labels.h"
+#include "scale/date_breaks.h"
 #include "test.h"
 
 #include <math.h>
@@ -356,7 +357,46 @@ static void test_label_formatters(void)
     }
 }
 
-TEST_MAIN(TEST_CASE(test_label_formatters),
+static void test_date_breaks(void)
+{
+    /* pretty() on Date / POSIXct ranges in R 4.6.2 */
+    double o[64];
+    char lab[64][CC_LABEL_MAX];
+    int n = cc_date_breaks(9090, 9091, 0, o, lab, 64); /* one day: widened to five */
+    CHECK_EQ_INT(n, 6);
+    CHECK_NEAR(o[0], 9088, 0);
+    CHECK_STR_EQ(lab[0], "Nov 19");
+    n = cc_date_breaks(11544, 126545, 0, o, lab, 64); /* centuries */
+    CHECK_EQ_INT(n, 5);
+    CHECK_NEAR(o[0], 10957, 0);
+    CHECK_STR_EQ(lab[4], "2400");
+    n = cc_date_breaks(12189, 12189 + 500, 0, o, lab, 64); /* quarters over a year: with the year */
+    CHECK_EQ_INT(n, 7);
+    CHECK_STR_EQ(lab[0], "Apr 2003");
+    n = cc_date_breaks(12189, 12189 + 365, 0, o, lab, 64);
+    CHECK_STR_EQ(lab[0], "Apr");
+    n = cc_date_breaks(12189, 12189 + 45, 0, o, lab, 64); /* half months */
+    CHECK_EQ_INT(n, 4);
+    CHECK_STR_EQ(lab[1], "Jun 01");
+    CHECK_STR_EQ(lab[2], "Jun 15");
+    n = cc_date_breaks(1709274600, 1709393400, 1, o, lab, 64); /* date-times: 6 hours */
+    CHECK_NEAR(o[1] - o[0], 21600, 0);
+    CHECK_STR_EQ(lab[1], "Mar 01 12:00");
+    /* widths */
+    int k;
+    char u;
+    CHECK(cc_date_width_parse("5 years", &k, &u) && k == 5 && u == 'y');
+    CHECK(cc_date_width_parse("1 month", &k, &u) && k == 1 && u == 'M');
+    CHECK(cc_date_width_parse("30 mins", &k, &u) && k == 30 && u == 'm');
+    CHECK(cc_date_width_parse("week", &k, &u) && k == 1 && u == 'w');
+    CHECK(!cc_date_width_parse("2 fortnights", &k, &u));
+    n = cc_date_width_breaks(-1787, 17398, 0, "10 years", o, 64); /* from Jan 1 of the first year */
+    CHECK_NEAR(o[0], -1826, 0); /* 1965-01-01 */
+    CHECK_NEAR(o[1], 1826, 0);  /* 1975-01-01 */
+}
+
+TEST_MAIN(TEST_CASE(test_date_breaks),
+          TEST_CASE(test_label_formatters),
           TEST_CASE(test_continuous_expansion),
           TEST_CASE(test_size_shape_alpha_scales),
           TEST_CASE(test_colour_scales),

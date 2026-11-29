@@ -119,8 +119,10 @@ static void train_positions(cc_built *b, cc_scale *scales, int nslots, const int
         for (int p = 0; p < b->npanels; p++)
             for (int a = 0; a < CC_A_COUNT; a++) {
                 const cc_vec *v = &cc_built_ld(b, l, p)->aes[a];
-                if (pr((cc_aes_id)a) && v->kind == CC_VEC_NUM)
+                if (pr((cc_aes_id)a) && v->kind == CC_VEC_NUM) {
                     cc_scale_train_num(&scales[slot[p]], v->num, v->n);
+                    if (v->time_kind && !scales[slot[p]].time_kind) scales[slot[p]].time_kind = v->time_kind;
+                }
             }
     }
     /* continuous limits replace the trained range (NA sides keep it) */

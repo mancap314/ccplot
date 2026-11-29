@@ -57,6 +57,8 @@ typedef struct {
     double vbegin, vend, valpha;
     /* label formatter (kind_ 0: default); its strings are owned copies */
     CcLabelFn label_fn;
+    /* date scales: "5 years"-style widths and a strftime label format */
+    char *date_breaks, *date_minor_breaks, *date_labels;
 } cc_scale_opts;
 
 typedef enum {
@@ -91,6 +93,7 @@ typedef struct {
     char *title;   /* owned */
     cc_trans trans; /* continuous position scales: data are already transformed */
     const cc_scale_opts *opts; /* position scales: user settings, or NULL */
+    int time_kind;             /* position scales: 1 dates, 2 date-times (from the data) */
     /* binned scales: the inner breaks (bin edges are range[0], bins..., range[1]) */
     int nbins;
     double bins[64];

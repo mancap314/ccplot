@@ -4,6 +4,8 @@
 #include "geom/geom.h"
 #include "layout/render.h"
 #include "scale/palettes.h"
+#include "scale/date_breaks.h"
+#include "data/datetime.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -157,6 +159,10 @@ static CcPlot *impl_scale_y_reverse_(CcScaleContinuousArgs a);
 
 static CcPlot *impl_scale_x_discrete_(CcScaleDiscreteArgs a);
 static CcPlot *impl_scale_y_discrete_(CcScaleDiscreteArgs a);
+static CcPlot *impl_scale_x_date_(CcScaleDateArgs a);
+static CcPlot *impl_scale_y_date_(CcScaleDateArgs a);
+static CcPlot *impl_scale_x_datetime_(CcScaleDateArgs a);
+static CcPlot *impl_scale_y_datetime_(CcScaleDateArgs a);
 static CcPlot *impl_scale_colour_viridis_d_(CcScaleViridisDArgs a);
 static CcPlot *impl_scale_fill_viridis_d_(CcScaleViridisDArgs a);
 static CcPlot *impl_scale_colour_viridis_c_(CcScaleViridisCArgs a);
@@ -900,6 +906,85 @@ static CcPlot *impl_scale_colour_viridis_c_(CcScaleViridisCArgs a) { return set_
 static CcPlot *impl_scale_fill_viridis_c_(CcScaleViridisCArgs a) { return set_viridis_cb(1, 0, a, "scale_fill_viridis_c"); }
 static CcPlot *impl_scale_colour_viridis_b_(CcScaleViridisCArgs a) { return set_viridis_cb(0, 1, a, "scale_colour_viridis_b"); }
 static CcPlot *impl_scale_fill_viridis_b_(CcScaleViridisCArgs a) { return set_viridis_cb(1, 1, a, "scale_fill_viridis_b"); }
+
+/* A date (datetime = 0) or date-time string; NULL or "NA" is NA. 0 on a
+ * parse failure. */
+static int parse_time_value(const char *s, int datetime, double *v)
+{
+    if (!s || !strcmp(s, "NA")) {
+        *v = NAN;
+        return 1;
+    }
+    if (!datetime) return cc_parse_date(s, v);
+    if (cc_parse_datetime(s, v)) return 1;
+    if (cc_parse_date(s, v)) {
+        *v *= 86400;
+        return 1;
+    }
+    return 0;
+}
+
+static CcPlot *set_date_scale(int axis, int datetime, CcScaleDateArgs a, const char *fn)
+{
+    CcPlot *p = cc_plot_self();
+    if (p == &plot_sink || cc_obj_failed(&p->obj)) return p;
+    int k;
+    char u;
+    const char *specs[2] = { a.date_breaks, a.date_minor_breaks };
+    for (int i = 0; i < 2; i++)
+        if (specs[i] && (!cc_date_width_parse(specs[i], &k, &u) || (!datetime && (u == 's' || u == 'm' || u == 'h')))) {
+            cc_obj_fail(&p->obj, "%s(): invalid width \"%s\" (e.g. \"1 month\", \"5 years\"%s)", fn, specs[i],
+                        datetime ? ", \"6 hours\"" : "");
+            return p;
+        }
+    if (a.limits.n > 0 && a.limits.n != 2) {
+        cc_obj_fail(&p->obj, "%s(): limits takes two values", fn);
+        return p;
+    }
+    if (a.breaks.n > 0 && a.labels.n > 0 && a.breaks.n != a.labels.n) {
+        cc_obj_fail(&p->obj, "%s(): breaks and labels have different lengths (%d and %d)", fn, a.breaks.n,
+                    a.labels.n);
+        return p;
+    }
+    cc_scale_opts o;
+    memset(&o, 0, sizeof o);
+    o.limits[0] = o.limits[1] = NAN;
+    for (int i = 0; i < a.limits.n && i < 2; i++)
+        if (!parse_time_value(a.limits.v[i], datetime, &o.limits[i])) {
+            cc_obj_fail(&p->obj, "%s(): cannot parse the limit \"%s\"", fn, a.limits.v[i]);
+            return p;
+        }
+    o.nbreaks = a.breaks.n < 0 ? -1 : 0;
+    if (a.breaks.n > 0) {
+        if (!(o.breaks = malloc((size_t)a.breaks.n * sizeof *o.breaks))) goto oom;
+        for (int i = 0; i < a.breaks.n; i++)
+            if (!parse_time_value(a.breaks.v[i], datetime, &o.breaks[i])) {
+                cc_obj_fail(&p->obj, "%s(): cannot parse the break \"%s\"", fn, a.breaks.v[i]);
+                cc_scale_opts_free(&o);
+                return p;
+            }
+        o.nbreaks = a.breaks.n;
+    }
+    if (dup_strings(a.labels, &o.labels, &o.nlabels)) goto oom;
+    if ((a.date_breaks && !(o.date_breaks = dupstr(a.date_breaks))) ||
+        (a.date_minor_breaks && !(o.date_minor_breaks = dupstr(a.date_minor_breaks))) ||
+        (a.date_labels && !(o.date_labels = dupstr(a.date_labels))))
+        goto oom;
+    set_expansion(&o, a.expand);
+    if (set_scale_name(p->impl_, axis, a.name)) goto oom;
+    cc_scale_opts_free(&p->impl_->pos[axis]);
+    p->impl_->pos[axis] = o;
+    return p;
+oom:
+    cc_scale_opts_free(&o);
+    cc_obj_fail(&p->obj, "out of memory in %s()", fn);
+    return p;
+}
+
+static CcPlot *impl_scale_x_date_(CcScaleDateArgs a) { return set_date_scale(0, 0, a, "scale_x_date"); }
+static CcPlot *impl_scale_y_date_(CcScaleDateArgs a) { return set_date_scale(1, 0, a, "scale_y_date"); }
+static CcPlot *impl_scale_x_datetime_(CcScaleDateArgs a) { return set_date_scale(0, 1, a, "scale_x_datetime"); }
+static CcPlot *impl_scale_y_datetime_(CcScaleDateArgs a) { return set_date_scale(1, 1, a, "scale_y_datetime"); }
 
 static CcPlot *impl_scale_x_discrete_(CcScaleDiscreteArgs a) { return set_discrete_scale(0, a, "scale_x_discrete"); }
 static CcPlot *impl_scale_y_discrete_(CcScaleDiscreteArgs a) { return set_discrete_scale(1, a, "scale_y_discrete"); }

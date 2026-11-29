@@ -663,6 +663,24 @@ typedef struct {
     ((CcScaleViridisCArgs){ ._cc = 0, .alpha = 1, .end = 1, .limits = { CC_NA, CC_NA }, __VA_ARGS__ })
 
 /*
+ * Date and date-time position scales (scale_x_date(), scale_x_datetime()).
+ * Date columns get them by default; these set their options:
+ *   ->scale_x_date(.date_breaks = "5 years", .date_labels = "%Y")
+ *   ->scale_x_datetime(.limits = cc_s("2024-03-01", "2024-03-02 12:00"))
+ * .date_breaks / .date_minor_breaks: "N secs|mins|hours|days|weeks|months|years";
+ * .date_labels: a strftime format (%Y %y %m %d %e %b %B %a %A %j %H %I %p %M
+ * %S %F %T); .breaks / .limits: ISO dates or date-times as strings (CC_NA
+ * or NULL ends of limits come from the data); .labels: one per break.
+ */
+typedef struct {
+    int _cc;
+    const char *name;
+    const char *date_breaks, *date_minor_breaks, *date_labels;
+    CcStrings limits, breaks, labels;
+    CcExpansion expand;
+} CcScaleDateArgs;
+
+/*
  * Discrete position scales (scale_x_discrete()):
  *   ->scale_x_discrete(.limits = cc_s("r", "f", "4"), .labels = cc_s("rear", "front", "4wd"))
  * .limits: the levels shown, in order (others are dropped); .breaks: the
@@ -865,6 +883,10 @@ typedef struct {
     M(CcPlot *, scale_y_reverse_, (CcScaleContinuousArgs a), CC_PLOT_SINK)     \
     M(CcPlot *, scale_x_discrete_, (CcScaleDiscreteArgs a), CC_PLOT_SINK)      \
     M(CcPlot *, scale_y_discrete_, (CcScaleDiscreteArgs a), CC_PLOT_SINK)      \
+    M(CcPlot *, scale_x_date_, (CcScaleDateArgs a), CC_PLOT_SINK)              \
+    M(CcPlot *, scale_y_date_, (CcScaleDateArgs a), CC_PLOT_SINK)              \
+    M(CcPlot *, scale_x_datetime_, (CcScaleDateArgs a), CC_PLOT_SINK)          \
+    M(CcPlot *, scale_y_datetime_, (CcScaleDateArgs a), CC_PLOT_SINK)          \
     M(CcPlot *, scale_colour_viridis_d_, (CcScaleViridisDArgs a), CC_PLOT_SINK)                         \
     M(CcPlot *, scale_fill_viridis_d_, (CcScaleViridisDArgs a), CC_PLOT_SINK)                           \
     M(CcPlot *, scale_colour_viridis_c_, (CcScaleViridisCArgs a), CC_PLOT_SINK)                         \
@@ -1013,6 +1035,10 @@ typedef CcPlot Plot;
 #define scale_x_discrete(...) scale_x_discrete_(CC_ARGS(CcScaleDiscreteArgs, __VA_ARGS__))
 #define scale_y_discrete(...) scale_y_discrete_(CC_ARGS(CcScaleDiscreteArgs, __VA_ARGS__))
 #define expansion(...) cc_expansion(__VA_ARGS__)
+#define scale_x_date(...) scale_x_date_(CC_ARGS(CcScaleDateArgs, __VA_ARGS__))
+#define scale_y_date(...) scale_y_date_(CC_ARGS(CcScaleDateArgs, __VA_ARGS__))
+#define scale_x_datetime(...) scale_x_datetime_(CC_ARGS(CcScaleDateArgs, __VA_ARGS__))
+#define scale_y_datetime(...) scale_y_datetime_(CC_ARGS(CcScaleDateArgs, __VA_ARGS__))
 #define label_number(...) cc_label_number(__VA_ARGS__)
 #define label_comma(...) cc_label_comma(__VA_ARGS__)
 #define label_percent(...) cc_label_percent(__VA_ARGS__)

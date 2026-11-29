@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: MIT */
 #include "scale/scale.h"
 #include "scale/labels.h"
+#include "scale/date_breaks.h"
+#include "data/datetime.h"
 #include "data/frame.h"
 #include "scale/breaks.h"
 #include "scale/palettes.h"
@@ -120,6 +122,7 @@ void cc_scale_opts_free(cc_scale_opts *o)
     free(o->name);
     free(o->gvalues);
     free(o->palette);
+    free(o->date_breaks), free(o->date_minor_breaks), free(o->date_labels);
     free((char *)o->label_fn.prefix), free((char *)o->label_fn.suffix);
     free((char *)o->label_fn.big_mark), free((char *)o->label_fn.decimal_mark);
     memset(o, 0, sizeof *o);
@@ -284,6 +287,54 @@ static int log_breaks(double lo, double hi, double *out, int max)
     return cc_extended_breaks(lo_v, hi_v, n, out, max);
 }
 
+/* Breaks of a date / date-time position scale (ScaleContinuousDate):
+ * given breaks, date_breaks widths or the default round calendar steps,
+ * censored to the range; labels from date_labels, given labels or the
+ * defaults; minor breaks from date_minor_breaks or between the majors. */
+static int date_scale_breaks(const cc_scale *s, const double range[2], cc_breaks *b)
+{
+    const cc_scale_opts *o = s->opts;
+    int dt = s->time_kind == 2;
+    double raw[CC_MAX_BREAKS];
+    char lab[CC_MAX_BREAKS][CC_LABEL_MAX];
+    int n, have_labels = 0;
+    if (o && o->nbreaks > 0) {
+        n = o->nbreaks < CC_MAX_BREAKS ? o->nbreaks : CC_MAX_BREAKS;
+        memcpy(raw, o->breaks, (size_t)n * sizeof *raw);
+    } else if (o && o->date_breaks) {
+        n = cc_date_width_breaks(range[0], range[1], dt, o->date_breaks, raw, CC_MAX_BREAKS);
+    } else {
+        n = cc_date_breaks(range[0], range[1], dt, raw, lab, CC_MAX_BREAKS);
+        have_labels = 1;
+    }
+    if (o && o->nlabels > 0 && o->nlabels != n) return -1;
+    if (!have_labels) cc_date_default_format(raw, n, dt, lab);
+    double eps = 1e-10 * (range[1] - range[0]);
+    for (int i = 0; i < n; i++) {
+        if (!(raw[i] >= range[0] - eps && raw[i] <= range[1] + eps)) continue;
+        b->pos[b->n] = raw[i];
+        const char *t = lab[i];
+        char buf[CC_LABEL_MAX];
+        if (o && o->date_labels) cc_format_time(raw[i], dt, o->date_labels, buf, sizeof buf), t = buf;
+        else if (o && o->nlabels > 0) t = o->labels[i];
+        else if (o && o->nlabels < 0) t = "";
+        snprintf(b->label[b->n], CC_LABEL_MAX, "%.*s", CC_LABEL_MAX - 1, t);
+        b->n++;
+    }
+    double mn[2 * CC_MAX_BREAKS];
+    int nm;
+    if (o && o->date_minor_breaks)
+        nm = cc_date_width_breaks(range[0], range[1], dt, o->date_minor_breaks, mn, 2 * CC_MAX_BREAKS);
+    else
+        nm = cc_minor_breaks(raw, n, range[0], range[1], mn, 2 * CC_MAX_BREAKS);
+    for (int i = 0; i < nm; i++) {
+        int is_major = !(mn[i] >= range[0] - eps && mn[i] <= range[1] + eps);
+        for (int j = 0; j < b->n && !is_major; j++) is_major = fabs(mn[i] - b->pos[j]) < 1e-9 * (range[1] - range[0]);
+        if (!is_major && b->nminor < 2 * CC_MAX_BREAKS) b->minor[b->nminor++] = mn[i];
+    }
+    return 0;
+}
+
 int cc_scale_breaks(const cc_scale *s, const double range[2], cc_breaks *b)
 {
     memset(b, 0, sizeof *b);
@@ -312,6 +363,7 @@ int cc_scale_breaks(const cc_scale *s, const double range[2], cc_breaks *b)
         return 0;
     }
     if (o && o->nbreaks < 0) return 0;
+    if (s->time_kind && s->trans == CC_TRANS_IDENTITY) return date_scale_breaks(s, range, b);
     double raw[CC_MAX_BREAKS], data[CC_MAX_BREAKS];
     int n;
     if (o && o->nbreaks > 0) { /* user breaks, data units */

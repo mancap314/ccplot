@@ -560,6 +560,35 @@ static void test_label_fn(void)
                     ->render(460, 320));
 }
 
+static void test_date_scales(void)
+{
+    ccplot_clear_error();
+    /* ggplot(economics, aes(date, unemploy)) + geom_line(): decades */
+    golden_plot("scale_date_economics",
+                ccplot(economics, aes("date", "unemploy"))->geom_line()->render(480, 300));
+    /* date_breaks / date_labels, limits from strings */
+    golden_plot("scale_date_options",
+                ccplot(economics, aes("date", "psavert"))
+                    ->geom_line(.colour = "steelblue")
+                    ->scale_x_date(.date_breaks = "2 years", .date_labels = "%y", .date_minor_breaks = "1 year",
+                                   .limits = cc_s("2000-01-01", "2012-12-31"))
+                    ->render(480, 300));
+    /* date-times: hours, labelled with the day */
+    DataFrame *df = df_new()
+                        ->col_datetime("t", (const char *[]){ "2024-03-01 08:00", "2024-03-01 14:30",
+                                                              "2024-03-01 21:00", "2024-03-02 05:15",
+                                                              "2024-03-02 13:00" }, 5)
+                        ->col_d("v", (double[]){ 3, 5, 4, 7, 6 }, 5)
+                        ->$$;
+    golden_plot("scale_datetime",
+                ccplot(df, aes("t", "v"))->geom_line()->geom_point()->render(440, 280));
+    df_free(df);
+    Image *bad = ccplot(economics, aes("date", "unemploy"))->geom_line()->scale_x_date(.date_breaks = "2 fortnights")->render(100, 100);
+    CHECK(bad == NULL);
+    CHECK(strstr(ccplot_last_error(), "scale_x_date(): invalid width \"2 fortnights\"") != NULL);
+    ccplot_clear_error();
+}
+
 static void test_geom_reference_lines(void)
 {
     ccplot_clear_error();
@@ -1244,6 +1273,7 @@ TEST_MAIN(TEST_CASE(test_geom_point),
           TEST_CASE(test_scale_brewer),
           TEST_CASE(test_scale_viridis),
           TEST_CASE(test_label_fn),
+          TEST_CASE(test_date_scales),
           TEST_CASE(test_geom_area),
           TEST_CASE(test_geom_histogram),
           TEST_CASE(test_geom_col_bar),

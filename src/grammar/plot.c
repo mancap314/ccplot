@@ -9,6 +9,7 @@
 #include "scale/date_breaks.h"
 #include "data/datetime.h"
 
+#include <ctype.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -228,6 +229,7 @@ static int impl_save_png(const char *path, int width, int height);
 static char *impl_render_svg_(CcSvgArgs a);
 static int impl_save_svg_(CcSvgSaveArgs a);
 static int impl_save_pdf_(CcPdfSaveArgs a);
+static int impl_ggsave_(CcGgsaveArgs a);
 
 typedef struct { CC_PLOT_METHODS(CC_METHOD_MEMBER) } CcPlotMethods;
 static const CcPlotMethods plot_live = { CC_PLOT_METHODS(CC_LIVE_ENTRY) };
@@ -1439,6 +1441,88 @@ static int impl_save_pdf_(CcPdfSaveArgs a)
     }
     free(pdf);
     if (rc) cc_error("Plot: save_pdf(): cannot write \"%s\"", a.path);
+    return rc;
+}
+
+static int write_bytes(const char *path, const void *data, size_t n)
+{
+    FILE *f = fopen(path, "wb");
+    if (!f) return -1;
+    int rc = fwrite(data, 1, n, f) == n ? 0 : -1;
+    if (fclose(f)) rc = -1;
+    return rc;
+}
+
+/* ggsave(filename, width, height, units, dpi, device) */
+static int impl_ggsave_(CcGgsaveArgs a)
+{
+    CcPlot *p = cc_plot_self();
+    if (p == &plot_sink) return -1;
+    char err[512] = "";
+    int rc = -1;
+    const char *dev = a.device;
+    const char *ext = a.filename ? strrchr(a.filename, '.') : NULL;
+    char low[8] = "";
+    if (!dev && ext && strlen(ext) < sizeof low) {
+        for (size_t i = 0; ext[i + 1]; i++) low[i] = (char)tolower((unsigned char)ext[i + 1]);
+        dev = low;
+    }
+    const char *units = a.units ? a.units : "in";
+    double per_in = !strcmp(units, "in") ? 1 : !strcmp(units, "cm") ? 2.54 : !strcmp(units, "mm") ? 25.4
+                  : !strcmp(units, "px") ? a.dpi : 0;
+    double w = a.width == a.width ? a.width : 7 * per_in, h = a.height == a.height ? a.height : 7 * per_in;
+    if (cc_obj_failed(&p->obj)) goto done;
+    if (!a.filename) {
+        snprintf(err, sizeof err, "filename is NULL");
+    } else if (!dev || (strcmp(dev, "png") && strcmp(dev, "svg") && strcmp(dev, "pdf"))) {
+        snprintf(err, sizeof err, "unknown device \"%s\" (use .png, .svg or .pdf, or .device)", dev ? dev : "");
+    } else if (!(a.dpi > 0) || !isfinite(a.dpi)) {
+        snprintf(err, sizeof err, "dpi must be a positive number");
+    } else if (per_in == 0) {
+        snprintf(err, sizeof err, "units must be \"in\", \"cm\", \"mm\" or \"px\", not \"%s\"", units);
+    } else if (!(w > 0) || !(h > 0) || !isfinite(w) || !isfinite(h)) {
+        snprintf(err, sizeof err, "width and height must be positive");
+    } else {
+        double win = w / per_in, hin = h / per_in;   /* inches */
+        double pw = floor(win * a.dpi + 0.5), ph = floor(hin * a.dpi + 0.5);
+        if (pw < 1 || ph < 1 || pw > 16384 || ph > 16384) {
+            snprintf(err, sizeof err, "%g x %g %s at %g dpi is %.0f x %.0f pixels (1 to 16384 allowed)", w, h, units,
+                     a.dpi, pw, ph);
+        } else if (!strcmp(dev, "png")) {
+            CcImage *img = cc_plot_render(p->impl_, (int)pw, (int)ph, a.dpi, err, sizeof err);
+            if (img) {
+                rc = cc_image_save_png_dpi(img, a.filename, a.dpi);
+                if (rc) snprintf(err, sizeof err, "cannot write \"%s\"", a.filename);
+                cc_image_free(img);
+            }
+        } else {
+            cc_fontset *fs = cc_fontset_new();
+            cc_dlist dl;
+            cc_dlist_init(&dl, (int)pw, (int)ph);
+            if (!fs) {
+                snprintf(err, sizeof err, "out of memory");
+            } else if (cc_plot_record(p->impl_, a.dpi, fs, &dl, err, sizeof err) == 0) {
+                void *bytes = NULL;
+                size_t n = 0;
+                if (!strcmp(dev, "svg")) {
+                    cc_svg_opts o = { a.text_as_paths, win * 72, hin * 72 };
+                    bytes = cc_svg_write(&dl, fs, &o, &n);
+                } else {
+                    cc_pdf_opts o = { win * 72, hin * 72 };
+                    bytes = cc_pdf_write(&dl, fs, &o, &n);
+                }
+                if (!bytes) snprintf(err, sizeof err, "out of memory");
+                else if ((rc = write_bytes(a.filename, bytes, n)) != 0)
+                    snprintf(err, sizeof err, "cannot write \"%s\"", a.filename);
+                free(bytes);
+            }
+            cc_dlist_free(&dl);
+            cc_fontset_free(fs);
+        }
+    }
+    if (rc && err[0]) cc_obj_fail(&p->obj, "ggsave(): %s", err);
+done:
+    cc_obj_consume(&p->obj);
     return rc;
 }
 

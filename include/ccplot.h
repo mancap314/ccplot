@@ -136,6 +136,9 @@ void cc_image_free(CcImage *img);
 
 /* Writes the image as a PNG file. Returns 0 on success, -1 on failure. */
 int cc_image_save_png(const CcImage *img, const char *path);
+/* As cc_image_save_png(), recording `dpi` in the file (pHYs) so that it
+ * prints at its physical size. */
+int cc_image_save_png_dpi(const CcImage *img, const char *path, double dpi);
 
 /*
  * Pixel layouts for renderers that do not take RGBA directly. Combine one
@@ -971,6 +974,30 @@ typedef struct {
 } CcPdfSaveArgs;
 #define CC_PDF_SAVE_ARGS(...) ((CcPdfSaveArgs){ .dpi = 96, ._cc = 0, __VA_ARGS__ })
 
+/*
+ * ggsave(): writes the plot at a physical size, the format from the file
+ * extension (.png, .svg, .pdf) or .device:
+ *   ->ggsave("fig1.pdf", 6, 4)                        6 x 4 in
+ *   ->ggsave("fig1.png", 15, 10, .units = "cm", .dpi = 600)
+ *   ->ggsave("web.svg", 800, 600, .units = "px", .dpi = 96)
+ * units: "in" (default), "cm", "mm" or "px" (pixels at dpi); dpi: 300 by
+ * default. Text and line sizes are in points whatever the size and dpi: a
+ * PNG gets width * dpi pixels (and records its dpi), a PDF page and an SVG
+ * document get the physical size. width and height default to 7 in.
+ */
+typedef struct {
+    int _cc;
+    const char *filename;
+    double width, height;
+    const char *units;
+    double dpi;
+    const char *device; /* "png", "svg", "pdf"; NULL: the extension */
+    int text_as_paths;  /* SVG only */
+} CcGgsaveArgs;
+#define CC_GGSAVE_ARGS(...)                                                    \
+    ((CcGgsaveArgs){ .width = CC_NA, .height = CC_NA, .dpi = 300, ._cc = 0,    \
+                     __VA_ARGS__ })
+
 /* Frees a string returned by ccplot (render_svg()). NULL is ignored. */
 void cc_string_free(char *s);
 
@@ -1088,7 +1115,8 @@ void cc_string_free(char *s);
     M(int, save_png, (const char *path, int width, int height), -1)            \
     M(char *, render_svg_, (CcSvgArgs a), NULL)                                \
     M(int, save_svg_, (CcSvgSaveArgs a), -1)                                   \
-    M(int, save_pdf_, (CcPdfSaveArgs a), -1)
+    M(int, save_pdf_, (CcPdfSaveArgs a), -1)                                   \
+    M(int, ggsave_, (CcGgsaveArgs a), -1)
 
 /*
  * ->render(width, height) draws the plot at 96 dpi and returns a new image
@@ -1247,6 +1275,7 @@ typedef CcPlot Plot;
 #define render_svg(...) render_svg_(CC_SVG_ARGS(__VA_ARGS__))
 #define save_svg(...) save_svg_(CC_SVG_SAVE_ARGS(__VA_ARGS__))
 #define save_pdf(...) save_pdf_(CC_PDF_SAVE_ARGS(__VA_ARGS__))
+#define ggsave(...) ggsave_(CC_GGSAVE_ARGS(__VA_ARGS__))
 #define coord_cartesian(...) coord_cartesian_(CC_COORD_ARGS(__VA_ARGS__))
 #define coord_flip(...) coord_flip_(CC_COORD_ARGS(__VA_ARGS__))
 #define coord_fixed(...) coord_fixed_(CC_COORD_ARGS(.ratio = 1, __VA_ARGS__))

@@ -22,7 +22,7 @@ static void draw_point(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer *
         cc_rgba fill = cc_with_alpha(cc_geom_fill(d, l, i), alpha);
         double st = stroke == stroke ? stroke : 0;
         double fontsize = size * CC_PT + st * CC_STROKE / 2;
-        cc_canvas_point(c->cv, (int)shape, cc_map_x(c, x[i]), cc_map_y(c, y[i]),
+        cc_geom_point_px(c, (int)shape, cc_map_x(c, x[i]), cc_map_y(c, y[i]),
                         cc_pt_px(c, fontsize), cc_lwd_px(c, st * CC_STROKE / 2), col, fill);
     }
 }

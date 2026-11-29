@@ -200,6 +200,7 @@ static CcPlot *impl_scale_linewidth_identity_(CcScaleManualArgs a);
 static CcPlot *impl_ylab_(CcLabelArg a);
 static CcPlot *impl_ggtitle_(CcTitleArgs a);
 static CcPlot *impl_coord_cartesian_(CcCoordArgs a);
+static CcPlot *impl_coord_flip_(CcCoordArgs a);
 static CcPlot *impl_guides_(CcGuidesArgs a);
 static CcPlot *impl_theme_grey_(CcThemeBaseArgs a);
 static CcPlot *impl_theme_(CcThemeArgs a);
@@ -1011,6 +1012,16 @@ static CcPlot *impl_coord_cartesian_(CcCoordArgs a)
     if (d->xlim[0] > d->xlim[1]) { double t = d->xlim[0]; d->xlim[0] = d->xlim[1]; d->xlim[1] = t; }
     if (d->ylim[0] > d->ylim[1]) { double t = d->ylim[0]; d->ylim[0] = d->ylim[1]; d->ylim[1] = t; }
     d->expand = a.expand != 0;
+    d->flip = 0; /* a new coordinate system replaces the previous one */
+    return p;
+}
+
+/* coord_flip(xlim, ylim, expand): Cartesian with x drawn vertically. The
+ * limits still refer to the x and y scales. */
+static CcPlot *impl_coord_flip_(CcCoordArgs a)
+{
+    CcPlot *p = impl_coord_cartesian_(a);
+    if (p != &plot_sink && !cc_obj_failed(&p->obj)) p->impl_->flip = 1;
     return p;
 }
 

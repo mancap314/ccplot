@@ -924,6 +924,7 @@ typedef struct {
     M(CcPlot *, ylab_, (CcLabelArg a), CC_PLOT_SINK)                           \
     M(CcPlot *, ggtitle_, (CcTitleArgs a), CC_PLOT_SINK)                       \
     M(CcPlot *, coord_cartesian_, (CcCoordArgs a), CC_PLOT_SINK)               \
+    M(CcPlot *, coord_flip_, (CcCoordArgs a), CC_PLOT_SINK)                    \
     M(CcPlot *, guides_, (CcGuidesArgs a), CC_PLOT_SINK)                       \
     M(CcPlot *, theme_grey_, (CcThemeBaseArgs a), CC_PLOT_SINK)                \
     M(CcPlot *, theme_, (CcThemeArgs a), CC_PLOT_SINK)                         \
@@ -1093,6 +1094,7 @@ typedef CcPlot Plot;
 #define ylab(...) ylab_(CC_ARGS(CcLabelArg, __VA_ARGS__))
 #define ggtitle(...) ggtitle_(CC_ARGS(CcTitleArgs, __VA_ARGS__))
 #define coord_cartesian(...) coord_cartesian_(CC_COORD_ARGS(__VA_ARGS__))
+#define coord_flip(...) coord_flip_(CC_COORD_ARGS(__VA_ARGS__))
 #define position_dodge(...) cc_position_dodge(__VA_ARGS__)
 #define position_dodge2(...) cc_position_dodge2(__VA_ARGS__)
 #define position_identity() cc_position_identity()

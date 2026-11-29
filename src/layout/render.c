@@ -246,7 +246,10 @@ CcImage *cc_plot_render(const cc_plot_impl *p, int width, int height, double dpi
     const cc_theme *th = &p->theme;
     resolved_theme r;
     resolve(th, &r);
-    const CcGuideAxis *gx = &p->guide_x, *gy = &p->guide_y;
+    /* coord_flip(): the bottom axis shows the y scale and the left one x;
+     * guides follow their aesthetic, theme elements their position */
+    int flip = p->flip;
+    const CcGuideAxis *gx = flip ? &p->guide_y : &p->guide_x, *gy = flip ? &p->guide_x : &p->guide_y;
     if (gx->set_ && gx->angle == gx->angle) angle_heuristic(&r.axis_text_x, gx->angle, 0);
     if (gy->set_ && gy->angle == gy->angle) angle_heuristic(&r.axis_text_y, gy->angle, 1);
     int ndx = ndodge(gx), ndy = ndodge(gy);
@@ -262,6 +265,18 @@ CcImage *cc_plot_render(const cc_plot_impl *p, int width, int height, double dpi
     /* a scale's name wins over labs(), which wins over the mapping */
     const char *xt = p->scale_name[0] ? p->scale_name[0] : p->aes_label[CC_A_X] ? p->aes_label[CC_A_X] : b.title[CC_A_X];
     const char *yt = p->scale_name[1] ? p->scale_name[1] : p->aes_label[CC_A_Y] ? p->aes_label[CC_A_Y] : b.title[CC_A_Y];
+    if (flip) { /* titles of the bottom (xt) and left (yt) axes */
+        const char *t = xt;
+        xt = yt, yt = t;
+    }
+    /* per panel: breaks and range of the bottom (h) and left (v) axes */
+    const cc_breaks *hb[CC_FACET_MAX_PANELS], *vb[CC_FACET_MAX_PANELS];
+    const double *hrange[CC_FACET_MAX_PANELS], *vrange[CC_FACET_MAX_PANELS];
+    for (int q = 0; q < b.npanels; q++) {
+        int sx = b.xslot[q], sy = b.yslot[q];
+        hb[q] = flip ? &b.yb[sy] : &b.xb[sx], vb[q] = flip ? &b.xb[sx] : &b.yb[sy];
+        hrange[q] = flip ? b.yr[sy] : b.xr[sx], vrange[q] = flip ? b.xr[sx] : b.yr[sy];
+    }
 
     /* --- legends ----------------------------------------------------------- */
     cc_legend legends[CC_LEGEND_MAX];
@@ -289,8 +304,8 @@ CcImage *cc_plot_render(const cc_plot_impl *p, int width, int height, double dpi
     for (int q = 0; q < np; q++) {
         panel_axes(p, &b, q, &ax[q], &ay[q]);
         int rr = fl->row[q], cc = fl->col[q];
-        if (ay[q]) col_yaxis[cc] = fmax(col_yaxis[cc], y_axis_width(fs, &r, &b.yb[b.yslot[q]], pt, ndy));
-        if (ax[q]) row_xaxis[rr] = fmax(row_xaxis[rr], x_axis_height(fs, &r, &b.xb[b.xslot[q]], pt, ndx));
+        if (ay[q]) col_yaxis[cc] = fmax(col_yaxis[cc], y_axis_width(fs, &r, vb[q], pt, ndy));
+        if (ax[q]) row_xaxis[rr] = fmax(row_xaxis[rr], x_axis_height(fs, &r, hb[q], pt, ndx));
     }
     double strip_h = cc_text_cell(fs, &r.strip_text_x, "Mg", pt).h;
     double strip_w = cc_text_cell(fs, &r.strip_text_y, "Mg", pt).w;
@@ -355,24 +370,28 @@ CcImage *cc_plot_render(const cc_plot_impl *p, int width, int height, double dpi
     for (int q = 0; q < np; q++) {
         int rr = fl->row[q], cc = fl->col[q], sx = b.xslot[q], sy = b.yslot[q];
         cc_box panel = cc_gt_cell(&g, r_panel[rr], c_panel[cc], r_panel[rr], c_panel[cc]);
+        /* the axis view: device x shows hrange, device y vrange */
         ctx.px0 = panel.x0, ctx.py0 = panel.y0, ctx.px1 = panel.x1, ctx.py1 = panel.y1;
-        ctx.xr[0] = b.xr[sx][0], ctx.xr[1] = b.xr[sx][1];
-        ctx.yr[0] = b.yr[sy][0], ctx.yr[1] = b.yr[sy][1];
+        ctx.xr[0] = hrange[q][0], ctx.xr[1] = hrange[q][1];
+        ctx.yr[0] = vrange[q][0], ctx.yr[1] = vrange[q][1];
         cc_draw_rect_el(cv, &r.panel_bg, lw, panel);
-        draw_grid(&ctx, &r, &b.xb[sx], &b.yb[sy], lw);
+        draw_grid(&ctx, &r, hb[q], vb[q], lw);
         cc_canvas_save(cv);
         cc_canvas_clip_rect(cv, panel.x0, panel.y0, panel.x1, panel.y1);
         for (int i = 0; i < p->nlayers; i++) {
-            if (!b.flipped[i]) {
-                p->layers[i].geom->draw(&ctx, cc_built_ld(&b, i, q), &p->layers[i]);
+            /* the geom's own x is the plot's x, or y for a horizontal layer;
+             * it runs up the panel when that and coord_flip disagree */
+            const double *gxr = b.flipped[i] ? b.yr[sy] : b.xr[sx], *gyr = b.flipped[i] ? b.xr[sx] : b.yr[sy];
+            cc_draw_ctx f = ctx;
+            if (!(b.flipped[i] ^ flip)) {
+                f.xr[0] = gxr[0], f.xr[1] = gxr[1], f.yr[0] = gyr[0], f.yr[1] = gyr[1];
+                p->layers[i].geom->draw(&f, cc_built_ld(&b, i, q), &p->layers[i]);
                 continue;
             }
-            /* geom frame (u, v) -> device (px0 + px1 - v, py0 + py1 - u):
-             * its x runs up the plot's y axis, its y along the x axis */
-            cc_draw_ctx f = ctx;
+            /* geom frame (u, v) -> device (px0 + px1 - v, py0 + py1 - u) */
             f.flip = 1;
             f.px0 = ctx.py0, f.px1 = ctx.py1, f.py0 = ctx.px0, f.py1 = ctx.px1;
-            f.xr[0] = ctx.yr[0], f.xr[1] = ctx.yr[1], f.yr[0] = ctx.xr[0], f.yr[1] = ctx.xr[1];
+            f.xr[0] = gxr[0], f.xr[1] = gxr[1], f.yr[0] = gyr[0], f.yr[1] = gyr[1];
             cc_canvas_save(cv);
             cc_canvas_transform(cv, (cc_affine){ 0, -1, -1, 0, ctx.px0 + ctx.px1, ctx.py0 + ctx.py1 });
             p->layers[i].geom->draw(&f, cc_built_ld(&b, i, q), &p->layers[i]);
@@ -384,12 +403,12 @@ CcImage *cc_plot_render(const cc_plot_impl *p, int width, int height, double dpi
         cc_draw_rect_el(cv, &border, lw, panel);
         if (ax[q]) {
             cc_draw_line_el(cv, &r.axis_line_x, lw, panel.x0, panel.y1, panel.x1, panel.y1);
-            draw_x_axis(&ctx, &r, &b.xb[sx], cc_gt_cell(&g, r_xaxis[rr], c_panel[cc], r_xaxis[rr], c_panel[cc]),
+            draw_x_axis(&ctx, &r, hb[q], cc_gt_cell(&g, r_xaxis[rr], c_panel[cc], r_xaxis[rr], c_panel[cc]),
                         pt, lw, ndx, gx->set_ && gx->check_overlap);
         }
         if (ay[q]) {
             cc_draw_line_el(cv, &r.axis_line_y, lw, panel.x0, panel.y0, panel.x0, panel.y1);
-            draw_y_axis(&ctx, &r, &b.yb[sy], cc_gt_cell(&g, r_panel[rr], c_yaxis[cc], r_panel[rr], c_yaxis[cc]),
+            draw_y_axis(&ctx, &r, vb[q], cc_gt_cell(&g, r_panel[rr], c_yaxis[cc], r_panel[rr], c_yaxis[cc]),
                         pt, lw, ndy, gy->set_ && gy->check_overlap);
         }
         /* strips */

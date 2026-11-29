@@ -50,6 +50,21 @@ static inline void cc_geom_point_px(const cc_draw_ctx *c, int shape, double x, d
     cc_canvas_restore(c->cv);
 }
 
+/* Text and labels anchored at device (x, y) in the geom's frame: in a
+ * flipped frame the reflection is undone around the anchor, so glyphs stay
+ * upright. Pair every begin with an end. */
+static inline void cc_geom_upright_begin(const cc_draw_ctx *c, double x, double y)
+{
+    if (!c->flip) return;
+    cc_canvas_save(c->cv);
+    cc_canvas_transform(c->cv, (cc_affine){ 0, -1, -1, 0, x + y, x + y });
+}
+
+static inline void cc_geom_upright_end(const cc_draw_ctx *c)
+{
+    if (c->flip) cc_canvas_restore(c->cv);
+}
+
 /* ggplot2 unit constants: .pt (points per mm) and .stroke (lwd per mm). */
 #define CC_PT (72.27 / 25.4)
 #define CC_STROKE (96 / 25.4)

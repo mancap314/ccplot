@@ -589,6 +589,30 @@ static void test_date_scales(void)
     ccplot_clear_error();
 }
 
+static void test_coord_flip(void)
+{
+    ccplot_clear_error();
+    golden_plot("coord_flip_boxplot",
+                ccplot(mpg, aes("class", "hwy"))->geom_boxplot()->coord_flip()->render(460, 320));
+    /* text stays upright; counts at the bar ends */
+    golden_plot("coord_flip_bar_text",
+                ccplot(mpg, aes("class"))
+                    ->geom_bar(.fill = "grey60")
+                    ->geom_text(aes(.label = "after_stat(count)"), .stat = "count", .hjust = -0.2)
+                    ->coord_flip()
+                    ->render(460, 320));
+    /* point shapes stay upright; labs(x) titles the vertical axis; ylim */
+    golden_plot("coord_flip_points",
+                ccplot(mtcars, aes("wt", "mpg", .shape = "factor(cyl)"))
+                    ->geom_point(.size = 3)
+                    ->labs(.x = "Weight")
+                    ->coord_flip(.ylim = { 10, 30 })
+                    ->render(440, 320));
+    /* a horizontal layer turned back upright */
+    golden_plot("coord_flip_horizontal_layer",
+                ccplot(mpg, aes("hwy", "class"))->geom_boxplot()->coord_flip()->render(460, 320));
+}
+
 static void test_geom_reference_lines(void)
 {
     ccplot_clear_error();
@@ -1274,6 +1298,7 @@ TEST_MAIN(TEST_CASE(test_geom_point),
           TEST_CASE(test_scale_viridis),
           TEST_CASE(test_label_fn),
           TEST_CASE(test_date_scales),
+          TEST_CASE(test_coord_flip),
           TEST_CASE(test_geom_area),
           TEST_CASE(test_geom_histogram),
           TEST_CASE(test_geom_col_bar),

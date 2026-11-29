@@ -63,8 +63,10 @@ static void draw_text(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer *l
         double size = cc_geom_size(d, l, i);
         if (!(size > 0)) continue;
         cc_rgba col = cc_with_alpha(cc_geom_colour(d, l, i), cc_geom_alpha(d, l, i));
-        cc_canvas_text(c->cv, c->fs, face, cc_pt_px(c, size * CC_PT), lineheight, s,
-                       cc_map_x(c, x[i]), cc_map_y(c, y[i]), hjust, vjust, angle, col);
+        double ax = cc_map_x(c, x[i]), ay = cc_map_y(c, y[i]);
+        cc_geom_upright_begin(c, ax, ay);
+        cc_canvas_text(c->cv, c->fs, face, cc_pt_px(c, size * CC_PT), lineheight, s, ax, ay, hjust, vjust, angle, col);
+        cc_geom_upright_end(c);
     }
 }
 
@@ -129,6 +131,7 @@ static void draw_label_box(const cc_draw_ctx *c, const label_style *st, const ch
     double bx = -st->hjust * w;
     double by = -((1 - st->vjust) * desc - st->vjust * h) - h;
 
+    cc_geom_upright_begin(c, x, y);
     cc_canvas_save(c->cv);
     cc_canvas_translate(c->cv, x, y);
     if (st->angle != 0) cc_canvas_rotate_deg(c->cv, st->angle);
@@ -146,6 +149,7 @@ static void draw_label_box(const cc_draw_ctx *c, const label_style *st, const ch
     cc_canvas_text(c->cv, c->fs, st->face, size, st->lineheight, s, bx + pad + st->hjust * m.width,
                    by + h - pbot - desc, st->hjust, 0, 0, st->text);
     cc_canvas_restore(c->cv);
+    cc_geom_upright_end(c);
 }
 
 static double or_default(double v, double def) { return v == v ? v : def; }

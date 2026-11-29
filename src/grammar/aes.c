@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #include "grammar/aes.h"
+#include "grammar/expr.h"
+#include "data/frame.h"
 
 #include <stddef.h>
 #include <stdlib.h>
@@ -145,32 +147,101 @@ static int closes(const char *s)
     return *skip_ws(s + 1) == 0;
 }
 
+/* Replaces after_stat(x) / stat(x) calls by x (after_scale too when
+ * `scale`); counts the after_stat ones. */
+static void strip_stage(cc_expr *e, int scale, int *nstat)
+{
+    for (int i = 0; i < e->nargs; i++) {
+        cc_expr *a = e->args[i];
+        int stat = a->kind == CC_EX_CALL && a->nargs == 1 && !a->argnames[0] &&
+                   (!strcmp(a->str, "after_stat") || !strcmp(a->str, "stat"));
+        int scl = scale && a->kind == CC_EX_CALL && a->nargs == 1 && !strcmp(a->str, "after_scale");
+        if (stat || scl) {
+            if (stat) (*nstat)++;
+            e->args[i] = a->args[0];
+            a->nargs = 0; /* the argument moved up */
+            cc_expr_free(a);
+            i--;
+            continue;
+        }
+        strip_stage(a, scale, nstat);
+    }
+}
+
+/* ..name.. somewhere in the text (outside strings) */
+static int has_dots(const char *s)
+{
+    char q = 0;
+    for (const char *c = s; *c; c++) {
+        if (q) {
+            if (*c == '\\' && c[1]) c++;
+            else if (*c == q) q = 0;
+            continue;
+        }
+        if (*c == '"' || *c == '\'' || *c == '`') {
+            q = *c;
+            continue;
+        }
+        if (c[0] == '.' && c[1] == '.' && (c == s || !(isalnum((unsigned char)c[-1]) || c[-1] == '_' || c[-1] == '.')) &&
+            (isalpha((unsigned char)c[2]) || c[2] == '_')) {
+            const char *d = c + 2;
+            while (isalnum((unsigned char)*d) || *d == '_' || *d == '.') d++;
+            if (d - c > 4 && d[-1] == '.' && d[-2] == '.') return 1;
+        }
+    }
+    return 0;
+}
+
+/* The expression with the after_stat() wrappers removed, wrapped in a
+ * dummy call so that the top level can be replaced too. */
+static cc_expr *parse_stripped(const char *expr, int scale, int *nstat)
+{
+    cc_expr *e;
+    char err[8];
+    if (cc_expr_parse(expr, &e, err, sizeof err)) return NULL;
+    cc_expr *box = calloc(1, sizeof *box);
+    cc_expr **args = malloc(sizeof *args);
+    char **names = calloc(1, sizeof *names);
+    if (!box || !args || !names) {
+        free(box), free(args), free(names);
+        cc_expr_free(e);
+        return NULL;
+    }
+    box->kind = CC_EX_CALL;
+    box->nargs = 1, box->args = args, box->argnames = names;
+    args[0] = e;
+    *nstat = 0;
+    strip_stage(box, scale, nstat);
+    return box;
+}
+
+void cc_aes_label(const char *expr, cc_aes_id a, const CcDataFrame *df, char *out, size_t size)
+{
+    if (expr && df && cc_df_find(df, expr) >= 0) {
+        snprintf(out, size, "%s", expr);
+        return;
+    }
+    int nstat;
+    cc_expr *box = expr ? parse_stripped(expr, 1, &nstat) : NULL;
+    if (!box) { /* not an expression: as written */
+        snprintf(out, size, "%s", expr ? expr : cc_aes_name(a));
+        return;
+    }
+    const cc_expr *e = box->args[0];
+    if (e->kind == CC_EX_NUM || e->kind == CC_EX_STR || e->kind == CC_EX_BOOL || e->kind == CC_EX_NA ||
+        e->kind == CC_EX_NULL)
+        snprintf(out, size, "%s", cc_aes_name(a)); /* a constant */
+    else
+        cc_expr_deparse(e, out, size);
+    cc_expr_free(box);
+}
+
 int cc_stage_parse(const char *expr, cc_stage *st, char *err, size_t errsz)
 {
     memset(st, 0, sizeof *st);
     st->alpha = NAN;
     if (!expr) return 0;
     const char *s = skip_ws(expr), *a;
-    /* ..name.. (ggplot2 < 3.3) */
-    size_t len = strlen(s);
-    while (len > 0 && (s[len - 1] == ' ' || s[len - 1] == '\t')) len--;
-    if (len > 4 && strncmp(s, "..", 2) == 0 && strncmp(s + len - 2, "..", 2) == 0) {
-        size_t n = len - 4;
-        if (n >= sizeof st->var) goto bad_stat;
-        memcpy(st->var, s + 2, n);
-        st->var[n] = 0;
-        for (size_t i = 0; i < n; i++)
-            if (!(isalnum((unsigned char)st->var[i]) || st->var[i] == '_')) goto bad_stat;
-        st->kind = CC_STAGE_AFTER_STAT;
-        return 0;
-    }
-    if ((a = call_open(s, "after_stat")) || (a = call_open(s, "stat"))) {
-        a = skip_ws(a);
-        size_t n = ident(a, st->var, sizeof st->var);
-        if (!n || !closes(a + n)) goto bad_stat;
-        st->kind = CC_STAGE_AFTER_STAT;
-        return 0;
-    }
     if ((a = call_open(s, "after_scale"))) {
         char name[32];
         const char *in = call_open(a, "alpha");
@@ -194,10 +265,22 @@ int cc_stage_parse(const char *expr, cc_stage *st, char *err, size_t errsz)
         st->kind = CC_STAGE_AFTER_SCALE;
         return 0;
     }
+    /* after_stat() anywhere, or ..name.. (ggplot2 < 3.3): computed; the
+     * parser reads ..name.. as name */
+    if (strstr(s, "stat(") || has_dots(s)) {
+        int nstat;
+        cc_expr *box = parse_stripped(s, 0, &nstat);
+        if (box && (nstat > 0 || has_dots(s))) {
+            st->kind = CC_STAGE_AFTER_STAT;
+            if (cc_expr_deparse(box->args[0], st->expr, sizeof st->expr) >= sizeof st->expr) {
+                cc_expr_free(box);
+                snprintf(err, errsz, "after_stat(): the expression is too long");
+                return -1;
+            }
+        }
+        cc_expr_free(box);
+    }
     return 0;
-bad_stat:
-    snprintf(err, errsz, "after_stat() takes the name of a computed variable for now, e.g. after_stat(count)");
-    return -1;
 bad_scale:
     snprintf(err, errsz, "after_scale() supports colour, fill or alpha(colour|fill, value) for now");
     return -1;

@@ -371,6 +371,16 @@ static void test_functions_factor(void)
     check_disc(df, "paste0('n=', seq_along(x))", "n=1,n=2,n=3,n=4,n=5");
     check_disc(df, "is.na(x) | is.na(s)", "FALSE,FALSE,FALSE,TRUE,FALSE | FALSE TRUE");
     df_free(df);
+
+    /* factor() of a factor drops unused levels (no special case any more) */
+    DataFrame *g = df_new()
+                       ->col_f("f", (const char *[]){ "z", "x", "z" }, 3,
+                               .levels = (const char *[]){ "z", "y", "x" }, .nlevels = 3)
+                       ->$$;
+    check_disc(g, "factor(f)", "z,x,z | z x");
+    check_disc(g, " factor( f ) ", "z,x,z | z x");
+    check_disc(g, "f", "z,x,z | z y x");
+    df_free(g);
 }
 
 static void check_levels(const cc_vec *v, const char *const *want, int n)

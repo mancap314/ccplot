@@ -28,7 +28,7 @@ typedef struct {
     cc_scale np[CC_NP_COUNT];     /* non-position scales (kind NONE if unused) */
     const char *title[CC_A_COUNT];/* default titles (borrowed strings) */
     int *flipped;                 /* per layer: data in the geom's frame (horizontal) */
-    char stage_title[CC_A_COUNT][32]; /* titles of after_stat() mappings */
+    char stage_title[CC_A_COUNT][128]; /* default titles (make_labels()) */
 } cc_built;
 
 static inline cc_ldata *cc_built_ld(const cc_built *b, int layer, int panel)

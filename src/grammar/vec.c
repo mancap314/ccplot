@@ -246,30 +246,23 @@ static int df_lookup(void *ctx, const char *name, cc_vec *out)
 int cc_eval_aes(const CcDataFrame *df, const char *expr, cc_vec *out, char *err, size_t errsz)
 {
     memset(out, 0, sizeof *out);
-    char e[256], name[256];
+    char e[256];
     trimmed(expr, strlen(expr), e, sizeof e);
-    int as_factor = 0;
-    size_t el = strlen(e);
-    if (strncmp(e, "factor(", 7) == 0 && el > 8 && e[el - 1] == ')') {
-        as_factor = 1;
-        trimmed(e + 7, el - 8, name, sizeof name);
-    } else {
-        memcpy(name, e, el + 1);
-    }
     if (!df) {
         snprintf(err, errsz, "\"%s\": the layer has no data", e);
         return -1;
     }
-    int j = cc_df_find(df, name);
+    int j = cc_df_find(df, e);
     if (j < 0) {
-        /* anything but a column (or factor of one): an expression */
+        /* anything but a column name (as written, even if not syntactic in
+         * R): an expression */
         cc_expr *x;
         if (cc_expr_parse(expr, &x, err, errsz)) return -1;
         int rc = cc_expr_eval(x, cc_df_nrow(df), df_lookup, (void *)df, out, err, errsz);
         cc_expr_free(x);
         return rc;
     }
-    if (column_vec(df, j, as_factor, out)) {
+    if (column_vec(df, j, 0, out)) {
         snprintf(err, errsz, "out of memory evaluating \"%s\"", e);
         return -1;
     }

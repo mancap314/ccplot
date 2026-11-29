@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "grammar/build.h"
+#include "grammar/expr.h"
 #include "geom/geom.h"
 
 #include <math.h>
@@ -202,6 +203,34 @@ static void censor_positions(const cc_plot_impl *p, const cc_built *b, int in_fr
 
 /* after_stat() mappings of layer i, panel d: computed variables (or
  * computed aesthetics) copied into the mapped aesthetics. */
+/* after_stat() variables: the stat's computed columns, then the
+ * aesthetics by name (in the layer's own orientation). */
+typedef struct {
+    const cc_ldata *d;
+    int flipped;
+    char missing[64]; /* the first unknown name ("" when none) */
+} stat_vars;
+
+static int stat_lookup(void *ctx, const char *name, cc_vec *out)
+{
+    stat_vars *sv = ctx;
+    const double *src = cc_ldata_extra(sv->d, name);
+    if (!src)
+        for (int s = 0; s < CC_A_MAPPABLE && !src; s++)
+            if (strcmp(cc_aes_name((cc_aes_id)s), name) == 0) {
+                cc_aes_id t = frame_aes((cc_aes_id)s, sv->flipped);
+                if (sv->d->aes[t].kind == CC_VEC_DISC) return cc_vec_copy(out, &sv->d->aes[t]) ? -1 : 0;
+                src = cc_ldata_num(sv->d, t);
+            }
+    if (!src) {
+        if (!sv->missing[0]) snprintf(sv->missing, sizeof sv->missing, "%s", name);
+        return 1;
+    }
+    if (cc_vec_new_num(out, sv->d->n)) return -1;
+    memcpy(out->num, src, (size_t)sv->d->n * sizeof *src);
+    return 0;
+}
+
 static int map_after_stat(const cc_plot_impl *p, const cc_built *b, int i, cc_ldata *d, char *err,
                           size_t errsz)
 {
@@ -212,32 +241,41 @@ static int map_after_stat(const cc_plot_impl *p, const cc_built *b, int i, cc_ld
         cc_stage st;
         if (!expr || cc_stage_parse(expr, &st, err, errsz) || st.kind != CC_STAGE_AFTER_STAT) continue;
         if (d->n == 0) continue;
-        const double *src = cc_ldata_extra(d, st.var);
-        if (!src)
-            for (int s = 0; s < CC_A_MAPPABLE && !src; s++)
-                if (strcmp(cc_aes_name((cc_aes_id)s), st.var) == 0)
-                    src = cc_ldata_num(d, frame_aes((cc_aes_id)s, b->flipped[i]));
-        if (!src) {
+        cc_expr *x;
+        char e[200];
+        if (cc_expr_parse(st.expr, &x, e, sizeof e)) {
+            snprintf(err, errsz, "aes %s = \"%s\": %s", cc_aes_name((cc_aes_id)a), expr, e);
+            return -1;
+        }
+        stat_vars sv = { d, b->flipped[i], "" };
+        cc_vec res;
+        int rc = cc_expr_eval(x, d->n, stat_lookup, &sv, &res, e, sizeof e);
+        cc_expr_free(x);
+        if (rc && sv.missing[0]) {
             snprintf(err, errsz, "aes %s = \"%s\": stat_%s computes no variable \"%s\"",
-                     cc_aes_name((cc_aes_id)a), expr, l->stat->name, st.var);
+                     cc_aes_name((cc_aes_id)a), expr, l->stat->name, sv.missing);
+            return -1;
+        }
+        if (rc) {
+            snprintf(err, errsz, "aes %s = \"%s\": %s", cc_aes_name((cc_aes_id)a), expr, e);
             return -1;
         }
         cc_aes_id t = frame_aes((cc_aes_id)a, b->flipped[i]);
-        double *tmp = malloc((size_t)d->n * sizeof *tmp);
-        if (!tmp) {
-            snprintf(err, errsz, "out of memory building the plot");
-            return -1;
+        if (res.kind != CC_VEC_NUM) { /* a discrete result replaces the aesthetic as is */
+            cc_vec_free(&d->aes[t]);
+            d->aes[t] = res;
+            continue;
         }
-        memcpy(tmp, src, (size_t)d->n * sizeof *tmp);
         double *v = cc_ldata_set_num(d, t);
         if (!v) {
-            free(tmp);
+            cc_vec_free(&res);
             snprintf(err, errsz, "out of memory building the plot");
             return -1;
         }
+        d->aes[t].time_kind = res.time_kind;
         cc_trans tr = stat_trans(p, b, i, t);
-        for (int r = 0; r < d->n; r++) v[r] = cc_trans_apply(tr, tmp[r]);
-        free(tmp);
+        for (int r = 0; r < d->n; r++) v[r] = cc_trans_apply(tr, res.num[r]);
+        cc_vec_free(&res);
     }
     return 0;
 }
@@ -463,11 +501,10 @@ int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
             if (b->title[a] || !cc_aes_get(&m, (cc_aes_id)a)) continue;
             cc_stage st;
             if (cc_stage_parse(cc_aes_get(&m, (cc_aes_id)a), &st, e, sizeof e) == 0 &&
-                st.kind == CC_STAGE_AFTER_STAT) { /* titled by the variable, as make_labels() */
-                snprintf(b->stage_title[a], sizeof b->stage_title[a], "%s", st.var);
+                st.kind != CC_STAGE_AFTER_SCALE) { /* make_labels() */
+                cc_aes_label(cc_aes_get(&m, (cc_aes_id)a), (cc_aes_id)a, l->data ? l->data : p->data,
+                             b->stage_title[a], sizeof b->stage_title[a]);
                 b->title[a] = b->stage_title[a];
-            } else if (st.kind == CC_STAGE_START) {
-                b->title[a] = cc_aes_get(&m, (cc_aes_id)a);
             }
         }
     }

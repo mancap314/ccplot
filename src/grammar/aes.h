@@ -39,23 +39,29 @@ void cc_aes_free(CcAes *a);
 CcAes cc_aes_merge(const CcAes *plot, const CcAes *layer, int inherit);
 
 /*
- * Staged mappings (ggplot2's after_stat() / after_scale()), in their
- * minimal form until expressions arrive:
- *   after_stat(name), stat(name), ..name..   a variable computed by the stat
+ * Staged mappings (ggplot2's after_stat() / after_scale()):
+ *   after_stat(expr), stat(expr), or any expression using after_stat() or
+ *   ..name..: evaluated on the variables the stat computes, e.g.
+ *   after_stat(count / max(count)) or ..density.. * 100
  *   after_scale(aes), after_scale(alpha(aes, a))  another aesthetic's scaled
  *                                                 colour, optionally with alpha
  */
 typedef enum { CC_STAGE_START, CC_STAGE_AFTER_STAT, CC_STAGE_AFTER_SCALE } cc_stage_kind;
 typedef struct {
     cc_stage_kind kind;
-    char var[32];   /* after_stat: the computed variable */
+    char expr[256]; /* after_stat: the expression, after_stat() removed */
     cc_aes_id src;  /* after_scale: CC_A_COLOUR or CC_A_FILL */
     double alpha;   /* after_scale: NaN = keep */
 } cc_stage;
 
-/* Classifies a mapping string. 0, or -1 with `err` set for an after_*()
- * form outside the supported subset. */
+/* Classifies a mapping string. 0, or -1 with `err` set for an
+ * after_scale() form outside the supported subset. */
 int cc_stage_parse(const char *expr, cc_stage *st, char *err, size_t errsz);
+
+/* The default axis or legend title of a mapping (ggplot2's make_labels()):
+ * after_stat() / after_scale() and ..dots.. removed, then deparsed; the
+ * aesthetic's name for a constant; a column name of `df` as written. */
+void cc_aes_label(const char *expr, cc_aes_id a, const CcDataFrame *df, char *out, size_t size);
 
 /* True for the x-like / y-like position aesthetics. */
 int cc_aes_is_x(cc_aes_id id);

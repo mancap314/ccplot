@@ -760,6 +760,18 @@ static void test_aes_expressions(void)
     /* functions: binned x, transformed y */
     golden_plot("aes_expr_cut_width",
                 ccplot(mpg, aes("cut_width(displ, 1)", "log(hwy)"))->geom_boxplot()->render(480, 360));
+    /* string literals: constant discrete mappings titled by the aesthetic;
+     * after_stat() expressions */
+    golden_plot("aes_expr_literal",
+                ccplot(mpg, aes("displ", "hwy"))
+                    ->geom_point(aes(.colour = "'points'"))
+                    ->geom_smooth(aes(.colour = "\"lm fit\""), .method = "lm")
+                    ->render(480, 360));
+    golden_plot("aes_expr_after_stat",
+                ccplot(mpg, aes("hwy"))
+                    ->geom_histogram(aes(.y = "after_stat(count / max(count))", .fill = "after_stat(count > 20)"),
+                                     .binwidth = 2)
+                    ->render(480, 360));
 }
 
 static void test_geom_reference_lines(void)

@@ -113,37 +113,69 @@ static void test_stage_parse(void)
     char err[160];
     CHECK(cc_stage_parse("hwy", &st, err, sizeof err) == 0 && st.kind == CC_STAGE_START);
     CHECK(cc_stage_parse("factor(cyl)", &st, err, sizeof err) == 0 && st.kind == CC_STAGE_START);
+    CHECK(cc_stage_parse("'stat(x)'", &st, err, sizeof err) == 0 && st.kind == CC_STAGE_START);
     CHECK(cc_stage_parse("after_stat(count)", &st, err, sizeof err) == 0);
     CHECK(st.kind == CC_STAGE_AFTER_STAT);
-    CHECK_STR_EQ(st.var, "count");
+    CHECK_STR_EQ(st.expr, "count");
     CHECK(cc_stage_parse(" after_stat( density ) ", &st, err, sizeof err) == 0);
-    CHECK_STR_EQ(st.var, "density");
+    CHECK_STR_EQ(st.expr, "density");
     CHECK(cc_stage_parse("stat(level)", &st, err, sizeof err) == 0 && st.kind == CC_STAGE_AFTER_STAT);
-    CHECK_STR_EQ(st.var, "level");
+    CHECK_STR_EQ(st.expr, "level");
     CHECK(cc_stage_parse("..prop..", &st, err, sizeof err) == 0 && st.kind == CC_STAGE_AFTER_STAT);
-    CHECK_STR_EQ(st.var, "prop");
+    CHECK_STR_EQ(st.expr, "prop");
+    /* expressions: inside after_stat(), around it, with ..dots.. */
+    CHECK(cc_stage_parse("after_stat(count / max(count))", &st, err, sizeof err) == 0);
+    CHECK(st.kind == CC_STAGE_AFTER_STAT);
+    CHECK_STR_EQ(st.expr, "count/max(count)");
+    CHECK(cc_stage_parse("100 * after_stat(prop)", &st, err, sizeof err) == 0 && st.kind == CC_STAGE_AFTER_STAT);
+    CHECK_STR_EQ(st.expr, "100 * prop");
+    CHECK(cc_stage_parse("..count../sum(..count..)", &st, err, sizeof err) == 0);
+    CHECK(st.kind == CC_STAGE_AFTER_STAT);
+    CHECK_STR_EQ(st.expr, "count/sum(count)");
     CHECK(cc_stage_parse("after_scale(colour)", &st, err, sizeof err) == 0);
     CHECK(st.kind == CC_STAGE_AFTER_SCALE && st.src == CC_A_COLOUR && st.alpha != st.alpha);
     CHECK(cc_stage_parse("after_scale(alpha(fill, 0.4))", &st, err, sizeof err) == 0);
     CHECK(st.kind == CC_STAGE_AFTER_SCALE && st.src == CC_A_FILL);
     CHECK_NEAR(st.alpha, 0.4, 0);
     CHECK(cc_stage_parse("after_scale(alpha(color,.5))", &st, err, sizeof err) == 0 && st.src == CC_A_COLOUR);
-    /* outside the subset */
-    CHECK(cc_stage_parse("after_stat(count / max(count))", &st, err, sizeof err) == -1);
-    CHECK(strstr(err, "after_stat() takes the name of a computed variable") != NULL);
+    /* outside the after_scale() subset */
     CHECK(cc_stage_parse("after_scale(alpha(size, 2))", &st, err, sizeof err) == -1);
     CHECK(cc_stage_parse("after_scale(fill", &st, err, sizeof err) == -1);
     CHECK(strstr(err, "after_scale() supports") != NULL);
 
-    /* in a plot: an unknown computed variable, a bad form */
+    /* titles: make_labels() */
+    char t[64];
+    cc_aes_label("after_stat(count / max(count))", CC_A_Y, NULL, t, sizeof t);
+    CHECK_STR_EQ(t, "count/max(count)");
+    cc_aes_label("..density..", CC_A_Y, NULL, t, sizeof t);
+    CHECK_STR_EQ(t, "density");
+    cc_aes_label("displ*2", CC_A_X, NULL, t, sizeof t);
+    CHECK_STR_EQ(t, "displ * 2");
+    cc_aes_label("'fixed'", CC_A_COLOUR, NULL, t, sizeof t);
+    CHECK_STR_EQ(t, "colour");
+    cc_aes_label("3", CC_A_SIZE, NULL, t, sizeof t);
+    CHECK_STR_EQ(t, "size");
+    cc_aes_label("my col", CC_A_X, NULL, t, sizeof t); /* not an expression: as written */
+    CHECK_STR_EQ(t, "my col");
+    DataFrame *df = df_new()->col_d("a-b", (double[]){ 1 }, 1)->$$;
+    cc_aes_label("a-b", CC_A_X, df, t, sizeof t); /* a column, as written */
+    CHECK_STR_EQ(t, "a-b");
+    cc_aes_label("a-b", CC_A_X, NULL, t, sizeof t);
+    CHECK_STR_EQ(t, "a - b");
+    df_free(df);
+
+    /* in a plot: an unknown computed variable, a bad expression */
     Image *img = ccplot(mpg, aes("hwy", .y = "after_stat(dens)"))->geom_histogram()->render(200, 150);
     CHECK(img == NULL);
     CHECK(strstr(ccplot_last_error(), "stat_bin computes no variable \"dens\"") != NULL);
     ccplot_clear_error();
-    img = ccplot(mpg, aes("hwy", .y = "after_stat(1 + count)"))->geom_histogram()->render(200, 150);
+    img = ccplot(mpg, aes("hwy", .y = "after_stat(count + 'a')"))->geom_histogram()->render(200, 150);
     CHECK(img == NULL);
-    CHECK(strstr(ccplot_last_error(), "aes y = \"after_stat(1 + count)\"") != NULL);
+    CHECK(strstr(ccplot_last_error(), "aes y = \"after_stat(count + 'a')\": non-numeric argument") != NULL);
     ccplot_clear_error();
+    img = ccplot(mpg, aes("hwy", .y = "after_stat(1 + count)"))->geom_histogram()->render(200, 150);
+    CHECK(img != NULL);
+    image_free(img);
 }
 
 TEST_MAIN(TEST_CASE(test_stage_parse),

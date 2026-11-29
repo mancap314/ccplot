@@ -786,9 +786,45 @@ typedef struct {
 } CcGuideAxis;
 #define guide_axis(...)                                                        \
     ((CcGuideAxis){ .angle = CC_NA, .n_dodge = CC_NA, .set_ = 1, ._cc = 0, __VA_ARGS__ })
+/*
+ * Legend guides (ggplot2's guide_legend(), guide_colourbar(),
+ * guide_coloursteps(), guide_none()), set with guides() per aesthetic:
+ *   ->guides(.colour = guide_legend(.ncol = 2, .reverse = 1, .title = "Class"))
+ *   ->guides(.fill = guide_colourbar(.reverse = 1), .size = guide_none())
+ *   ->guides(.shape = guide_legend(.order = 1), .colour = guide_legend(.order = 2))
+ * title: replaces the legend title (it wins over labs() and the scale name).
+ * nrow, ncol: the key grid (default: one column, or rows of 5 when
+ *        horizontal); byrow: fill rows first (default: columns).
+ * reverse: keys (or the bar) in reverse order.
+ * order: legends with order 1, 2, ... come first, in that order.
+ * guide_legend() on a continuous colour scale shows keys instead of a bar.
+ * guides() wins over a scale's .guide.
+ */
+typedef struct {
+    const char *type_; /* private: set by the guide_*() macros */
+    const char *title;
+    double nrow, ncol, order;
+    int byrow, reverse;
+    int _cc;
+} CcGuide;
+#define guide_legend(...)                                                      \
+    ((CcGuide){ .type_ = "legend", .nrow = CC_NA, .ncol = CC_NA, .order = CC_NA, \
+                ._cc = 0, __VA_ARGS__ })
+#define guide_colourbar(...)                                                   \
+    ((CcGuide){ .type_ = "colourbar", .nrow = CC_NA, .ncol = CC_NA,            \
+                .order = CC_NA, ._cc = 0, __VA_ARGS__ })
+#define guide_colorbar(...) guide_colourbar(__VA_ARGS__)
+#define guide_coloursteps(...)                                                 \
+    ((CcGuide){ .type_ = "coloursteps", .nrow = CC_NA, .ncol = CC_NA,          \
+                .order = CC_NA, ._cc = 0, __VA_ARGS__ })
+#define guide_colorsteps(...) guide_coloursteps(__VA_ARGS__)
+#define guide_none()                                                           \
+    ((CcGuide){ .type_ = "none", .nrow = CC_NA, .ncol = CC_NA, .order = CC_NA })
+
 typedef struct {
     int _cc;
     CcGuideAxis x, y;
+    CcGuide colour, color, fill, size, shape, alpha, linetype, linewidth;
 } CcGuidesArgs;
 
 /*

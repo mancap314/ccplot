@@ -812,6 +812,51 @@ static void test_annotate(void)
     ccplot_clear_error();
 }
 
+static void test_legend_guides(void)
+{
+    ccplot_clear_error();
+    /* a horizontal legend wraps into rows of 5, filled by column */
+    golden_plot("guides_bottom_default",
+                ccplot(mpg, aes("displ", "hwy", .colour = "class"))
+                    ->geom_point()
+                    ->theme(.legend_position = "bottom")
+                    ->render(480, 360));
+    golden_plot("guides_ncol_reverse",
+                ccplot(mpg, aes("displ", "hwy", .colour = "class"))
+                    ->geom_point()
+                    ->guides(.colour = guide_legend(.ncol = 2, .reverse = 1, .title = "Class"))
+                    ->render(480, 360));
+    golden_plot("guides_nrow_byrow",
+                ccplot(mpg, aes("displ", "hwy", .colour = "class"))
+                    ->geom_point()
+                    ->guides(.colour = guide_legend(.nrow = 3, .byrow = 1))
+                    ->theme(.legend_position = "bottom")
+                    ->render(480, 360));
+    /* legend keys for a continuous colour; order; guide_none() */
+    golden_plot("guides_order_legend",
+                ccplot(mpg, aes("displ", "hwy", .colour = "cty", .size = "cyl", .shape = "drv"))
+                    ->geom_point()
+                    ->guides(.colour = guide_legend(.order = 2), .shape = guide_legend(.order = 1),
+                             .size = guide_none())
+                    ->render(480, 360));
+    golden_plot("guides_colourbar_reverse",
+                ccplot(mpg, aes("displ", "hwy", .colour = "cty"))
+                    ->geom_point()
+                    ->guides(.colour = guide_colourbar(.reverse = 1, .title = "City"))
+                    ->render(480, 360));
+    Image *bad = ccplot(mpg, aes("displ", "hwy", .size = "cty"))
+                     ->geom_point()
+                     ->guides(.size = guide_colourbar())
+                     ->render(100, 100);
+    CHECK(bad == NULL);
+    CHECK(strstr(ccplot_last_error(), "guides(): size: guide_colourbar() is for colour and fill") != NULL);
+    ccplot_clear_error();
+    bad = ccplot(mpg, aes("displ", "hwy"))->geom_point()->guides(.colour = guide_legend(.nrow = 0))->render(100, 100);
+    CHECK(bad == NULL);
+    CHECK(strstr(ccplot_last_error(), "nrow and ncol must be at least 1") != NULL);
+    ccplot_clear_error();
+}
+
 static void test_geom_reference_lines(void)
 {
     ccplot_clear_error();
@@ -1504,6 +1549,7 @@ TEST_MAIN(TEST_CASE(test_geom_point),
           TEST_CASE(test_coord_radial),
           TEST_CASE(test_aes_expressions),
           TEST_CASE(test_annotate),
+          TEST_CASE(test_legend_guides),
           TEST_CASE(test_geom_area),
           TEST_CASE(test_geom_histogram),
           TEST_CASE(test_geom_col_bar),

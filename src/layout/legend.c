@@ -105,6 +105,53 @@ static int cont_breaks(const cc_scale *s, double *pos, char (*lab)[CC_LABEL_MAX]
     return m;
 }
 
+/* guide_*(reverse = TRUE): keys in reverse order; a colour bar upside
+ * down */
+static void reverse_keys(cc_legend *lg)
+{
+    for (int i = 0, j = lg->nkeys - 1; i < j; i++, j--) {
+        char t[CC_LABEL_MAX];
+        memcpy(t, lg->label[i], sizeof t);
+        memcpy(lg->label[i], lg->label[j], sizeof t);
+        memcpy(lg->label[j], t, sizeof t);
+#define SWAP_(arr, T)                                                                              \
+    do {                                                                                           \
+        T tmp_ = lg->arr[i];                                                                       \
+        lg->arr[i] = lg->arr[j];                                                                   \
+        lg->arr[j] = tmp_;                                                                         \
+    } while (0)
+        SWAP_(level, int);
+        SWAP_(colour, cc_rgba);
+        SWAP_(fill, cc_rgba);
+        SWAP_(size, double);
+        SWAP_(alpha, double);
+        SWAP_(shape, double);
+        SWAP_(linewidth, double);
+        SWAP_(linetype, const char *);
+        SWAP_(bar_frac, double);
+#undef SWAP_
+    }
+    if (lg->colourbar) {
+        lg->reverse = 1;
+        for (int j = 0; j < lg->nkeys; j++) lg->bar_frac[j] = 1 - lg->bar_frac[j];
+    }
+}
+
+void cc_legends_order(cc_legend *lg, int n)
+{
+    /* insertion sort: stable; order 0 / NA count as 99 (ggplot2) */
+    for (int i = 1; i < n; i++) {
+        cc_legend t = lg[i];
+        double ot = t.order > 0 ? t.order : 99;
+        int j = i - 1;
+        while (j >= 0 && (lg[j].order > 0 ? lg[j].order : 99) > ot) {
+            lg[j + 1] = lg[j];
+            j--;
+        }
+        lg[j + 1] = t;
+    }
+}
+
 int cc_legends_build(const cc_plot_impl *p, const cc_built *b, cc_legend *out, int max)
 {
     int n = 0;
@@ -113,16 +160,26 @@ int cc_legends_build(const cc_plot_impl *p, const cc_built *b, cc_legend *out, i
         cc_aes_id a = CC_NP_AES[k];
         if (s->kind == CC_SCALE_NONE) continue;
         const cc_scale_opts *o = s->opts;
-        /* guide: identity scales have none unless asked */
-        if (o && (o->guide < 0 || (o->np_kind == CC_NP_IDENTITY && o->guide == 0))) continue;
+        /* guides() wins over the scale's guide; identity scales have none
+         * unless asked */
+        const CcGuide *gd = p->guide_np[k].type_ ? &p->guide_np[k] : NULL;
+        int want = gd ? (!strcmp(gd->type_, "none") ? -1 : !strcmp(gd->type_, "legend") ? 1 : 2)
+                      : o ? o->guide : 0;
+        if (want < 0 || (o && o->np_kind == CC_NP_IDENTITY && want == 0)) continue;
         int shown = 0;
         for (int i = 0; i < p->nlayers; i++) shown |= layer_shows(p, b, i, a);
         if (!shown) continue;
         cc_legend *lg = &out[n];
         memset(lg, 0, sizeof *lg);
-        const char *title = o && o->name ? o->name : p->aes_label[a] ? p->aes_label[a] : b->title[a];
+        const char *title = gd && gd->title ? gd->title
+                            : o && o->name  ? o->name
+                            : p->aes_label[a] ? p->aes_label[a]
+                                              : b->title[a];
         snprintf(lg->title, sizeof lg->title, "%s", title ? title : cc_aes_name(a));
         lg->has[k] = 1;
+        lg->nrow = gd ? gd->nrow : NAN, lg->ncol = gd ? gd->ncol : NAN;
+        lg->byrow = gd && gd->byrow;
+        lg->order = gd ? gd->order : NAN;
         if (s->kind == CC_SCALE_DISC) {
             /* entries: the breaks (default: every level), labelled in order */
             int nk = 0;
@@ -171,7 +228,7 @@ int cc_legends_build(const cc_plot_impl *p, const cc_built *b, cc_legend *out, i
             double pos[CC_MAX_BREAKS];
             int m = cont_breaks(s, pos, lg->label, CC_LEGEND_MAX_KEYS);
             lg->nkeys = m;
-            if ((a == CC_A_COLOUR || a == CC_A_FILL) && !(o && o->guide > 0)) {
+            if ((a == CC_A_COLOUR || a == CC_A_FILL) && want != 1) {
                 lg->colourbar = 1;
                 lg->bar_np = k;
                 for (int j = 0; j < m; j++) lg->bar_frac[j] = cc_rescale(pos[j], s->range[0], s->range[1]);
@@ -179,6 +236,7 @@ int cc_legends_build(const cc_plot_impl *p, const cc_built *b, cc_legend *out, i
                 for (int j = 0; j < m; j++) entry_value(lg, j, a, s, 0, pos[j]);
             }
         }
+        if (gd && gd->reverse) reverse_keys(lg);
         /* merge with an earlier key legend of the same title and labels */
         int merged = 0;
         for (int q = 0; q < n && !merged && !lg->colourbar; q++) {
@@ -286,6 +344,48 @@ static void measure(cc_fontset *fs, const cc_theme *t, const cc_plot_impl *p, co
     g->barh = horizontal ? ks : 5 * ks;
 }
 
+/* guide_legend's key grid (GuideLegend$setup_params): rows of 5 when
+ * horizontal, columns of 20 when vertical, unless nrow / ncol are given;
+ * filled by column unless byrow. Column widths are the widest key and
+ * label of the column, row heights the tallest key or label of the row;
+ * columns are key.spacing apart, and rows too in horizontal legends. */
+typedef struct {
+    int nr, nc;
+    int row[CC_LEGEND_MAX_KEYS], col[CC_LEGEND_MAX_KEYS];
+    double kw[CC_LEGEND_MAX_KEYS], lw[CC_LEGEND_MAX_KEYS]; /* per column */
+    double rh[CC_LEGEND_MAX_KEYS];                         /* per row */
+    double vgap, w, h;                                     /* the keys block */
+} key_grid;
+
+static void grid_layout(const cc_legend *lg, const legend_geom *g, int horizontal, key_grid *k)
+{
+    memset(k, 0, sizeof *k);
+    int n = lg->nkeys;
+    double r = lg->nrow, c = lg->ncol;
+    if (r != r && c != c) {
+        if (horizontal) r = ceil(n / 5.0);
+        else c = ceil(n / 20.0);
+    }
+    if (r != r) r = ceil(n / c);
+    if (c != c) c = ceil(n / r);
+    k->nr = r < 1 ? 1 : (int)r;
+    k->nc = c < 1 ? 1 : (int)c;
+    if (k->nr > CC_LEGEND_MAX_KEYS) k->nr = CC_LEGEND_MAX_KEYS;
+    if (k->nc > CC_LEGEND_MAX_KEYS) k->nc = CC_LEGEND_MAX_KEYS;
+    for (int j = 0; j < n; j++) {
+        int rr = lg->byrow ? j / k->nc : j % k->nr, cc = lg->byrow ? j % k->nc : j / k->nr;
+        if (rr >= k->nr) rr = k->nr - 1;
+        if (cc >= k->nc) cc = k->nc - 1;
+        k->row[j] = rr, k->col[j] = cc;
+        k->kw[cc] = fmax(k->kw[cc], g->key[j]);
+        k->lw[cc] = fmax(k->lw[cc], g->labw[j]);
+        k->rh[rr] = fmax(k->rh[rr], fmax(g->key[j], g->labh));
+    }
+    k->vgap = horizontal ? g->gap : 0;
+    for (int cc = 0; cc < k->nc; cc++) k->w += k->kw[cc] + g->gap + k->lw[cc] + (cc + 1 < k->nc ? g->gap : 0);
+    for (int rr = 0; rr < k->nr; rr++) k->h += k->rh[rr] + (rr + 1 < k->nr ? k->vgap : 0);
+}
+
 cc_size cc_legend_measure(cc_fontset *fs, const cc_theme *t, const cc_plot_impl *p,
                           const cc_built *b, const cc_legend *lg, double dpi, int horizontal)
 {
@@ -293,17 +393,15 @@ cc_size cc_legend_measure(cc_fontset *fs, const cc_theme *t, const cc_plot_impl 
     measure(fs, t, p, b, lg, dpi, horizontal, &g);
     double w = 0, h = 0, maxlab = 0;
     for (int j = 0; j < lg->nkeys; j++) maxlab = fmax(maxlab, g.labw[j]);
+    key_grid kg = { 0 };
+    if (!lg->colourbar) grid_layout(lg, &g, horizontal, &kg);
     if (!horizontal) {
         if (lg->colourbar) {
             w = g.barw + g.gap + maxlab;
             h = g.barh;
         } else {
-            double kw = 0;
-            for (int j = 0; j < lg->nkeys; j++) {
-                kw = fmax(kw, g.key[j]);
-                h += fmax(g.key[j], g.labh);
-            }
-            w = kw + g.gap + maxlab;
+            w = kg.w;
+            h = kg.h;
         }
         w = fmax(w, g.tw);
         h += g.th > 0 ? g.th + g.gap : 0;
@@ -312,10 +410,8 @@ cc_size cc_legend_measure(cc_fontset *fs, const cc_theme *t, const cc_plot_impl 
             w = g.barw;
             h = g.barh + g.gap + g.labh;
         } else {
-            for (int j = 0; j < lg->nkeys; j++) {
-                w += g.key[j] + g.gap + g.labw[j] + (j + 1 < lg->nkeys ? g.gap : 0);
-                h = fmax(h, fmax(g.key[j], g.labh));
-            }
+            w = kg.w;
+            h = kg.h;
         }
         w += g.tw > 0 ? g.tw + g.gap : 0;
         h = fmax(h, g.th);
@@ -348,7 +444,8 @@ static void draw_bar(const cc_draw_ctx *c, const cc_theme *t, const cc_built *b,
             e[nb++] = hi;
             double mid = i + 1 < nb ? 0.5 * (e[i] + e[i + 1]) : hi;
             cc_rgba col = cc_scale_value_num(s, mid).col;
-            double a = start + len * i / ns, z = start + len * (i + 1) / ns;
+            int pos = lg->reverse ? ns - 1 - i : i;
+            double a = start + len * pos / ns, z = start + len * (pos + 1) / ns;
             cc_path_reset(&r);
             if (horizontal) cc_path_rect(&r, a, y0, z - a, h);
             else cc_path_rect(&r, x0, y0 + h - (z - start), w, z - a);
@@ -361,6 +458,7 @@ static void draw_bar(const cc_draw_ctx *c, const cc_theme *t, const cc_built *b,
         double a = fmax(p0, start), z = fmin(p0 + 1, start + len);
         double mid = 0.5 * (a + z) - start;
         double f = horizontal ? mid / len : 1 - mid / len;
+        if (lg->reverse) f = 1 - f;
         int bin = (int)(f * nbin);
         if (bin > nbin - 1) bin = nbin - 1;
         if (bin < 0) bin = 0;
@@ -435,17 +533,21 @@ void cc_legend_draw(const cc_draw_ctx *c, const cc_theme *t, const cc_plot_impl 
         }
         return;
     }
-    double kw = 0;
-    for (int j = 0; j < lg->nkeys; j++) kw = fmax(kw, g.key[j]);
+    key_grid kg = { 0 };
+    grid_layout(lg, &g, horizontal, &kg);
+    double colx[CC_LEGEND_MAX_KEYS], rowy[CC_LEGEND_MAX_KEYS];
+    if (horizontal) { /* the keys block is centred beside the title */
+        double inner_h = box.y1 - g.margin[2] - (box.y0 + g.margin[0]);
+        y = box.y0 + g.margin[0] + 0.5 * (inner_h - kg.h);
+    }
+    for (int cc = 0; cc < kg.nc; cc++) colx[cc] = cc ? colx[cc - 1] + kg.kw[cc - 1] + g.gap + kg.lw[cc - 1] + g.gap : x;
+    for (int rr = 0; rr < kg.nr; rr++) rowy[rr] = rr ? rowy[rr - 1] + kg.rh[rr - 1] + kg.vgap : y;
     for (int j = 0; j < lg->nkeys; j++) {
-        double kh = g.key[j], row = fmax(kh, g.labh);
-        double kx0, ky0, kx1, ky1;
-        if (!horizontal) {
-            kx0 = x, kx1 = x + kw, ky0 = y + (row - kh) / 2, ky1 = ky0 + kh;
-        } else {
-            double inner_h = box.y1 - g.margin[2] - (box.y0 + g.margin[0]);
-            kx0 = x, kx1 = x + kh, ky0 = box.y0 + g.margin[0] + (inner_h - kh) / 2, ky1 = ky0 + kh;
-        }
+        double kh = g.key[j], row = kg.rh[kg.row[j]];
+        double kx0 = colx[kg.col[j]], ky0 = rowy[kg.row[j]] + (row - kh) / 2, ky1 = ky0 + kh;
+        /* vertical legends: the key background spans the column's widest
+         * key; horizontal ones: the key's own size */
+        double kx1 = kx0 + (horizontal ? kh : kg.kw[kg.col[j]]);
         cc_box kb = { kx0, ky0, kx1, ky1 };
         cc_draw_rect_el(c->cv, &keybg, lw, kb);
         for (int i = 0; i < p->nlayers; i++) {
@@ -469,7 +571,5 @@ void cc_legend_draw(const cc_draw_ctx *c, const cc_theme *t, const cc_plot_impl 
         double cy = 0.5 * (ky0 + ky1);
         cc_box cell = { kx1 + g.gap, cy - g.labh / 2, kx1 + g.gap + g.labw[j], cy + g.labh / 2 };
         cc_text_in_cell(c->cv, c->fs, &text, lg->label[j], g.pt, cell);
-        if (!horizontal) y += row;
-        else x = cell.x1 + g.gap;
     }
 }

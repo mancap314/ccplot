@@ -66,6 +66,9 @@ typedef struct cc_plot_impl {
     char *scale_name[2];    /* x, y; NULL = default title */
     /* axis guides (set_ = 0: default) */
     CcGuideAxis guide_x, guide_y;
+    /* legend guides per non-position aesthetic (type_ NULL: default);
+     * title owned */
+    CcGuide guide_np[7];
     /* theme (complete theme plus theme() overrides) */
     cc_theme theme;
 } cc_plot_impl;

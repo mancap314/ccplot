@@ -28,6 +28,10 @@ typedef struct {
     int bar_np;
     double bar_frac[CC_LEGEND_MAX_KEYS];
     int steps;                           /* coloursteps: equal blocks, one per bin */
+    int reverse;                         /* colour bar drawn reversed */
+    double nrow, ncol;                   /* key grid; NA: the default */
+    int byrow;
+    double order;                        /* guide order; NA or 0: unordered */
 } cc_legend;
 
 /*
@@ -37,6 +41,9 @@ typedef struct {
  * both mapped to one variable). Returns the number of legends.
  */
 int cc_legends_build(const cc_plot_impl *p, const cc_built *b, cc_legend *out, int max);
+
+/* Sorts legends by their guide's order (unordered ones last, stable). */
+void cc_legends_order(cc_legend *lg, int n);
 
 /* Size in px of one legend; horizontal = 1 for top/bottom legends. */
 cc_size cc_legend_measure(cc_fontset *fs, const cc_theme *t, const cc_plot_impl *p,

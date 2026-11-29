@@ -98,6 +98,7 @@ static void plot_destroy(CcObj *o)
         cc_scale_opts_free(&d->pos[0]);
         cc_scale_opts_free(&d->pos[1]);
         for (int k = 0; k < 7; k++) cc_scale_opts_free(&d->np[k]);
+        for (int k = 0; k < 7; k++) free((char *)d->guide_np[k].title);
         free(d);
     }
     free(p);
@@ -1230,6 +1231,38 @@ static CcPlot *impl_guides_(CcGuidesArgs a)
     if (p == &plot_sink || cc_obj_failed(&p->obj)) return p;
     if (a.x.set_) p->impl_->guide_x = a.x;
     if (a.y.set_) p->impl_->guide_y = a.y;
+    /* legend guides, in CC_NP_AES order (colour, fill, size, alpha, shape,
+     * linetype, linewidth) */
+    const CcGuide *g[7] = { a.colour.type_ ? &a.colour : &a.color, &a.fill, &a.size, &a.alpha,
+                            &a.shape,  &a.linetype, &a.linewidth };
+    static const char *const names[7] = { "colour", "fill", "size", "alpha", "shape", "linetype", "linewidth" };
+    for (int k = 0; k < 7; k++) {
+        if (!g[k]->type_) continue;
+        const CcGuide *q = g[k];
+        double n = (q->nrow == q->nrow ? q->nrow : 1) * (q->ncol == q->ncol ? q->ncol : 1);
+        if ((q->nrow == q->nrow && !(q->nrow >= 1)) || (q->ncol == q->ncol && !(q->ncol >= 1)) || !(n > 0)) {
+            cc_obj_fail(&p->obj, "guides(): %s: nrow and ncol must be at least 1", names[k]);
+            return p;
+        }
+        if ((!strcmp(q->type_, "colourbar") || !strcmp(q->type_, "coloursteps")) &&
+            (k == 2 || k == 4 || k == 5 || k == 6 || k == 3)) {
+            cc_obj_fail(&p->obj, "guides(): %s: guide_%s() is for colour and fill", names[k], q->type_);
+            return p;
+        }
+        cc_plot_impl *d = p->impl_;
+        char *t = NULL;
+        if (q->title) {
+            size_t len = strlen(q->title) + 1;
+            if (!(t = malloc(len))) {
+                cc_obj_fail(&p->obj, "guides(): out of memory");
+                return p;
+            }
+            memcpy(t, q->title, len);
+        }
+        free((char *)d->guide_np[k].title);
+        d->guide_np[k] = *q;
+        d->guide_np[k].title = t;
+    }
     return p;
 }
 

@@ -528,6 +528,7 @@ CcImage *cc_plot_render(const cc_plot_impl *p, int width, int height, double dpi
     /* --- legends ----------------------------------------------------------- */
     cc_legend legends[CC_LEGEND_MAX];
     int nleg = th->legend_position == CC_LEGEND_NONE ? 0 : cc_legends_build(p, &b, legends, CC_LEGEND_MAX);
+    cc_legends_order(legends, nleg);
     int lpos = th->legend_position;
     int horiz = lpos == CC_LEGEND_TOP || lpos == CC_LEGEND_BOTTOM;
     if (th->legend_direction) horiz = th->legend_direction == 2;

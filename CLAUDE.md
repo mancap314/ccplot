@@ -29,6 +29,8 @@ A ggplot2-style plotting library in pure C11 with a fluent interface. See
   - ticks the task and recounts the Status line;
   - refuses to commit if the latest CI run failed;
   - commits everything and pushes.
+  `CCPLOT_LOCAL=1` commits without the CI check and the push (while CI
+  cannot run); push and check CI once it is back.
   Set `CCPLOT_COAUTHOR` (for example `"Claude Opus 5.5 <noreply@anthropic.com>"`)
   to add the Co-Authored-By trailer.
 - Commits that are not a task, such as fixes or TASKS.md edits, use plain git.

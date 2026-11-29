@@ -2,7 +2,7 @@
 
 **ggplot2-style plotting in pure C11.** You build a plot with a fluent
 grammar-of-graphics interface and get back an RGBA pixel array. Show it with
-SDL3 (or any other renderer), or save it as PNG.
+SDL3 (or any other renderer), or save it as PNG, SVG or PDF.
 
 ```c
 Image *img = ccplot(mpg, aes("displ", "hwy", .colour = "class"))
@@ -14,8 +14,8 @@ Image *img = ccplot(mpg, aes("displ", "hwy", .colour = "class"))
 
 - **The ggplot2 grammar, with ggplot2's names.** Includes aesthetics, geoms,
   stats, positions, scales, legends, facets, coordinates, themes and
-  `theme()` elements. Defaults follow ggplot2 3.5: palettes, scale expansion,
-  breaks, number formatting, theme sizes and layout.
+  `theme()` elements. Defaults follow ggplot2 4.0: palettes, scale expansion,
+  breaks, number formatting, theme sizes and colours, and layout.
 - **Self-contained.** Pure C11 with no dependencies. It has its own
   anti-aliased rasterizer and stroker, and Liberation Sans is embedded. PNG
   output uses stb, which is vendored.
@@ -25,7 +25,7 @@ Image *img = ccplot(mpg, aes("displ", "hwy", .colour = "class"))
 - **Portable and reproducible.** It builds with gcc, clang and MSVC on Linux,
   macOS and Windows. CI checks the rendered output against golden images.
 
-See the **[gallery](docs/gallery/README.md)** for 17 examples, each shown next to
+See the **[gallery](docs/gallery/README.md)** for 41 examples, each shown next to
 its code and the equivalent ggplot2 call.
 
 ## Quick start

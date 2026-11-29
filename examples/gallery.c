@@ -10,6 +10,7 @@
  * Each example is a function whose body ends in `return img;`; that line is
  * left out of the page.
  */
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -197,14 +198,276 @@ static Image *custom_theme(void)
     return img;
 }
 
+static Image *violin_box(void)
+{
+    Image *img = ccplot(mpg, aes("class", "hwy"))
+                     ->geom_violin(.fill = "grey90", .scale = "width")
+                     ->geom_boxplot(.width = 0.15, .outliers = 0)
+                     ->render(640, 440);
+    return img;
+}
+
+static Image *densities(void)
+{
+    Image *img = ccplot(mpg, aes("hwy", .fill = "drv"))
+                     ->geom_density(.alpha = 0.5)
+                     ->labs(.x = "Highway mileage", .fill = "Drive")
+                     ->render(640, 440);
+    return img;
+}
+
+static Image *smooth(void)
+{
+    Image *img = ccplot(mpg, aes("displ", "hwy"))
+                     ->geom_point(.alpha = 0.5)
+                     ->geom_smooth()
+                     ->render(640, 440);
+    return img;
+}
+
+static Image *error_bars(void)
+{
+    DataFrame *df = df_new()
+                        ->col_s("treatment", (const char *[]){ "control", "low", "medium", "high" }, 4)
+                        ->col_d("mean", (double[]){ 4.1, 5.3, 6.8, 7.2 }, 4)
+                        ->col_d("se", (double[]){ 0.4, 0.5, 0.6, 0.9 }, 4)
+                        ->$$;
+    Image *img = ccplot(df, aes("factor(treatment, levels = c('control', 'low', 'medium', 'high'))", "mean"))
+                     ->geom_col(.fill = "steelblue", .width = 0.6)
+                     ->geom_errorbar(aes(.ymin = "mean - se", .ymax = "mean + se"), .width = 0.2)
+                     ->labs(.x = "Treatment", .y = "Response (mean and SE)")
+                     ->render(640, 440);
+    df_free(df);
+    return img;
+}
+
+static Image *heatmap(void)
+{
+    double x[900], y[900], z[900];
+    for (int i = 0; i < 30; i++)
+        for (int j = 0; j < 30; j++) {
+            x[i * 30 + j] = i, y[i * 30 + j] = j;
+            z[i * 30 + j] = sin(i / 4.0) * cos(j / 5.0) + i / 40.0;
+        }
+    DataFrame *df = df_new()->col_d("x", x, 900)->col_d("y", y, 900)->col_d("z", z, 900)->$$;
+    Image *img = ccplot(df, aes("x", "y", .fill = "z"))
+                     ->geom_raster()
+                     ->scale_fill_viridis_c(.option = "magma")
+                     ->coord_fixed()
+                     ->render(640, 440);
+    df_free(df);
+    return img;
+}
+
+static Image *hexbins(void)
+{
+    Image *img = ccplot(economics, aes("unemploy", "psavert"))
+                     ->geom_hex(.bins = 20)
+                     ->scale_fill_viridis_c()
+                     ->render(640, 440);
+    return img;
+}
+
+static Image *density_2d(void)
+{
+    Image *img = ccplot(mpg, aes("displ", "hwy"))
+                     ->geom_point(.alpha = 0.3)
+                     ->geom_density_2d()
+                     ->render(640, 440);
+    return img;
+}
+
+static Image *dodged_bars(void)
+{
+    Image *img = ccplot(mpg, aes("class", .fill = "drv"))
+                     ->geom_bar(.position = "dodge")
+                     ->scale_fill_brewer(.palette = "Set2")
+                     ->render(640, 440);
+    return img;
+}
+
+static Image *proportions(void)
+{
+    Image *img = ccplot(mpg, aes("class", .fill = "drv"))
+                     ->geom_bar(.position = "fill")
+                     ->scale_y_continuous(.label_fn = label_percent(), .name = "Share")
+                     ->scale_fill_viridis_d()
+                     ->render(640, 440);
+    return img;
+}
+
+static Image *jitter(void)
+{
+    Image *img = ccplot(mpg, aes("drv", "hwy", .colour = "drv"))
+                     ->geom_boxplot(.outliers = 0)
+                     ->geom_jitter(.width = 0.2, .height = 0, .alpha = 0.5)
+                     ->theme(.legend_position = "none")
+                     ->render(640, 440);
+    return img;
+}
+
+static Image *dates(void)
+{
+    Image *img = ccplot(economics, aes("date", "psavert"))
+                     ->geom_area(.fill = "lightblue", .colour = "steelblue")
+                     ->scale_x_date(.date_breaks = "10 years", .date_labels = "%Y")
+                     ->labs(.x = "", .y = "Personal savings rate (%)")
+                     ->render(640, 440);
+    return img;
+}
+
+static Image *log_scale(void)
+{
+    Image *img = ccplot(economics, aes("date", "unemploy"))
+                     ->geom_line(.colour = "firebrick")
+                     ->scale_y_log10(.label_fn = label_comma())
+                     ->labs(.y = "Unemployed (thousands, log scale)")
+                     ->render(640, 440);
+    return img;
+}
+
+static Image *diverging(void)
+{
+    Image *img = ccplot(mtcars, aes("wt", "mpg", .colour = "mpg - 20"))
+                     ->geom_point(.size = 3)
+                     ->scale_colour_gradient2(.low = "firebrick", .mid = "grey85", .high = "steelblue")
+                     ->labs(.colour = "mpg - 20")
+                     ->render(640, 440);
+    return img;
+}
+
+static Image *manual_colours(void)
+{
+    Image *img = ccplot(mpg, aes("displ", "hwy", .colour = "drv", .shape = "drv"))
+                     ->geom_point(.size = 2.5)
+                     ->scale_colour_manual(.values = cc_s("darkorange", "purple", "cyan4"),
+                                           .labels = cc_s("4wd", "front", "rear"))
+                     ->scale_shape_manual(.values = cc_s("16", "17", "15"),
+                                          .labels = cc_s("4wd", "front", "rear"))
+                     ->render(640, 440);
+    return img;
+}
+
+static Image *flipped(void)
+{
+    Image *img = ccplot(mpg, aes("class", "hwy"))
+                     ->geom_boxplot(.fill = "wheat")
+                     ->coord_flip()
+                     ->render(640, 440);
+    return img;
+}
+
+static Image *pie(void)
+{
+    DataFrame *df = df_new()
+                        ->col_s("x", (const char *[]){ "1", "1", "1", "1" }, 4)
+                        ->col_s("browser", (const char *[]){ "Alpha", "Beta", "Gamma", "Delta" }, 4)
+                        ->col_d("share", (double[]){ 45, 25, 20, 10 }, 4)
+                        ->$$;
+    Image *img = ccplot(df, aes("x", "share", .fill = "browser"))
+                     ->geom_col(.width = 1, .colour = "white")
+                     ->coord_polar(.theta = "y")
+                     ->theme_void()
+                     ->render(640, 440);
+    df_free(df);
+    return img;
+}
+
+static Image *radial(void)
+{
+    Image *img = ccplot(mpg, aes("class", .fill = "drv"))
+                     ->geom_bar()
+                     ->coord_radial(.inner_radius = 0.3)
+                     ->render(640, 440);
+    return img;
+}
+
+static Image *transformed(void)
+{
+    Image *img = ccplot(economics, aes("pce", "unemploy"))
+                     ->geom_point(.alpha = 0.4)
+                     ->geom_smooth(.method = "lm")
+                     ->coord_trans(.x = "log10", .y = "log10")
+                     ->render(640, 440);
+    return img;
+}
+
+static Image *expressions(void)
+{
+    Image *img = ccplot(mpg, aes("cut_width(displ, 1)", "hwy/cty"))
+                     ->geom_boxplot(.fill = "lightgreen")
+                     ->labs(.x = "Engine size (L, binned)", .y = "Highway / city mileage")
+                     ->render(640, 440);
+    return img;
+}
+
+static Image *after_stat(void)
+{
+    Image *img = ccplot(mpg, aes("hwy"))
+                     ->geom_histogram(aes(.y = "after_stat(density)"), .binwidth = 2, .fill = "grey70")
+                     ->geom_density(.colour = "firebrick", .linewidth = 1)
+                     ->render(640, 440);
+    return img;
+}
+
+static Image *annotations(void)
+{
+    Image *img = ccplot(economics, aes("date", "unemploy"))
+                     ->annotate("rect", .xmin = 14245, .xmax = 14792, .ymin = -INFINITY, .ymax = INFINITY,
+                                .fill = "red", .alpha = 0.15)
+                     ->geom_line()
+                     ->annotate("text", .x = 14518, .y = 4000, .label = "Great\nRecession", .colour = "red")
+                     ->annotate("segment", .x = 4000, .xend = 4600, .y = 11000, .yend = 9000)
+                     ->annotate("label", .x = 4000, .y = 11500, .label = "1982 peak")
+                     ->render(640, 440);
+    return img;
+}
+
+static Image *legend_layout(void)
+{
+    Image *img = ccplot(mpg, aes("displ", "hwy", .colour = "class"))
+                     ->geom_point()
+                     ->guides(.colour = guide_legend(.nrow = 2, .title = "Vehicle class"))
+                     ->theme(.legend_position = "bottom")
+                     ->render(640, 440);
+    return img;
+}
+
+static Image *dark_ink(void)
+{
+    Image *img = ccplot(mpg, aes("displ", "hwy", .colour = "drv"))
+                     ->geom_point()
+                     ->geom_smooth(.method = "lm")
+                     ->labs(.title = "Light on dark", .subtitle = "theme_grey(ink = \"white\", paper = \"grey15\")")
+                     ->theme_grey(.ink = "white", .paper = "grey15")
+                     ->render(640, 440);
+    return img;
+}
+
+static Image *minimal_titles(void)
+{
+    Image *img = ccplot(mpg, aes("hwy", .fill = "class"))
+                     ->geom_histogram(.binwidth = 2)
+                     ->labs(.title = "Highway mileage", .subtitle = "Centred over the whole plot",
+                            .caption = "Data: EPA (mpg)")
+                     ->theme_minimal()
+                     ->theme(.plot_title = element_text(.hjust = 0.5, .face = "bold"),
+                             .plot_subtitle = element_text(.hjust = 0.5),
+                             .plot_title_position = "plot")
+                     ->render(640, 440);
+    return img;
+}
+
 typedef struct {
     const char *name, *title, *ggplot2;
     Image *(*fn)(void);
+    const char *section; /* starts a new section of the page, or NULL */
 } Entry;
 
-#define E(fn, title, gg) { #fn, title, gg, fn }
+#define E(fn, title, gg) { #fn, title, gg, fn, NULL }
+#define S(sec, fn, title, gg) { #fn, title, gg, fn, sec }
 static const Entry entries[] = {
-    E(scatter, "Scatter plot, discrete colour",
+    S("Basics", scatter, "Scatter plot, discrete colour",
       "ggplot(mpg, aes(displ, hwy, colour = class)) + geom_point()"),
     E(bubbles, "Size and colour legends",
       "ggplot(mtcars, aes(wt, mpg, size = hp, colour = factor(cyl))) + geom_point(alpha = 0.7) + labs(...)"),
@@ -224,7 +487,7 @@ static const Entry entries[] = {
       "ggplot(df, aes(t, v, fill = series)) + geom_area(colour = \"black\", linewidth = 0.3, alpha = 0.8)"),
     E(reference_lines, "Reference lines",
       "ggplot(mtcars, aes(wt, mpg)) + geom_point() + geom_hline(...) + geom_vline(...) + geom_abline(...)"),
-    E(wrap, "facet_wrap",
+    S("Facets and axes", wrap, "facet_wrap",
       "ggplot(mpg, aes(displ, hwy)) + geom_point(colour = \"grey30\") + facet_wrap(~ class, nrow = 2) + theme_bw()"),
     E(grid, "facet_grid",
       "ggplot(mpg, aes(displ, hwy, colour = class)) + geom_point() + facet_grid(drv ~ cyl)"),
@@ -234,10 +497,58 @@ static const Entry entries[] = {
       "ggplot(mpg, aes(manufacturer)) + geom_bar(fill = \"steelblue\") + guides(x = guide_axis(angle = 45))"),
     E(zoom, "Zooming with coord_cartesian",
       "ggplot(mtcars, aes(wt, mpg)) + geom_point(size = 3) + geom_line(colour = \"grey50\") + coord_cartesian(xlim = c(2, 4), ylim = c(15, 25))"),
-    E(dark, "theme_dark",
+    S("Themes", dark, "theme_dark",
       "ggplot(mpg, aes(cty, hwy, colour = displ)) + geom_point(size = 2) + theme_dark()"),
     E(custom_theme, "Customising the theme",
       "ggplot(mpg, aes(class, hwy, colour = drv)) + geom_point() + labs(...) + theme(axis.text.x = element_text(...), ...)"),
+    E(dark_ink, "Theme colours from ink and paper",
+      "ggplot(mpg, aes(displ, hwy, colour = drv)) + geom_point() + geom_smooth(method = \"lm\") + labs(...) + theme_grey(ink = \"white\", paper = \"grey15\")"),
+    E(minimal_titles, "theme_minimal with centred titles",
+      "ggplot(mpg, aes(hwy, fill = class)) + geom_histogram(binwidth = 2) + labs(...) + theme_minimal() + theme(plot.title = element_text(hjust = 0.5, face = \"bold\"), ..., plot.title.position = \"plot\")"),
+    S("Distributions and statistics", violin_box, "Violins with boxplots",
+      "ggplot(mpg, aes(class, hwy)) + geom_violin(fill = \"grey90\", scale = \"width\") + geom_boxplot(width = 0.15, outliers = FALSE)"),
+    E(densities, "Density curves",
+      "ggplot(mpg, aes(hwy, fill = drv)) + geom_density(alpha = 0.5) + labs(...)"),
+    E(smooth, "Loess smoother with confidence band",
+      "ggplot(mpg, aes(displ, hwy)) + geom_point(alpha = 0.5) + geom_smooth()"),
+    E(error_bars, "Means with error bars",
+      "ggplot(df, aes(factor(treatment, levels = ...), mean)) + geom_col(fill = \"steelblue\", width = 0.6) + geom_errorbar(aes(ymin = mean - se, ymax = mean + se), width = 0.2)"),
+    E(heatmap, "Heatmap with geom_raster",
+      "ggplot(df, aes(x, y, fill = z)) + geom_raster() + scale_fill_viridis_c(option = \"magma\") + coord_fixed()"),
+    E(hexbins, "Hexagonal binning",
+      "ggplot(economics, aes(unemploy, psavert)) + geom_hex(bins = 20) + scale_fill_viridis_c()"),
+    E(density_2d, "2D density contours",
+      "ggplot(mpg, aes(displ, hwy)) + geom_point(alpha = 0.3) + geom_density_2d()"),
+    E(after_stat, "Histogram on the density scale (after_stat)",
+      "ggplot(mpg, aes(hwy)) + geom_histogram(aes(y = after_stat(density)), binwidth = 2, fill = \"grey70\") + geom_density(colour = \"firebrick\", linewidth = 1)"),
+    E(expressions, "Expressions in aes(): binning and ratios",
+      "ggplot(mpg, aes(cut_width(displ, 1), hwy/cty)) + geom_boxplot(fill = \"lightgreen\") + labs(...)"),
+    S("Positions", dodged_bars, "Dodged bars, a ColorBrewer palette",
+      "ggplot(mpg, aes(class, fill = drv)) + geom_bar(position = \"dodge\") + scale_fill_brewer(palette = \"Set2\")"),
+    E(proportions, "Proportions with position = \"fill\"",
+      "ggplot(mpg, aes(class, fill = drv)) + geom_bar(position = \"fill\") + scale_y_continuous(labels = scales::label_percent(), name = \"Share\") + scale_fill_viridis_d()"),
+    E(jitter, "Jittered points over boxplots",
+      "ggplot(mpg, aes(drv, hwy, colour = drv)) + geom_boxplot(outliers = FALSE) + geom_jitter(width = 0.2, height = 0, alpha = 0.5) + theme(legend.position = \"none\")"),
+    S("Scales", dates, "Date axis",
+      "ggplot(economics, aes(date, psavert)) + geom_area(fill = \"lightblue\", colour = \"steelblue\") + scale_x_date(date_breaks = \"10 years\", date_labels = \"%Y\") + labs(...)"),
+    E(log_scale, "Log scale with formatted labels",
+      "ggplot(economics, aes(date, unemploy)) + geom_line(colour = \"firebrick\") + scale_y_log10(labels = scales::label_comma()) + labs(...)"),
+    E(diverging, "Diverging colour scale",
+      "ggplot(mtcars, aes(wt, mpg, colour = mpg - 20)) + geom_point(size = 3) + scale_colour_gradient2(low = \"firebrick\", mid = \"grey85\", high = \"steelblue\")"),
+    E(manual_colours, "Manual colours and shapes in one legend",
+      "ggplot(mpg, aes(displ, hwy, colour = drv, shape = drv)) + geom_point(size = 2.5) + scale_colour_manual(values = ..., labels = ...) + scale_shape_manual(values = c(16, 17, 15), labels = ...)"),
+    S("Coordinates", flipped, "coord_flip",
+      "ggplot(mpg, aes(class, hwy)) + geom_boxplot(fill = \"wheat\") + coord_flip()"),
+    E(pie, "Pie chart (coord_polar)",
+      "ggplot(df, aes(x, share, fill = browser)) + geom_col(width = 1, colour = \"white\") + coord_polar(theta = \"y\") + theme_void()"),
+    E(radial, "coord_radial with an inner radius",
+      "ggplot(mpg, aes(class, fill = drv)) + geom_bar() + coord_radial(inner.radius = 0.3)"),
+    E(transformed, "coord_trans: log-log without transforming the data",
+      "ggplot(economics, aes(pce, unemploy)) + geom_point(alpha = 0.4) + geom_smooth(method = \"lm\") + coord_trans(x = \"log10\", y = \"log10\")"),
+    S("Annotations and guides", annotations, "annotate(): bands, text, segments, labels",
+      "ggplot(economics, aes(date, unemploy)) + annotate(\"rect\", ...) + geom_line() + annotate(\"text\", ...) + annotate(\"segment\", ...) + annotate(\"label\", ...)"),
+    E(legend_layout, "A legend in two rows at the bottom",
+      "ggplot(mpg, aes(displ, hwy, colour = class)) + geom_point() + guides(colour = guide_legend(nrow = 2, title = \"Vehicle class\")) + theme(legend.position = \"bottom\")"),
 };
 #define NENTRIES ((int)(sizeof entries / sizeof entries[0]))
 
@@ -297,11 +608,15 @@ static int write_page(const char *dir, const char *src)
             "equivalent ggplot2 call for comparison. The page is generated by\n"
             "[examples/gallery.c](../../examples/gallery.c) (`cmake --build <dir> --target gallery_docs`),\n"
             "which copies the code from its own source, so code and images always match.\n\n");
-    for (int i = 0; i < NENTRIES; i++)
+    for (int i = 0; i < NENTRIES; i++) {
+        if (entries[i].section) fprintf(out, "%s**%s**\n\n", i ? "\n" : "", entries[i].section);
         fprintf(out, "- [%s](#%d-%s)\n", entries[i].title, i + 1, entries[i].name);
+    }
+    fprintf(out, "\n[Saving as SVG, PDF or at a physical size](#output)\n");
     int rc = 0;
     for (int i = 0; i < NENTRIES; i++) {
         const Entry *e = &entries[i];
+        if (e->section) fprintf(out, "\n# %s\n", e->section);
         fprintf(out, "\n<a id=\"%d-%s\"></a>\n## %d. %s\n\n", i + 1, e->name, i + 1, e->title);
         fprintf(out, "![%s](%s.png)\n\n```c\n", e->title, e->name);
         if (write_body(out, src, e->name) != 0) {
@@ -310,6 +625,19 @@ static int write_page(const char *dir, const char *src)
         }
         fprintf(out, "```\n\nggplot2:\n\n```r\n%s\n```\n", e->ggplot2);
     }
+    fprintf(out,
+            "\n<a id=\"output\"></a>\n# Saving as SVG, PDF or at a physical size\n\n"
+            "Every plot above can also be written as vector graphics, with the same layout\n"
+            "(text stays selectable text in the embedded Liberation Sans):\n\n"
+            "```c\n"
+            "Plot *p = ccplot(mpg, aes(\"displ\", \"hwy\", .colour = \"class\"))->geom_point()->$$;\n"
+            "p->save_svg(\"scatter.svg\", 640, 440);                       /* pixels at 96 dpi */\n"
+            "p->save_pdf(\"scatter.pdf\", 640, 440);\n"
+            "p->ggsave(\"figure1.pdf\", 6, 4);                              /* 6 x 4 in */\n"
+            "p->ggsave(\"figure1.png\", 15, 10, .units = \"cm\", .dpi = 600);\n"
+            "ccplot_free(p);\n"
+            "```\n\n"
+            "ggplot2: `ggsave(\"figure1.pdf\", p, width = 6, height = 4)`.\n");
     if (fclose(out) != 0) rc = -1;
     if (rc == 0) printf("wrote %s\n", path);
     return rc;

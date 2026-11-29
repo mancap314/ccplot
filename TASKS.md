@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 133 / 154 tasks done. Current phase: Phase 9 (Phases 0–8 complete; v0.1.0 MVP tagged).
+**Status:** 134 / 154 tasks done. Current phase: Phase 10 (Phases 0–9 complete; v0.1.0 MVP tagged).
 
 ---
 
@@ -156,7 +156,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [x] Evaluator: arithmetic and comparisons
 - [x] Functions: `log`, `sqrt`, `exp`, `abs`, `factor`, `cut_width`
 - [x] String literals, plus migrating the `factor()` special case to the parser
-- [ ] Unit tests for the expression engine
+- [x] Unit tests for the expression engine
 
 ## Phase 10 — Polish
 - [ ] `annotate()`

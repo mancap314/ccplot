@@ -4,6 +4,7 @@
 #include "test.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 #define PI_ 3.14159265358979323846
@@ -455,6 +456,259 @@ static void test_function_errors(void)
     df_free(df);
 }
 
+/* ------------------------------------------------------------------------ */
+/* R reference: tools/expr_reference.R                                       */
+/* ------------------------------------------------------------------------ */
+
+typedef struct {
+    const char *data, *expr;
+    int kind, n;
+    const double *num;
+    const char *labels, *levels;
+} expr_ref;
+
+static const expr_ref EXPR_REF[] = {
+#include "expr_reference.inc"
+};
+
+/* The i-th field of a \037-separated list into out ("\036" = NA). */
+static void field(const char *list, int i, char *out, size_t sz)
+{
+    const char *p = list;
+    for (int k = 0; k < i && p; k++) {
+        p = strchr(p, '\037');
+        if (p) p++;
+    }
+    if (!p) {
+        snprintf(out, sz, "<missing>");
+        return;
+    }
+    size_t n = strcspn(p, "\037");
+    if (n >= sz) n = sz - 1;
+    memcpy(out, p, n);
+    out[n] = 0;
+}
+
+static int count_fields(const char *list)
+{
+    if (!*list) return 0;
+    int n = 1;
+    for (const char *p = list; *p; p++) n += *p == '\037';
+    return n;
+}
+
+static void test_r_reference(void)
+{
+    DataFrame *small = frame(), *mt = mtcars;
+    char err[200], want[128];
+    for (size_t t = 0; t < sizeof EXPR_REF / sizeof *EXPR_REF; t++) {
+        const expr_ref *r = &EXPR_REF[t];
+        DataFrame *df = !strcmp(r->data, "mtcars") ? mt : small;
+        cc_vec v;
+        if (cc_eval_aes(df, r->expr, &v, err, sizeof err) != 0) {
+            CHECK_STR_EQ(r->expr, err); /* shows the expression and the error */
+            continue;
+        }
+        int ok = v.n == r->n && (int)v.kind == r->kind;
+        if (ok && r->kind == 1) {
+            for (int i = 0; i < r->n && ok; i++) {
+                double a = v.num[i], b = r->num[i];
+                if (b != b) ok = a != a;
+                else if (isinf(b)) ok = a == b;
+                else ok = fabs(a - b) <= 1e-13 * fmax(1, fabs(b));
+                if (!ok) printf("  %s row %d: %.17g, R %.17g\n", r->expr, i + 1, a, b);
+            }
+        } else if (ok) {
+            for (int i = 0; i < r->n && ok; i++) {
+                field(r->labels, i, want, sizeof want);
+                const char *got = cc_vec_label(&v, i);
+                ok = !strcmp(want, "\036") ? got == NULL : got && !strcmp(got, want);
+                if (!ok) printf("  %s row %d: \"%s\", R \"%s\"\n", r->expr, i + 1, got ? got : "NA", want);
+            }
+            int nl = count_fields(r->levels);
+            ok = ok && v.nlevels == nl;
+            for (int k = 0; k < nl && ok; k++) {
+                field(r->levels, k, want, sizeof want);
+                ok = !strcmp(v.levels[k], want);
+                if (!ok) printf("  %s level %d: \"%s\", R \"%s\"\n", r->expr, k + 1, v.levels[k], want);
+            }
+        }
+        if (!ok) printf("  mismatch: %s (kind %d/%d, n %d/%d)\n", r->expr, (int)v.kind, r->kind, v.n, r->n);
+        CHECK(ok);
+        cc_vec_free(&v);
+    }
+    df_free(small);
+    df_free(mt);
+}
+
+/* ------------------------------------------------------------------------ */
+/* Robustness                                                                */
+/* ------------------------------------------------------------------------ */
+
+static unsigned fuzz_next(unsigned *st)
+{
+    *st = *st * 1103515245u + 12345u;
+    return *st >> 16;
+}
+
+/* A random well-formed expression (operands, operators, known calls). */
+static void fuzz_gen(unsigned *st, int depth, char *out, size_t sz)
+{
+    static const char *const leaves[] = { "x", "s", "f", "d", "1", "2.5", "0", "-1", "'a'", "\"b\"", "TRUE",
+                                          "NA", "Inf", "pi", "NULL", "y", "..x..", "`x`" };
+    static const char *const ops[] = { " + ", " - ", " * ", " / ", "^", " %% ", " %/% ", " == ", " != ",
+                                       " < ", " >= ", " & ", " | " };
+    static const char *const fn1[] = { "log", "sqrt", "abs", "factor", "is.na", "as.numeric", "as.character",
+                                       "round", "max", "seq_along", "paste", "c", "exp", "floor", "nope" };
+    char a[256], b[256];
+    unsigned r = fuzz_next(st) % 10;
+    if (depth <= 0 || r < 3) {
+        snprintf(out, sz, "%s", leaves[fuzz_next(st) % (sizeof leaves / sizeof *leaves)]);
+    } else if (r < 6) {
+        fuzz_gen(st, depth - 1, a, sizeof a);
+        fuzz_gen(st, depth - 1, b, sizeof b);
+        snprintf(out, sz, "%.250s%s%.250s", a, ops[fuzz_next(st) % (sizeof ops / sizeof *ops)], b);
+    } else if (r == 6) {
+        fuzz_gen(st, depth - 1, a, sizeof a);
+        snprintf(out, sz, "%s(%.250s)", fuzz_next(st) % 2 ? "-" : "!", a);
+    } else if (r == 7) {
+        fuzz_gen(st, depth - 1, a, sizeof a);
+        snprintf(out, sz, "(%.250s)", a);
+    } else if (r == 8) {
+        fuzz_gen(st, depth - 1, a, sizeof a);
+        snprintf(out, sz, "%s(%.250s)", fn1[fuzz_next(st) % (sizeof fn1 / sizeof *fn1)], a);
+    } else {
+        fuzz_gen(st, depth - 1, a, sizeof a);
+        fuzz_gen(st, depth - 1, b, sizeof b);
+        switch (fuzz_next(st) % 5) {
+        case 0: snprintf(out, sz, "ifelse(%.250s, %.250s, x)", a, b); break;
+        case 1: snprintf(out, sz, "cut_width(%.250s, %.250s)", a, b); break;
+        case 2: snprintf(out, sz, "factor(%.250s, levels = c(%.250s, 'a'))", a, b); break;
+        case 3: snprintf(out, sz, "log(%.250s, base = %.250s)", a, b); break;
+        default: snprintf(out, sz, "paste(%.250s, %.250s, sep = '-')", a, b); break;
+        }
+    }
+}
+
+/* Random expressions (a fixed LCG): half well-formed trees, half token
+ * soup. Parsing and evaluating must succeed or fail with a message, never
+ * crash or leak (CI runs this under ASan and UBSan). */
+static void test_fuzz(void)
+{
+    static const char *const toks[] = {
+        "x", "s", "f", "d", "y", "1", "2.5", "0", "-", "+", "*", "/", "^", "%%", "%/%", "(", ")",
+        ",", "==", "!=", "<", ">=", "&", "|", "!", "'a'", "\"b\"", "TRUE", "NA", "NULL", "Inf",
+        "log(", "factor(", "cut_width(", "ifelse(", "paste(", "c(", "max(", "round(", "is.na(",
+        "as.numeric(", "seq_along(", "levels =", "width =", "na.rm =", "..x..", "`x`", "pi", "=",
+        "'", "\"", "`", "%", "$", "1e", ".5", "x.y", "_x",
+    };
+    const int ntok = (int)(sizeof toks / sizeof *toks);
+    DataFrame *df = frame();
+    unsigned st = 12345;
+    int parsed = 0, evaluated = 0;
+    for (int iter = 0; iter < 4000; iter++) {
+        char src[600] = "";
+        if (iter % 2) {
+            fuzz_gen(&st, 1 + (int)(fuzz_next(&st) % 5), src, sizeof src);
+        } else {
+            int len = 1 + (int)(fuzz_next(&st) % 12);
+            for (int k = 0; k < len; k++) {
+                const char *t = toks[fuzz_next(&st) % (unsigned)ntok];
+                if (strlen(src) + strlen(t) + 2 >= sizeof src) break;
+                strcat(src, t);
+                if (fuzz_next(&st) % 2) strcat(src, " ");
+            }
+        }
+        cc_expr *e;
+        char err[200] = "";
+        if (cc_expr_parse(src, &e, err, sizeof err) == 0) {
+            parsed++;
+            char dep[700];
+            cc_expr_deparse(e, dep, sizeof dep);
+            /* the deparsed text parses again to the same text */
+            cc_expr *e2;
+            char dep2[700] = "";
+            if (cc_expr_parse(dep, &e2, err, sizeof err) == 0) {
+                cc_expr_deparse(e2, dep2, sizeof dep2);
+                cc_expr_free(e2);
+            }
+            CHECK_STR_EQ(dep2, dep);
+            cc_expr_free(e);
+        } else {
+            CHECK(err[0] != 0);
+        }
+        cc_vec v;
+        err[0] = 0;
+        if (cc_eval_aes(df, src, &v, err, sizeof err) == 0) {
+            evaluated++;
+            CHECK_EQ_INT(v.n, 5);
+            cc_vec_free(&v);
+        } else {
+            CHECK(err[0] != 0); /* a failure always explains itself */
+        }
+    }
+    printf("  fuzz: %d parsed, %d evaluated of 4000\n", parsed, evaluated);
+    CHECK(parsed > 2000);
+    CHECK(evaluated > 400);
+    df_free(df);
+}
+
+static void test_edge_cases(void)
+{
+    char err[200];
+    cc_vec v;
+    /* no rows: constants and columns give empty vectors */
+    DataFrame *empty = df_new()->col_d("x", (double[]){ 0 }, 0)->$$;
+    REQUIRE(cc_eval_aes(empty, "x * 2 + 1", &v, err, sizeof err) == 0);
+    CHECK_EQ_INT(v.n, 0);
+    cc_vec_free(&v);
+    REQUIRE(cc_eval_aes(empty, "'a'", &v, err, sizeof err) == 0);
+    CHECK_EQ_INT(v.n, 0);
+    CHECK_EQ_INT(v.kind, CC_VEC_DISC);
+    cc_vec_free(&v);
+    REQUIRE(cc_eval_aes(empty, "factor(x)", &v, err, sizeof err) == 0);
+    CHECK_EQ_INT(v.nlevels, 0);
+    cc_vec_free(&v);
+    CHECK(cc_eval_aes(empty, "max(x) + x", &v, err, sizeof err) == 0); /* -Inf recycled to nothing */
+    cc_vec_free(&v);
+    df_free(empty);
+
+    DataFrame *df = frame();
+    /* deep nesting and long expressions */
+    char deep[2600] = "";
+    for (int k = 0; k < 400; k++) strcat(deep, "(");
+    strcat(deep, "x");
+    for (int k = 0; k < 400; k++) strcat(deep, ")");
+    REQUIRE(cc_eval_aes(df, deep, &v, err, sizeof err) == 0);
+    CHECK_NEAR(v.num[0], -5, 0);
+    cc_vec_free(&v);
+    char longsum[4000] = "x";
+    for (int k = 0; k < 500; k++) strcat(longsum, " + 1");
+    REQUIRE(cc_eval_aes(df, longsum, &v, err, sizeof err) == 0);
+    CHECK_NEAR(v.num[0], 495, 0);
+    cc_vec_free(&v);
+    /* a column name that is not R syntax is still used as written */
+    DataFrame *odd = df_new()->col_d("a-b", (double[]){ 7 }, 1)->col_d("a", (double[]){ 1 }, 1)->col_d("b", (double[]){ 2 }, 1)->$$;
+    REQUIRE(cc_eval_aes(odd, "a-b", &v, err, sizeof err) == 0);
+    CHECK_NEAR(v.num[0], 7, 0);
+    cc_vec_free(&v);
+    REQUIRE(cc_eval_aes(odd, "`a-b` * (a - b)", &v, err, sizeof err) == 0);
+    CHECK_NEAR(v.num[0], -7, 0);
+    cc_vec_free(&v);
+    df_free(odd);
+    /* a long string literal, unicode text */
+    char lit[700] = "'";
+    for (int k = 0; k < 600; k++) strcat(lit, "z");
+    strcat(lit, "'");
+    REQUIRE(cc_eval_aes(df, lit, &v, err, sizeof err) == 0);
+    CHECK_EQ_INT((int)strlen(v.levels[0]), 600);
+    cc_vec_free(&v);
+    REQUIRE(cc_eval_aes(df, "paste('\xc3\xa9t\xc3\xa9', x > 0)", &v, err, sizeof err) == 0);
+    CHECK_STR_EQ(cc_vec_label(&v, 2), "\xc3\xa9t\xc3\xa9 TRUE");
+    cc_vec_free(&v);
+    df_free(df);
+}
+
 TEST_MAIN(TEST_CASE(test_deparse_like_r),
           TEST_CASE(test_precedence),
           TEST_CASE(test_literals_and_calls),
@@ -467,4 +721,7 @@ TEST_MAIN(TEST_CASE(test_deparse_like_r),
           TEST_CASE(test_functions_math),
           TEST_CASE(test_functions_factor),
           TEST_CASE(test_functions_cut_width),
-          TEST_CASE(test_function_errors))
+          TEST_CASE(test_function_errors),
+          TEST_CASE(test_r_reference),
+          TEST_CASE(test_fuzz),
+          TEST_CASE(test_edge_cases))

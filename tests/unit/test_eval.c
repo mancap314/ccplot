@@ -4,6 +4,7 @@
 #include "test.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 /* Expected strings are what R prints for format(x) / as.character(x). */
@@ -39,6 +40,33 @@ static void test_r_number_format(void)
     cc_format_number(4, b);          CHECK_STR_EQ(b, "4");
     cc_format_number(1e-20, b);      CHECK_STR_EQ(b, "1e-20");
     cc_format_number(-2.875, b);     CHECK_STR_EQ(b, "-2.875");
+}
+
+/* printf rounding of exact halves, made portable (R / glibc: to even) */
+static void check_g(double x, int sig, const char *want)
+{
+    char b[48];
+    snprintf(b, sizeof b, "%.*g", sig, cc_tie_even(x, sig));
+    CHECK_STR_EQ(b, want);
+}
+
+static void test_tie_even(void)
+{
+    check_g(17.25, 3, "17.2");
+    check_g(17.35, 3, "17.4"); /* 17.35 is not exact: plain rounding */
+    check_g(0.25, 1, "0.2");
+    check_g(0.75, 1, "0.8");
+    check_g(2.5, 1, "2");
+    check_g(3.5, 1, "4");
+    check_g(-2.5, 1, "-2");
+    check_g(0.125, 2, "0.12");
+    check_g(0.375, 2, "0.38");
+    check_g(1250, 2, "1.2e+03");
+    check_g(1350, 2, "1.4e+03");
+    check_g(0.15, 1, "0.1"); /* below the half in binary */
+    check_g(2.675, 3, "2.67");
+    check_g(1e300, 3, "1e+300");
+    check_g(0, 3, "0");
 }
 
 static void test_eval_columns(void)
@@ -120,5 +148,6 @@ static void test_eval_dates(void)
 }
 
 TEST_MAIN(TEST_CASE(test_eval_dates),
+          TEST_CASE(test_tie_even),
           TEST_CASE(test_r_number_format),
           TEST_CASE(test_eval_columns))

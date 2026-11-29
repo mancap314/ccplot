@@ -772,6 +772,15 @@ static void test_aes_expressions(void)
                     ->geom_histogram(aes(.y = "after_stat(count / max(count))", .fill = "after_stat(count > 20)"),
                                      .binwidth = 2)
                     ->render(480, 360));
+    /* a facet on an expression; a layer whose data lacks cyl repeats */
+    DataFrame *ref = df_new()->col_d("m", (double[]){ 25 }, 1)->$$;
+    golden_plot("aes_expr_facet",
+                ccplot(mtcars, aes("wt", "mpg"))
+                    ->geom_point()
+                    ->geom_hline(aes(.yintercept = "m"), ref, .colour = "red")
+                    ->facet_wrap("~ cyl > 4")
+                    ->render(480, 300));
+    df_free(ref);
 }
 
 static void test_geom_reference_lines(void)

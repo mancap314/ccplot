@@ -61,6 +61,11 @@ void cc_expr_free(cc_expr *e);
  * "f(a, b = 1)"), truncated to fit. Returns the full length. */
 size_t cc_expr_deparse(const cc_expr *e, char *buf, size_t size);
 
+/* Calls fn(ctx, name) for each variable of the expression (not function
+ * or argument names), stopping at the first nonzero return, which it
+ * returns. */
+int cc_expr_each_name(const cc_expr *e, int (*fn)(void *ctx, const char *name), void *ctx);
+
 /* Variable lookup for evaluation: 0 with `out` filled (n values), 1 when
  * the name is unknown, -1 when out of memory. */
 typedef int (*cc_expr_lookup)(void *ctx, const char *name, cc_vec *out);

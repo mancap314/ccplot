@@ -294,7 +294,7 @@ and fix iterations. Each phase ends with passing tests and a short demo image.
 | Compilers | MinGW gcc 13 and MSVC 19.44, both supported through CMake and Ninja. |
 | Fluent runtime | Our own minimal implementation of the article's pattern, rather than vendoring `iso-c-chaining`. It is tailored to plot objects, and the license stays simple. |
 | Font | Embedded Liberation Sans (SIL OFL 1.1), metric-compatible with Arial and close to ggplot's default look. |
-| `aes` expressions | Column names plus `factor()` for the MVP. A full parser in Phase 9. |
+| `aes` expressions | An R subset (Phase 9): arithmetic, comparisons, logic, string literals and about 30 functions (`log`, `factor`, `cut_width`, `ifelse`, `paste`, ...), also inside `after_stat()`. No user-defined functions or `stage()`. |
 | Pixel format | RGBA8, sRGB, straight alpha in the returned `Image`. |
 | DPI | `render(w, h)` in pixels with a `dpi` option (default 96). `base_size` is in points, like ggplot. |
 | License | MIT. A `LICENSE` file is added in Phase 0. The vendored stb headers (public domain or MIT) and Liberation Sans (OFL 1.1) are compatible, and their notices are kept in `third_party/` and `assets/fonts/`. |

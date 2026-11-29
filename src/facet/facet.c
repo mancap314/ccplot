@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "facet/facet.h"
+#include "grammar/expr.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -10,14 +11,31 @@
 /* Formula parsing                                                           */
 /* ------------------------------------------------------------------------ */
 
-/* Splits "a + b" into trimmed names; "." means none. */
+/* Splits "a + b" into trimmed variables (expressions allowed: a '+'
+ * inside parentheses or quotes does not split); "." means none. */
 static int parse_side(const char *s, size_t len, char (*out)[64], int *n, char *err, size_t errsz)
 {
     *n = 0;
     size_t i = 0;
     while (i <= len) {
         size_t j = i;
-        while (j < len && s[j] != '+') j++;
+        int depth = 0;
+        char q = 0;
+        for (; j < len; j++) {
+            char ch = s[j];
+            if (q) {
+                if (ch == '\\' && j + 1 < len) j++;
+                else if (ch == q) q = 0;
+            } else if (ch == '"' || ch == '\'' || ch == '`') {
+                q = ch;
+            } else if (ch == '(') {
+                depth++;
+            } else if (ch == ')') {
+                depth--;
+            } else if (ch == '+' && depth == 0) {
+                break;
+            }
+        }
         size_t a = i, b = j;
         while (a < b && (s[a] == ' ' || s[a] == '\t')) a++;
         while (b > a && (s[b - 1] == ' ' || s[b - 1] == '\t')) b--;
@@ -133,13 +151,33 @@ static int eval_disc(const CcDataFrame *df, const char *var, cc_vec *v, char *er
     return 0;
 }
 
+static int name_missing(void *ctx, const char *name)
+{
+    return cc_df_find(ctx, name) < 0 && strcmp(name, "pi") != 0 && strcmp(name, "T") != 0 &&
+           strcmp(name, "F") != 0;
+}
+
+/* The data has what the facet variable needs: the column, or every
+ * variable of the expression (an unparsable one counts as present, so that
+ * evaluation reports it). */
+static int has_var(const CcDataFrame *df, const char *var)
+{
+    if (cc_df_find(df, var) >= 0) return 1;
+    cc_expr *e;
+    char err[8];
+    if (cc_expr_parse(var, &e, err, sizeof err)) return 1;
+    int missing = cc_expr_each_name(e, name_missing, (void *)df);
+    cc_expr_free(e);
+    return !missing;
+}
+
 static int has_all(const cc_facet_spec *f, const CcDataFrame *df)
 {
     if (!df) return 0;
     for (int k = 0; k < f->nrowv; k++)
-        if (cc_df_find(df, f->rowv[k]) < 0 && !strstr(f->rowv[k], "(")) return 0;
+        if (!has_var(df, f->rowv[k])) return 0;
     for (int k = 0; k < f->ncolv; k++)
-        if (cc_df_find(df, f->colv[k]) < 0 && !strstr(f->colv[k], "(")) return 0;
+        if (!has_var(df, f->colv[k])) return 0;
     return 1;
 }
 

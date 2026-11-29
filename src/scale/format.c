@@ -84,3 +84,50 @@ void cc_format_number(double x, char out[CC_NUMBUF])
     cc_format_numbers(&x, 1, 15, tmp);
     memcpy(out, tmp[0], CC_NUMBUF);
 }
+
+double cc_tie_even(double x, int sig)
+{
+    if (!isfinite(x) || x == 0 || sig < 1 || sig > 15) return x;
+    double ax = fabs(x);
+    char buf[48];
+    snprintf(buf, sizeof buf, "%.*e", sig - 1, ax);
+    /* mantissa digits M and exponent: ax ~ M * 10^q */
+    unsigned long long m = 0;
+    const char *c = buf;
+    for (; *c && *c != 'e'; c++)
+        if (*c >= '0' && *c <= '9') m = m * 10 + (unsigned)(*c - '0');
+    if (*c != 'e') return x;
+    int q = atoi(c + 1) - (sig - 1);
+    /* the midpoints (2M - 1) / 2 and (2M + 1) / 2, in units of 10^q */
+    for (int side = -1; side <= 1; side += 2) {
+        if (side < 0 && m == 0) continue;
+        unsigned long long k = 2 * m + (unsigned long long)(long long)side; /* odd */
+        double mid;
+        if (q >= 0) {
+            if (q > 15) continue;
+            unsigned long long p10 = 1;
+            for (int i = 0; i < q; i++) p10 *= 10;
+            if (k > (1ULL << 53) / p10) continue;
+            mid = (double)(k * p10) / 2; /* exact: below 2^53, halved */
+        } else {
+            /* k / (2 * 10^-q) is exact only if 5^-q divides k */
+            unsigned long long p5 = 1;
+            int ok = 1;
+            for (int i = 0; i < -q && ok; i++) {
+                if (p5 > ~0ULL / 5) ok = 0;
+                else p5 *= 5;
+            }
+            if (!ok || k % p5) continue;
+            unsigned long long r = k / p5;
+            if (r > (1ULL << 53)) continue;
+            mid = ldexp((double)r, q - 1);
+        }
+        if (mid != ax) continue;
+        /* a tie between L = M - 1 or M and U = L + 1: towards the even one */
+        unsigned long long lo = side < 0 ? m - 1 : m;
+        int down = lo % 2 == 0;
+        double t = nextafter(ax, down ? 0.0 : INFINITY);
+        return x < 0 ? -t : t;
+    }
+    return x;
+}

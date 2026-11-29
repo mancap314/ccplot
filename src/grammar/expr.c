@@ -559,6 +559,17 @@ static void dep(sbuf *b, const cc_expr *e)
     }
 }
 
+int cc_expr_each_name(const cc_expr *e, int (*fn)(void *ctx, const char *name), void *ctx)
+{
+    if (!e) return 0;
+    if (e->kind == CC_EX_NAME) return fn(ctx, e->str);
+    for (int i = 0; i < e->nargs; i++) {
+        int r = cc_expr_each_name(e->args[i], fn, ctx);
+        if (r) return r;
+    }
+    return 0;
+}
+
 size_t cc_expr_deparse(const cc_expr *e, char *buf, size_t size)
 {
     sbuf b = { buf, size, 0 };
@@ -1097,6 +1108,22 @@ static int fn_log(evalctx *c, const cc_expr *e, val *out)
     return rc;
 }
 
+/* round(x, digits = 0) as R 4 does: the closer of the two neighbouring
+ * candidates with `digits` decimals, a true tie going to the even one */
+static double r_round(double x, double digits)
+{
+    if (!isfinite(x) || x == 0) return x;
+    if (digits == 0) return nearbyint(x);
+    if (x < 0) return -r_round(-x, digits);
+    double p = pow(10, digits), x10 = x * p, i10 = floor(x10);
+    if (!isfinite(x10) || x10 >= 4503599627370496.0) return x; /* nothing to round */
+    double xd = digits > 0 ? i10 / p : i10 * pow(10, -digits);
+    double xu = digits > 0 ? ceil(x10) / p : ceil(x10) * pow(10, -digits);
+    double dd = x - xd, du = xu - x;
+    if (dd < du || (dd == du && fmod(i10, 2) == 0)) return xd;
+    return xu;
+}
+
 /* round(x, digits = 0): halves to even, as R does */
 static int fn_round(evalctx *c, const cc_expr *e, val *out)
 {
@@ -1109,11 +1136,10 @@ static int fn_round(evalctx *c, const cc_expr *e, val *out)
         return -1;
     int rc = want_numeric(c, e, &x);
     if (!rc && val_num(out, V_NUM, x.n)) rc = oom(c);
-    double p = pow(10, floor(d));
     if (!rc)
         for (int i = 0; i < x.n; i++) {
             double v = x.num[i];
-            out->num[i] = !isfinite(v) ? v : d == 0 ? nearbyint(v) : nearbyint(v * p) / p;
+            out->num[i] = r_round(v, floor(d));
         }
     val_free(&x);
     return rc;
@@ -1280,16 +1306,16 @@ static void cut_labels(const double *br, int nb, int right, char (*lab)[64])
     for (; dig <= 12; dig++) {
         int ok = 1;
         for (int i = 0; i + 1 < nb && ok; i++) {
-            snprintf(s[0], sizeof s[0], "%.*g", dig, br[i]);
-            snprintf(s[1], sizeof s[1], "%.*g", dig, br[i + 1]);
+            snprintf(s[0], sizeof s[0], "%.*g", dig, cc_tie_even(br[i], dig));
+            snprintf(s[1], sizeof s[1], "%.*g", dig, cc_tie_even(br[i + 1], dig));
             ok = strcmp(s[0], s[1]) != 0;
         }
         if (ok) break;
     }
     if (dig > 12) dig = 12;
     for (int i = 0; i + 1 < nb; i++) {
-        snprintf(s[0], sizeof s[0], "%.*g", dig, br[i]);
-        snprintf(s[1], sizeof s[1], "%.*g", dig, br[i + 1]);
+        snprintf(s[0], sizeof s[0], "%.*g", dig, cc_tie_even(br[i], dig));
+        snprintf(s[1], sizeof s[1], "%.*g", dig, cc_tie_even(br[i + 1], dig));
         /* include.lowest: the first (right) or last (left) interval closed */
         int lo_closed = right ? i == 0 : 1, hi_closed = right ? 1 : i + 2 == nb;
         snprintf(lab[i], 64, "%c%s,%s%c", lo_closed ? '[' : '(', s[0], s[1], hi_closed ? ']' : ')');

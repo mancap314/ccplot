@@ -364,6 +364,59 @@ static void test_scale_transforms(void)
     ccplot_clear_error();
 }
 
+static void test_scale_arguments(void)
+{
+    ccplot_clear_error();
+    /* limits censor points outside (an NA side keeps the data range) */
+    golden_plot("scale_limits",
+                ccplot(mtcars, aes("wt", "mpg"))
+                    ->geom_point()
+                    ->scale_x_continuous(.limits = { 2, 5 })
+                    ->scale_y_continuous(.limits = { CC_NA, 30 })
+                    ->render(400, 300));
+    /* a bar past the limit is removed after stacking, as in ggplot2 */
+    golden_plot("scale_limits_bars",
+                ccplot(mpg, aes("class"))->geom_bar()->scale_y_continuous(.limits = { 0, 50 })->render(420, 300));
+    /* breaks, labels and expansion */
+    golden_plot("scale_breaks_labels",
+                ccplot(mtcars, aes("wt", "mpg"))
+                    ->geom_point()
+                    ->scale_x_continuous(.breaks = cc_c(2, 3, 4, 5), .labels = cc_s("two", "three", "four", "five"))
+                    ->scale_y_continuous(.breaks = cc_c(15, 25, 35), .expand = expansion(.mult = { 0, 0.1 }))
+                    ->render(400, 300));
+    /* no breaks on y, ticks without labels on x */
+    golden_plot("scale_no_breaks",
+                ccplot(mtcars, aes("wt", "mpg"))
+                    ->geom_point()
+                    ->scale_y_continuous(.breaks = CC_NO_BREAKS)
+                    ->scale_x_continuous(.labels = CC_NO_LABELS)
+                    ->render(400, 300));
+    /* discrete limits (order, dropping "4"), labels, expansion */
+    golden_plot("scale_discrete",
+                ccplot(mpg, aes("drv", "hwy"))
+                    ->geom_boxplot()
+                    ->scale_x_discrete(.limits = cc_s("r", "f"), .labels = cc_s("rear", "front"),
+                                       .expand = expansion(.add = { 1, 1 }))
+                    ->render(400, 300));
+    golden_plot("scale_discrete_breaks",
+                ccplot(mpg, aes("class", "hwy"))
+                    ->geom_boxplot()
+                    ->scale_x_discrete(.breaks = cc_s("compact", "suv"), .name = "two of seven classes")
+                    ->render(420, 300));
+    /* breaks and labels of different lengths are an error */
+    Image *bad = ccplot(mtcars, aes("wt", "mpg"))
+                     ->geom_point()
+                     ->scale_x_continuous(.breaks = cc_c(2, 3), .labels = cc_s("a"))
+                     ->render(100, 100);
+    CHECK(bad == NULL);
+    CHECK(strstr(ccplot_last_error(), "breaks and labels have different lengths") != NULL);
+    ccplot_clear_error();
+    bad = ccplot(mtcars, aes("wt", "mpg"))->geom_point()->scale_x_continuous(.labels = cc_s("a", "b"))->render(100, 100);
+    CHECK(bad == NULL);
+    CHECK(strstr(ccplot_last_error(), "scale_x: breaks and labels have different lengths") != NULL);
+    ccplot_clear_error();
+}
+
 static void test_geom_reference_lines(void)
 {
     ccplot_clear_error();
@@ -1042,6 +1095,7 @@ TEST_MAIN(TEST_CASE(test_geom_point),
           TEST_CASE(test_orientation),
           TEST_CASE(test_after_stat_scale),
           TEST_CASE(test_scale_transforms),
+          TEST_CASE(test_scale_arguments),
           TEST_CASE(test_geom_area),
           TEST_CASE(test_geom_histogram),
           TEST_CASE(test_geom_col_bar),

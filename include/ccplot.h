@@ -464,11 +464,53 @@ typedef struct { int _cc; const char *label; } CcLabelArg;
  * and are labelled with the original values. .name replaces the axis title
  * (it wins over labs()).
  */
+/* A vector of strings, R's c("a", "b"): cc_s("a", "b"). */
+typedef struct {
+    const char *const *v;
+    int n;
+} CcStrings;
+
+#define cc_s(...)                                                              \
+    ((CcStrings){ (const char *const[]){ __VA_ARGS__ },                        \
+                  (int)(sizeof((const char *[]){ __VA_ARGS__ }) / sizeof(const char *)) })
+
+/* breaks = NULL / labels = NULL: none at all. */
+#define CC_NO_BREAKS ((CcDoubles){ NULL, -1 })
+#define CC_NO_LABELS ((CcStrings){ NULL, -1 })
+
+/* expansion(mult, add): each a {lower, upper} pair, e.g.
+ *   .expand = expansion(.mult = { 0, 0.05 })   .expand = expansion()  (none) */
+typedef struct {
+    int set_;
+    double mult[2], add[2];
+} CcExpansion;
+#define cc_expansion(...) ((CcExpansion){ .set_ = 1, __VA_ARGS__ })
+
 typedef struct {
     int _cc;
     const char *name;
     const char *transform, *trans;
+    double limits[2];       /* data units; CC_NA = from the data */
+    CcDoubles breaks;       /* data units; CC_NO_BREAKS for none */
+    CcStrings labels;       /* one per break; CC_NO_LABELS for none */
+    CcExpansion expand;     /* default: expansion(mult = 0.05) */
 } CcScaleContinuousArgs;
+
+#define CC_SCALE_CONTINUOUS_ARGS(...)                                          \
+    ((CcScaleContinuousArgs){ ._cc = 0, .limits = { CC_NA, CC_NA }, __VA_ARGS__ })
+
+/*
+ * Discrete position scales (scale_x_discrete()):
+ *   ->scale_x_discrete(.limits = cc_s("r", "f", "4"), .labels = cc_s("rear", "front", "4wd"))
+ * .limits: the levels shown, in order (others are dropped); .breaks: the
+ * levels that get a tick; .labels: one per break (default: every level).
+ */
+typedef struct {
+    int _cc;
+    const char *name;
+    CcStrings limits, breaks, labels;
+    CcExpansion expand;     /* default: expansion(add = 0.6) */
+} CcScaleDiscreteArgs;
 typedef struct { int _cc; const char *title, *subtitle; } CcTitleArgs;
 
 /*
@@ -658,6 +700,8 @@ typedef struct {
     M(CcPlot *, scale_y_sqrt_, (CcScaleContinuousArgs a), CC_PLOT_SINK)        \
     M(CcPlot *, scale_x_reverse_, (CcScaleContinuousArgs a), CC_PLOT_SINK)     \
     M(CcPlot *, scale_y_reverse_, (CcScaleContinuousArgs a), CC_PLOT_SINK)     \
+    M(CcPlot *, scale_x_discrete_, (CcScaleDiscreteArgs a), CC_PLOT_SINK)      \
+    M(CcPlot *, scale_y_discrete_, (CcScaleDiscreteArgs a), CC_PLOT_SINK)      \
     M(CcPlot *, ylab_, (CcLabelArg a), CC_PLOT_SINK)                           \
     M(CcPlot *, ggtitle_, (CcTitleArgs a), CC_PLOT_SINK)                       \
     M(CcPlot *, coord_cartesian_, (CcCoordArgs a), CC_PLOT_SINK)               \
@@ -759,14 +803,17 @@ typedef CcPlot Plot;
 #define geom_hex(...) geom_hex_(CC_LAYER_ARGS(__VA_ARGS__))
 #define labs(...) labs_(CC_ARGS(CcLabsArgs, __VA_ARGS__))
 #define xlab(...) xlab_(CC_ARGS(CcLabelArg, __VA_ARGS__))
-#define scale_x_continuous(...) scale_x_continuous_(CC_ARGS(CcScaleContinuousArgs, __VA_ARGS__))
-#define scale_y_continuous(...) scale_y_continuous_(CC_ARGS(CcScaleContinuousArgs, __VA_ARGS__))
-#define scale_x_log10(...) scale_x_log10_(CC_ARGS(CcScaleContinuousArgs, __VA_ARGS__))
-#define scale_y_log10(...) scale_y_log10_(CC_ARGS(CcScaleContinuousArgs, __VA_ARGS__))
-#define scale_x_sqrt(...) scale_x_sqrt_(CC_ARGS(CcScaleContinuousArgs, __VA_ARGS__))
-#define scale_y_sqrt(...) scale_y_sqrt_(CC_ARGS(CcScaleContinuousArgs, __VA_ARGS__))
-#define scale_x_reverse(...) scale_x_reverse_(CC_ARGS(CcScaleContinuousArgs, __VA_ARGS__))
-#define scale_y_reverse(...) scale_y_reverse_(CC_ARGS(CcScaleContinuousArgs, __VA_ARGS__))
+#define scale_x_continuous(...) scale_x_continuous_(CC_SCALE_CONTINUOUS_ARGS(__VA_ARGS__))
+#define scale_y_continuous(...) scale_y_continuous_(CC_SCALE_CONTINUOUS_ARGS(__VA_ARGS__))
+#define scale_x_log10(...) scale_x_log10_(CC_SCALE_CONTINUOUS_ARGS(__VA_ARGS__))
+#define scale_y_log10(...) scale_y_log10_(CC_SCALE_CONTINUOUS_ARGS(__VA_ARGS__))
+#define scale_x_sqrt(...) scale_x_sqrt_(CC_SCALE_CONTINUOUS_ARGS(__VA_ARGS__))
+#define scale_y_sqrt(...) scale_y_sqrt_(CC_SCALE_CONTINUOUS_ARGS(__VA_ARGS__))
+#define scale_x_reverse(...) scale_x_reverse_(CC_SCALE_CONTINUOUS_ARGS(__VA_ARGS__))
+#define scale_y_reverse(...) scale_y_reverse_(CC_SCALE_CONTINUOUS_ARGS(__VA_ARGS__))
+#define scale_x_discrete(...) scale_x_discrete_(CC_ARGS(CcScaleDiscreteArgs, __VA_ARGS__))
+#define scale_y_discrete(...) scale_y_discrete_(CC_ARGS(CcScaleDiscreteArgs, __VA_ARGS__))
+#define expansion(...) cc_expansion(__VA_ARGS__)
 #define ylab(...) ylab_(CC_ARGS(CcLabelArg, __VA_ARGS__))
 #define ggtitle(...) ggtitle_(CC_ARGS(CcTitleArgs, __VA_ARGS__))
 #define coord_cartesian(...) coord_cartesian_(CC_COORD_ARGS(__VA_ARGS__))

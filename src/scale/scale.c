@@ -104,16 +104,41 @@ static void expand_range(double lo, double hi, double mult, double add, double o
     out[1] = hi + d;
 }
 
+void cc_scale_opts_free(cc_scale_opts *o)
+{
+    free(o->breaks);
+    for (int i = 0; i < o->ndbreaks; i++) free(o->dbreaks[i]);
+    free(o->dbreaks);
+    for (int i = 0; i < o->nlabels; i++) free(o->labels[i]);
+    free(o->labels);
+    for (int i = 0; i < o->ndlimits; i++) free(o->dlimits[i]);
+    free(o->dlimits);
+    memset(o, 0, sizeof *o);
+    o->limits[0] = o->limits[1] = NAN;
+}
+
+/* scales::expand_range4(): each side with its own mult and add. */
+static void expand_range4(double lo, double hi, const double mult[2], const double add[2], double out[2])
+{
+    double a[2], z[2];
+    expand_range(lo, hi, mult[0], add[0], a);
+    expand_range(lo, hi, mult[1], add[1], z);
+    out[0] = a[0];
+    out[1] = z[1];
+}
+
 void cc_scale_view_range(const cc_scale *s, const double coord_lim[2], int expand, double out[2])
 {
     int has_coord = coord_lim && coord_lim[0] == coord_lim[0] && coord_lim[1] == coord_lim[1];
+    const cc_scale_opts *o = s->opts && s->opts->has_expand ? s->opts : NULL;
     if (s->kind == CC_SCALE_DISC && s->nlevels > 0) {
         double lim[2] = { 1, (double)s->nlevels };
         if (has_coord) lim[0] = coord_lim[0], lim[1] = coord_lim[1];
         double d[2];
         /* expansion(add = 0.6); a single level is a zero-width range, which
          * expand_range() widens by 1 instead */
-        expand_range(lim[0], lim[1], 0, expand ? 0.6 : 0, d);
+        if (o && expand) expand_range4(lim[0], lim[1], o->mult, o->add, d);
+        else expand_range(lim[0], lim[1], 0, expand ? 0.6 : 0, d);
         if (s->has_range && !has_coord) { /* continuous values widen it */
             if (s->range[0] < d[0]) d[0] = s->range[0];
             if (s->range[1] > d[1]) d[1] = s->range[1];
@@ -133,7 +158,9 @@ void cc_scale_view_range(const cc_scale *s, const double coord_lim[2], int expan
         lo = 0; /* no data */
         hi = 1;
     }
-    if (expand) {
+    if (expand && o) {
+        expand_range4(lo, hi, o->mult, o->add, out);
+    } else if (expand) {
         expand_range(lo, hi, 0.05, 0, out);
     } else if (fabs(hi - lo) < 1e-10 * fmax(1.0, fabs(lo))) {
         expand_range(lo, hi, 0, 0, out); /* zero width still widened */
@@ -248,22 +275,41 @@ static int log_breaks(double lo, double hi, double *out, int max)
     return cc_extended_breaks(lo_v, hi_v, n, out, max);
 }
 
-void cc_scale_breaks(const cc_scale *s, const double range[2], cc_breaks *b)
+int cc_scale_breaks(const cc_scale *s, const double range[2], cc_breaks *b)
 {
     memset(b, 0, sizeof *b);
+    const cc_scale_opts *o = s->opts;
     if (s->kind == CC_SCALE_DISC) {
-        for (int k = 0; k < s->nlevels && b->n < CC_MAX_BREAKS; k++) {
+        if (o && o->ndbreaks < 0) return 0;
+        int j = 0; /* index among the breaks, for labels */
+        int nbr = o && o->ndbreaks > 0 ? 0 : s->nlevels;
+        for (int k = 0; k < s->nlevels; k++) {
+            if (o && o->ndbreaks > 0) {
+                int in = 0;
+                for (int q = 0; q < o->ndbreaks; q++) in |= strcmp(o->dbreaks[q], s->levels[k]) == 0;
+                if (!in) continue;
+                nbr++;
+            }
             double p = k + 1;
-            if (p < range[0] - 1e-9 || p > range[1] + 1e-9) continue;
+            int lab = j++;
+            if (p < range[0] - 1e-9 || p > range[1] + 1e-9 || b->n >= CC_MAX_BREAKS) continue;
             b->pos[b->n] = p;
-            snprintf(b->label[b->n], CC_LABEL_MAX, "%s", s->levels[k]);
+            const char *t = s->levels[k];
+            if (o && o->nlabels < 0) t = "";
+            else if (o && o->nlabels > 0) t = lab < o->nlabels ? o->labels[lab] : "";
+            snprintf(b->label[b->n], CC_LABEL_MAX, "%s", t);
             b->n++;
         }
-        return;
+        if (o && o->nlabels > 0 && o->nlabels != nbr) return -1;
+        return 0;
     }
+    if (o && o->nbreaks < 0) return 0;
     double raw[CC_MAX_BREAKS], data[CC_MAX_BREAKS];
     int n;
-    if (s->trans == CC_TRANS_IDENTITY) {
+    if (o && o->nbreaks > 0) { /* user breaks, data units */
+        n = o->nbreaks < CC_MAX_BREAKS ? o->nbreaks : CC_MAX_BREAKS;
+        for (int i = 0; i < n; i++) data[i] = o->breaks[i], raw[i] = cc_trans_apply(s->trans, data[i]);
+    } else if (s->trans == CC_TRANS_IDENTITY) {
         n = cc_extended_breaks(range[0], range[1], 5, raw, CC_MAX_BREAKS);
         memcpy(data, raw, (size_t)n * sizeof *raw);
     } else {
@@ -280,14 +326,22 @@ void cc_scale_breaks(const cc_scale *s, const double range[2], cc_breaks *b)
     }
     /* censor breaks outside the range (tolerating rounding) */
     double eps = 1e-10 * (range[1] - range[0]);
+    if (o && o->nlabels > 0 && o->nlabels != n) return -1; /* labels match the breaks */
     double kept[CC_MAX_BREAKS];
+    int idx[CC_MAX_BREAKS];
     for (int i = 0; i < n; i++)
-        if (raw[i] >= range[0] - eps && raw[i] <= range[1] + eps) kept[b->n] = data[i], b->pos[b->n++] = raw[i];
-    char (*txt)[CC_NUMBUF] = malloc((size_t)(b->n > 0 ? b->n : 1) * sizeof *txt);
-    if (txt) { /* labels of the untransformed values */
-        cc_format_numbers(kept, b->n, 7, txt);
-        for (int i = 0; i < b->n; i++) snprintf(b->label[i], CC_LABEL_MAX, "%s", txt[i]);
-        free(txt);
+        if (isfinite(raw[i]) && raw[i] >= range[0] - eps && raw[i] <= range[1] + eps)
+            idx[b->n] = i, kept[b->n] = data[i], b->pos[b->n++] = raw[i];
+    if (o && o->nlabels != 0) {
+        for (int i = 0; i < b->n; i++)
+            snprintf(b->label[i], CC_LABEL_MAX, "%s", o->nlabels > 0 ? o->labels[idx[i]] : "");
+    } else {
+        char (*txt)[CC_NUMBUF] = malloc((size_t)(b->n > 0 ? b->n : 1) * sizeof *txt);
+        if (txt) { /* labels of the untransformed values */
+            cc_format_numbers(kept, b->n, 7, txt);
+            for (int i = 0; i < b->n; i++) snprintf(b->label[i], CC_LABEL_MAX, "%s", txt[i]);
+            free(txt);
+        }
     }
     /* minor breaks from the uncensored majors, minus the majors (in
      * transformed space; regular_minor_breaks(reverse) mirrors the same) */
@@ -299,6 +353,7 @@ void cc_scale_breaks(const cc_scale *s, const double range[2], cc_breaks *b)
         for (int j = 0; j < b->n; j++) is_major |= fabs(mn[i] - b->pos[j]) < 1e-9 * (range[1] - range[0]);
         if (!is_major) b->minor[b->nminor++] = mn[i];
     }
+    return 0;
 }
 
 /* ------------------------------------------------------------------------ */

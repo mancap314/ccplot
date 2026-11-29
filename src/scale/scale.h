@@ -18,6 +18,27 @@ int cc_trans_parse(const char *name);
 double cc_trans_apply(cc_trans t, double v);
 double cc_trans_inverse(cc_trans t, double v);
 
+/*
+ * User settings of a position scale (scale_x_continuous(), scale_x_discrete()
+ * & co). Counts: 0 = default, -1 = none (ggplot2's NULL).
+ */
+typedef struct {
+    cc_trans trans;
+    double limits[2];       /* continuous, data units; NaN = from the data */
+    int nbreaks;            /* continuous breaks, data units */
+    double *breaks;
+    int ndbreaks;           /* discrete breaks (levels) */
+    char **dbreaks;
+    int nlabels;            /* labels of the breaks, in order */
+    char **labels;
+    int ndlimits;           /* discrete limits: the levels, in order */
+    char **dlimits;
+    int has_expand;         /* expansion(mult, add), lower and upper side */
+    double mult[2], add[2];
+} cc_scale_opts;
+
+void cc_scale_opts_free(cc_scale_opts *o);
+
 typedef struct {
     cc_aes_id aes;
     cc_scale_kind kind;
@@ -31,6 +52,7 @@ typedef struct {
     int all_char;  /* only character data so far: levels kept sorted */
     char *title;   /* owned */
     cc_trans trans; /* continuous position scales: data are already transformed */
+    const cc_scale_opts *opts; /* position scales: user settings, or NULL */
 } cc_scale;
 
 void cc_scale_init(cc_scale *s, cc_aes_id aes);
@@ -67,7 +89,7 @@ typedef struct {
 /* Major breaks with labels (continuous: extended breaks on `range`, labels
  * formatted like R's format(); discrete: one per level at 1..n), and minor
  * breaks (continuous only) within `range`. */
-void cc_scale_breaks(const cc_scale *s, const double range[2], cc_breaks *b);
+int cc_scale_breaks(const cc_scale *s, const double range[2], cc_breaks *b);
 
 /*
  * Maps a non-position aesthetic of a layer to visual values, filling the

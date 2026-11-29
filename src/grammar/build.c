@@ -36,6 +36,8 @@ int cc_built_layer_has(const cc_built *b, int layer, cc_aes_id a)
 
 typedef int (*aes_pred)(cc_aes_id);
 
+static void scale_limits(const cc_scale_opts *o, double lim[2]);
+
 /* Kind of the first vector among the aesthetics matching `pred`. */
 static cc_scale_kind position_kind(const cc_built *b, cc_aes_id primary, aes_pred pred)
 {
@@ -62,6 +64,23 @@ static int map_discrete_positions(cc_built *b, cc_scale *scales, const int *slot
             for (int a = 0; a < CC_A_COUNT; a++)
                 if (pred((cc_aes_id)a) && cc_scale_train_disc(&scales[slot[p]], &cc_built_ld(b, l, p)->aes[a]))
                     goto oom;
+    /* scale_x_discrete(limits): exactly these levels, in this order */
+    for (int s = 0; s < CC_FACET_MAX_PANELS; s++) {
+        const cc_scale_opts *o = scales[s].opts;
+        if (!o || o->ndlimits <= 0 || scales[s].kind != CC_SCALE_DISC) continue;
+        for (int k = 0; k < scales[s].nlevels; k++) free(scales[s].levels[k]);
+        free(scales[s].levels);
+        scales[s].levels = calloc((size_t)o->ndlimits, sizeof *scales[s].levels);
+        scales[s].nlevels = 0;
+        if (!scales[s].levels) goto oom;
+        for (int k = 0; k < o->ndlimits; k++) {
+            size_t len = strlen(o->dlimits[k]) + 1;
+            if (!(scales[s].levels[k] = malloc(len))) goto oom;
+            memcpy(scales[s].levels[k], o->dlimits[k], len);
+            scales[s].nlevels++;
+        }
+        scales[s].all_char = 0;
+    }
     for (int l = 0; l < b->nlayers; l++)
         for (int p = 0; p < b->npanels; p++) {
             cc_ldata *d = cc_built_ld(b, l, p);
@@ -104,6 +123,18 @@ static void train_positions(cc_built *b, cc_scale *scales, int nslots, const int
                     cc_scale_train_num(&scales[slot[p]], v->num, v->n);
             }
     }
+    /* continuous limits replace the trained range (NA sides keep it) */
+    for (int s = 0; s < nslots; s++) {
+        const cc_scale_opts *o = scales[s].opts;
+        if (!o || scales[s].kind == CC_SCALE_DISC) continue;
+        double lim[2];
+        scale_limits(o, lim);
+        for (int k = 0; k < 2; k++) {
+            if (lim[k] != lim[k]) continue;
+            if (!scales[s].has_range) scales[s].range[0] = scales[s].range[1] = lim[k], scales[s].has_range = 1;
+            scales[s].range[k] = lim[k];
+        }
+    }
 }
 
 /* The aesthetic in the geom's frame of a horizontal layer. */
@@ -125,9 +156,46 @@ static cc_aes_id frame_aes(cc_aes_id a, int flipped)
 static cc_trans stat_trans(const cc_plot_impl *p, const cc_built *b, int i, cc_aes_id a)
 {
     cc_aes_id pa = frame_aes(a, b->flipped[i]);
-    if (cc_aes_is_x(pa)) return (cc_trans)p->trans_x;
-    if (cc_aes_is_y(pa)) return (cc_trans)p->trans_y;
+    if (cc_aes_is_x(pa)) return (cc_trans)p->pos[0].trans;
+    if (cc_aes_is_y(pa)) return (cc_trans)p->pos[1].trans;
     return CC_TRANS_IDENTITY;
+}
+
+/* A scale's limits in transformed space, sorted; NaN sides are open. */
+static void scale_limits(const cc_scale_opts *o, double lim[2])
+{
+    lim[0] = cc_trans_apply(o->trans, o->limits[0]);
+    lim[1] = cc_trans_apply(o->trans, o->limits[1]);
+    if (lim[0] > lim[1]) {
+        double t = lim[0];
+        lim[0] = lim[1], lim[1] = t;
+    }
+}
+
+/* oob = censor: continuous position values outside the scale limits become
+ * NA (ggplot2's map_position(), before and after the stat and after the
+ * position adjustment). `in_frame`: the data are in the geom's frame. */
+static void censor_positions(const cc_plot_impl *p, const cc_built *b, int in_frame)
+{
+    if (p->pos[0].limits[0] != p->pos[0].limits[0] && p->pos[0].limits[1] != p->pos[0].limits[1] &&
+        p->pos[1].limits[0] != p->pos[1].limits[0] && p->pos[1].limits[1] != p->pos[1].limits[1])
+        return;
+    double lim[2][2];
+    scale_limits(&p->pos[0], lim[0]);
+    scale_limits(&p->pos[1], lim[1]);
+    for (int i = 0; i < b->nlayers; i++)
+        for (int q = 0; q < b->npanels; q++) {
+            cc_ldata *d = cc_built_ld(b, i, q);
+            for (int a = 0; a < CC_A_COUNT; a++) {
+                cc_aes_id pa = in_frame ? frame_aes((cc_aes_id)a, b->flipped[i]) : (cc_aes_id)a;
+                int axis = cc_aes_is_x(pa) ? 0 : cc_aes_is_y(pa) ? 1 : -1;
+                cc_vec *v = &d->aes[a];
+                if (axis < 0 || v->kind != CC_VEC_NUM || v->mapped_discrete) continue;
+                double lo = lim[axis][0], hi = lim[axis][1];
+                for (int r = 0; r < d->n; r++)
+                    if (v->num[r] < lo || v->num[r] > hi) v->num[r] = NAN;
+            }
+        }
 }
 
 /* after_stat() mappings of layer i, panel d: computed variables (or
@@ -362,18 +430,23 @@ int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
 
     /* scale transforms: continuous position columns in transformed space
      * from here on (ggplot2's transform_df) */
-    for (int s = 0; s < CC_FACET_MAX_PANELS; s++) b->xs[s].trans = p->trans_x, b->ys[s].trans = p->trans_y;
-    if (p->trans_x || p->trans_y)
+    for (int s = 0; s < CC_FACET_MAX_PANELS; s++) {
+        b->xs[s].trans = p->pos[0].trans, b->ys[s].trans = p->pos[1].trans;
+        b->xs[s].opts = &p->pos[0], b->ys[s].opts = &p->pos[1];
+    }
+    if (p->pos[0].trans || p->pos[1].trans)
         for (int i = 0; i < p->nlayers * b->npanels; i++) {
             cc_ldata *d = &b->ld[i];
             for (int a = 0; a < CC_A_COUNT; a++) {
-                cc_trans t = cc_aes_is_x((cc_aes_id)a) ? (cc_trans)p->trans_x
-                             : cc_aes_is_y((cc_aes_id)a) ? (cc_trans)p->trans_y : CC_TRANS_IDENTITY;
+                cc_trans t = cc_aes_is_x((cc_aes_id)a) ? (cc_trans)p->pos[0].trans
+                             : cc_aes_is_y((cc_aes_id)a) ? (cc_trans)p->pos[1].trans : CC_TRANS_IDENTITY;
                 cc_vec *v = &d->aes[a];
                 if (t == CC_TRANS_IDENTITY || v->kind != CC_VEC_NUM || v->mapped_discrete) continue;
                 for (int r = 0; r < d->n; r++) v->num[r] = cc_trans_apply(t, v->num[r]);
             }
         }
+
+    censor_positions(p, b, 0);
 
     /* 2. discrete positions (per slot) */
     cc_scale_kind xk = position_kind(b, CC_A_X, cc_aes_is_x), yk = position_kind(b, CC_A_Y, cc_aes_is_y);
@@ -489,6 +562,8 @@ int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
             }
     }
 
+    censor_positions(p, b, 1); /* after positions, as ggplot2 maps again */
+
     /* 5. position scales per slot; non-position scales across all panels */
     for (int s = 0; s < CC_FACET_MAX_PANELS; s++) {
         if (b->xs[s].kind == CC_SCALE_NONE) b->xs[s].kind = CC_SCALE_CONT;
@@ -529,18 +604,24 @@ int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
     /* coord_cartesian() limits are in data units: transform them too */
     double xlim[2], ylim[2];
     for (int k = 0; k < 2; k++) {
-        xlim[k] = cc_trans_apply((cc_trans)p->trans_x, p->xlim[k]);
-        ylim[k] = cc_trans_apply((cc_trans)p->trans_y, p->ylim[k]);
+        xlim[k] = cc_trans_apply((cc_trans)p->pos[0].trans, p->xlim[k]);
+        ylim[k] = cc_trans_apply((cc_trans)p->pos[1].trans, p->ylim[k]);
     }
     if (xlim[0] > xlim[1]) { double t = xlim[0]; xlim[0] = xlim[1]; xlim[1] = t; }
     if (ylim[0] > ylim[1]) { double t = ylim[0]; ylim[0] = ylim[1]; ylim[1] = t; }
     for (int s = 0; s < b->nxs; s++) {
         cc_scale_view_range(&b->xs[s], xlim, p->expand, b->xr[s]);
-        cc_scale_breaks(&b->xs[s], b->xr[s], &b->xb[s]);
+        if (cc_scale_breaks(&b->xs[s], b->xr[s], &b->xb[s])) {
+            snprintf(err, errsz, "scale_x: breaks and labels have different lengths");
+            goto fail;
+        }
     }
     for (int s = 0; s < b->nys; s++) {
         cc_scale_view_range(&b->ys[s], ylim, p->expand, b->yr[s]);
-        cc_scale_breaks(&b->ys[s], b->yr[s], &b->yb[s]);
+        if (cc_scale_breaks(&b->ys[s], b->yr[s], &b->yb[s])) {
+            snprintf(err, errsz, "scale_y: breaks and labels have different lengths");
+            goto fail;
+        }
     }
     return 0;
 oom:

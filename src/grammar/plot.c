@@ -90,6 +90,8 @@ static void plot_destroy(CcObj *o)
         for (int i = 0; i < CC_A_COUNT; i++) free(d->aes_label[i]);
         free(d->scale_name[0]);
         free(d->scale_name[1]);
+        cc_scale_opts_free(&d->pos[0]);
+        cc_scale_opts_free(&d->pos[1]);
         free(d);
     }
     free(p);
@@ -149,6 +151,8 @@ static CcPlot *impl_scale_x_sqrt_(CcScaleContinuousArgs a);
 static CcPlot *impl_scale_y_sqrt_(CcScaleContinuousArgs a);
 static CcPlot *impl_scale_x_reverse_(CcScaleContinuousArgs a);
 static CcPlot *impl_scale_y_reverse_(CcScaleContinuousArgs a);
+static CcPlot *impl_scale_x_discrete_(CcScaleDiscreteArgs a);
+static CcPlot *impl_scale_y_discrete_(CcScaleDiscreteArgs a);
 static CcPlot *impl_ylab_(CcLabelArg a);
 static CcPlot *impl_ggtitle_(CcTitleArgs a);
 static CcPlot *impl_coord_cartesian_(CcCoordArgs a);
@@ -207,6 +211,8 @@ CcPlot *cc_ccplot_(CcPlotArgs a)
     p->impl_ = d;
     d->mapping = cc_aes_copy(&a.mapping);
     d->xlim[0] = d->xlim[1] = d->ylim[0] = d->ylim[1] = CC_NA;
+    cc_scale_opts_free(&d->pos[0]); /* clears, with NA limits */
+    cc_scale_opts_free(&d->pos[1]);
     d->expand = 1;
     cc_theme_grey(&d->theme, 11, CC_NA, CC_NA);
     cc_obj_push(&p->obj);
@@ -427,8 +433,45 @@ static CcPlot *impl_ggtitle_(CcTitleArgs a)
 /* Coordinates                                                               */
 /* ------------------------------------------------------------------------ */
 
+/* Owned copies of a string vector (n <= 0: none). 0, or -1 out of memory. */
+static int dup_strings(CcStrings s, char ***out, int *n)
+{
+    *out = NULL;
+    *n = s.n < 0 ? -1 : 0;
+    if (s.n <= 0 || !s.v) return 0;
+    char **v = calloc((size_t)s.n, sizeof *v);
+    if (!v) return -1;
+    for (int i = 0; i < s.n; i++)
+        if (!(v[i] = dupstr(s.v[i] ? s.v[i] : ""))) {
+            for (int k = 0; k < i; k++) free(v[k]);
+            free(v);
+            return -1;
+        }
+    *out = v;
+    *n = s.n;
+    return 0;
+}
+
+static int set_scale_name(cc_plot_impl *d, int axis, const char *name)
+{
+    if (!name) return 0;
+    char *nm = dupstr(name);
+    if (!nm) return -1;
+    free(d->scale_name[axis]);
+    d->scale_name[axis] = nm;
+    return 0;
+}
+
+static void set_expansion(cc_scale_opts *o, CcExpansion e)
+{
+    if (!e.set_) return;
+    o->has_expand = 1;
+    for (int k = 0; k < 2; k++) o->mult[k] = e.mult[k], o->add[k] = e.add[k];
+}
+
 /* scale_*_continuous(): axis 0 = x, 1 = y; `forced` is the transform of
- * the scale_*_log10() & co shortcuts (NULL: from the arguments). */
+ * the scale_*_log10() & co shortcuts (NULL: from the arguments). The new
+ * scale replaces the axis's previous one, as in ggplot2. */
 static CcPlot *set_position_scale(int axis, CcScaleContinuousArgs a, const char *fn, const char *forced)
 {
     CcPlot *p = cc_plot_self();
@@ -440,20 +483,64 @@ static CcPlot *set_position_scale(int axis, CcScaleContinuousArgs a, const char 
                              "\"reverse\")", fn, tn);
         return p;
     }
-    cc_plot_impl *d = p->impl_;
-    if (axis == 0) d->trans_x = t;
-    else d->trans_y = t;
-    if (a.name) {
-        char *nm = dupstr(a.name);
-        if (!nm) {
-            cc_obj_fail(&p->obj, "out of memory in %s()", fn);
-            return p;
-        }
-        free(d->scale_name[axis]);
-        d->scale_name[axis] = nm;
+    if (a.breaks.n > 0 && a.labels.n > 0 && a.breaks.n != a.labels.n) {
+        cc_obj_fail(&p->obj, "%s(): breaks and labels have different lengths (%d and %d)", fn, a.breaks.n,
+                    a.labels.n);
+        return p;
     }
+    cc_plot_impl *d = p->impl_;
+    cc_scale_opts o;
+    memset(&o, 0, sizeof o);
+    o.trans = (cc_trans)t;
+    o.limits[0] = a.limits[0], o.limits[1] = a.limits[1];
+    o.nbreaks = a.breaks.n < 0 ? -1 : 0;
+    if (a.breaks.n > 0 && a.breaks.v) {
+        if (!(o.breaks = malloc((size_t)a.breaks.n * sizeof *o.breaks))) goto oom;
+        memcpy(o.breaks, a.breaks.v, (size_t)a.breaks.n * sizeof *o.breaks);
+        o.nbreaks = a.breaks.n;
+    }
+    if (dup_strings(a.labels, &o.labels, &o.nlabels)) goto oom;
+    set_expansion(&o, a.expand);
+    if (set_scale_name(d, axis, a.name)) goto oom;
+    cc_scale_opts_free(&d->pos[axis]);
+    d->pos[axis] = o;
+    return p;
+oom:
+    cc_scale_opts_free(&o);
+    cc_obj_fail(&p->obj, "out of memory in %s()", fn);
     return p;
 }
+
+static CcPlot *set_discrete_scale(int axis, CcScaleDiscreteArgs a, const char *fn)
+{
+    CcPlot *p = cc_plot_self();
+    if (p == &plot_sink || cc_obj_failed(&p->obj)) return p;
+    int nb = a.breaks.n > 0 ? a.breaks.n : a.limits.n > 0 ? a.limits.n : 0;
+    if (a.labels.n > 0 && nb > 0 && a.labels.n != nb) {
+        cc_obj_fail(&p->obj, "%s(): breaks and labels have different lengths (%d and %d)", fn, nb, a.labels.n);
+        return p;
+    }
+    cc_plot_impl *d = p->impl_;
+    cc_scale_opts o;
+    memset(&o, 0, sizeof o);
+    o.limits[0] = o.limits[1] = NAN;
+    if (dup_strings(a.limits, &o.dlimits, &o.ndlimits) || dup_strings(a.breaks, &o.dbreaks, &o.ndbreaks) ||
+        dup_strings(a.labels, &o.labels, &o.nlabels))
+        goto oom;
+    if (o.ndlimits < 0) o.ndlimits = 0;
+    set_expansion(&o, a.expand);
+    if (set_scale_name(d, axis, a.name)) goto oom;
+    cc_scale_opts_free(&d->pos[axis]);
+    d->pos[axis] = o;
+    return p;
+oom:
+    cc_scale_opts_free(&o);
+    cc_obj_fail(&p->obj, "out of memory in %s()", fn);
+    return p;
+}
+
+static CcPlot *impl_scale_x_discrete_(CcScaleDiscreteArgs a) { return set_discrete_scale(0, a, "scale_x_discrete"); }
+static CcPlot *impl_scale_y_discrete_(CcScaleDiscreteArgs a) { return set_discrete_scale(1, a, "scale_y_discrete"); }
 
 static CcPlot *impl_scale_x_continuous_(CcScaleContinuousArgs a) { return set_position_scale(0, a, "scale_x_continuous", NULL); }
 static CcPlot *impl_scale_y_continuous_(CcScaleContinuousArgs a) { return set_position_scale(1, a, "scale_y_continuous", NULL); }

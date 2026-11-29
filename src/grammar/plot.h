@@ -10,6 +10,7 @@
 #include "runtime/chain.h"
 #include "facet/facet.h"
 #include "theme/theme.h"
+#include "scale/scale.h"
 
 struct cc_geom;
 struct cc_stat;
@@ -50,7 +51,7 @@ typedef struct cc_plot_impl {
     /* facets */
     cc_facet_spec facet;
     /* position scales: scale_x_continuous() & co */
-    int trans_x, trans_y;   /* cc_trans */
+    cc_scale_opts pos[2];   /* x, y */
     char *scale_name[2];    /* x, y; NULL = default title */
     /* axis guides (set_ = 0: default) */
     CcGuideAxis guide_x, guide_y;

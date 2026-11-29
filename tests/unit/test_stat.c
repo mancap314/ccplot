@@ -4,6 +4,7 @@
 #include "test.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -256,7 +257,107 @@ static void test_stat_boxplot(void)
     CHECK(cc_stat_find("boxplot") == &CC_STAT_BOXPLOT);
 }
 
+static void test_stat_density(void)
+{
+    /* R: bw.nrd0(mtcars$mpg) = 0.9 * min(sd, IQR / 1.34) * 32^-0.2, printed
+     * by density(mtcars$mpg) as 2.477 */
+    DataFrame *cars = mtcars->$$;
+    int nm = cc_df_nrow(cars);
+    const double *v = cc_df_num(cars, cc_df_find(cars, "mpg"));
+    double bw = cc_bw_nrd0(v, nm);
+    CHECK_NEAR(bw, 0.9 * (7.375 / 1.34) * 0.5, 1e-12);
+    CHECK_NEAR(bw, 2.477, 5e-4);
+    CHECK_NEAR(cc_bw_nrd(v, nm), 1.06 * (7.375 / 1.34) * 0.5, 1e-12);
+    CHECK_NEAR(cc_bw_nrd0((const double[]){ 3, 3, 3 }, 3), 0.9 * 3 * pow(3.0, -0.2), 1e-12); /* sd 0 */
+    CHECK(cc_bw_nrd0((const double[]){ 1 }, 1) != cc_bw_nrd0((const double[]){ 1 }, 1));     /* NaN */
+
+    /* density(): close to the exact kernel sum, integrates to ~1 */
+    double ox[512], oy[512];
+    REQUIRE(cc_density(v, NULL, nm, bw, CC_KERNEL_GAUSSIAN, 512, 5, 40, ox, oy) == 0);
+    CHECK_NEAR(ox[0], 5, 0);
+    CHECK_NEAR(ox[511], 40, 0);
+    double integral = 0, maxerr = 0;
+    for (int i = 0; i < 512; i++) {
+        double exact = 0;
+        for (int j = 0; j < nm; j++) {
+            double z = (ox[i] - v[j]) / bw;
+            exact += exp(-0.5 * z * z) / (bw * sqrt(2 * 3.14159265358979323846)) / nm;
+        }
+        if (fabs(oy[i] - exact) > maxerr) maxerr = fabs(oy[i] - exact);
+        if (i > 0) integral += 0.5 * (oy[i] + oy[i - 1]) * (ox[i] - ox[i - 1]);
+    }
+    CHECK(maxerr < 2e-4);           /* binning error only (peak ~0.07) */
+    CHECK_NEAR(integral, 1, 2e-3);  /* tails beyond [5, 40] are tiny */
+    /* other kernels keep unit mass */
+    cc_kernel k;
+    REQUIRE(cc_kernel_parse("epanechnikov", &k) == 0);
+    CHECK(k == CC_KERNEL_EPANECHNIKOV);
+    REQUIRE(cc_kernel_parse("rect", &k) == 0);
+    CHECK(k == CC_KERNEL_RECTANGULAR);
+    CHECK(cc_kernel_parse("bogus", &k) == -1);
+    for (int kk = 0; kk <= CC_KERNEL_OPTCOSINE; kk++) {
+        REQUIRE(cc_density(v, NULL, nm, bw, (cc_kernel)kk, 512, 0, 45, ox, oy) == 0);
+        double s = 0;
+        for (int i = 1; i < 512; i++) s += 0.5 * (oy[i] + oy[i - 1]) * (ox[i] - ox[i - 1]);
+        /* the rectangular kernel's hard edges fall between grid points:
+         * up to about dx / width of its mass is lost, as in R */
+        CHECK_NEAR(s, 1, kk == CC_KERNEL_RECTANGULAR ? 1.5e-2 : 3e-3);
+    }
+
+    /* the stat: 512 rows over the x scale, computed variables */
+    char err[200];
+    cc_ldata in, out;
+    cc_stat_ctx ctx = { { 10, 34 }, NULL, 0, 0, 0 };
+    make_x(&in, v, nm);
+    cc_layer l = layer_with(CC_LAYER_ARGS());
+    REQUIRE(CC_STAT_DENSITY.compute(&l, &in, &out, &ctx, err, sizeof err) == 0);
+    CHECK_EQ_INT(out.n, 512);
+    CHECK_NEAR(cc_ldata_num(&out, CC_A_X)[0], 10, 0);
+    CHECK_NEAR(cc_ldata_num(&out, CC_A_X)[511], 34, 0);
+    const double *dens = cc_ldata_extra(&out, "density"), *cnt = cc_ldata_extra(&out, "count");
+    const double *sc = cc_ldata_extra(&out, "scaled");
+    REQUIRE(dens && cnt && sc);
+    CHECK_NEAR(cnt[100], dens[100] * 32, 1e-12);
+    double mx = 0;
+    for (int i = 0; i < 512; i++) mx = fmax(mx, sc[i]);
+    CHECK_NEAR(mx, 1, 0);
+    CHECK_NEAR(cc_ldata_extra(&out, "n")[0], 32, 0);
+    cc_ldata_free(&out);
+
+    /* trim = 1: the data range; n and adjust */
+    l = layer_with(CC_LAYER_ARGS(.trim = 1, .n = 64, .adjust = 2));
+    REQUIRE(CC_STAT_DENSITY.compute(&l, &in, &out, &ctx, err, sizeof err) == 0);
+    CHECK_EQ_INT(out.n, 64);
+    CHECK_NEAR(cc_ldata_num(&out, CC_A_X)[0], 10.4, 1e-12);
+    CHECK_NEAR(cc_ldata_num(&out, CC_A_X)[63], 33.9, 1e-12);
+    cc_ldata_free(&out);
+
+    /* bounds: reflected mass stays inside [10.4, 35] */
+    l = layer_with(CC_LAYER_ARGS(.bounds = { 10.4, 35 }));
+    REQUIRE(CC_STAT_DENSITY.compute(&l, &in, &out, &ctx, err, sizeof err) == 0);
+    CHECK_NEAR(cc_ldata_num(&out, CC_A_X)[0], 10.4, 1e-12);
+    double s = 0;
+    const double *bx = cc_ldata_num(&out, CC_A_X), *by = cc_ldata_extra(&out, "density");
+    for (int i = 1; i < out.n; i++) s += 0.5 * (by[i] + by[i - 1]) * (bx[i] - bx[i - 1]);
+    CHECK(s > 0.95 && s < 1.01); /* range ends at 34 (the scale), so a little is cut */
+    cc_ldata_free(&out);
+
+    /* errors and small groups */
+    l = layer_with(CC_LAYER_ARGS(.kernel = "nope"));
+    CHECK(CC_STAT_DENSITY.compute(&l, &in, &out, &ctx, err, sizeof err) == -1);
+    CHECK_STR_EQ(err, "stat_density(): unknown kernel \"nope\"");
+    cc_ldata_free(&in);
+    make_x(&in, (const double[]){ 5 }, 1);
+    l = layer_with(CC_LAYER_ARGS());
+    REQUIRE(CC_STAT_DENSITY.compute(&l, &in, &out, &ctx, err, sizeof err) == 0);
+    CHECK_EQ_INT(out.n, 0); /* fewer than two points: dropped */
+    cc_ldata_free(&in);
+    cc_ldata_free(&out);
+    df_free(cars);
+}
+
 TEST_MAIN(TEST_CASE(test_stat_count),
+          TEST_CASE(test_stat_density),
           TEST_CASE(test_stat_boxplot),
           TEST_CASE(test_stat_bin),
           TEST_CASE(test_stat_identity_and_align))

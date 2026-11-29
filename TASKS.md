@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 94 / 140 tasks done. Current phase: Phase 6 (Phases 0–5 complete; v0.1.0 MVP tagged).
+**Status:** 95 / 141 tasks done. Current phase: Phase 6 (Phases 0–5 complete; v0.1.0 MVP tagged).
 
 ---
 
@@ -113,7 +113,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 ## Phase 6 — Stats and geoms expansion
 - [x] `geom_boxplot` / `stat_boxplot`
 - [ ] `geom_violin` / `stat_ydensity`
-- [ ] `geom_density` / `stat_density` (KDE, `bw.nrd0`)
+- [x] `geom_density` / `stat_density` (KDE, `bw.nrd0`)
 - [ ] `geom_smooth` / `stat_smooth` (`lm`, with SE ribbon)
 - [ ] `stat_smooth` `loess` method
 - [ ] `geom_ribbon`
@@ -130,6 +130,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [ ] `geom_hex`, `geom_bin_2d`
 - [x] `position_dodge`, `position_dodge2`
 - [ ] `position_fill`, `position_jitter`, `position_nudge`
+- [ ] Horizontal orientation (`orientation`, flipped aesthetics) for bar, col, histogram, boxplot, density, violin
 - [ ] `after_stat()` and `after_scale()` mappings
 - [ ] Unit tests vs R values (KDE, loess, quantiles, binning)
 

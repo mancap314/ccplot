@@ -317,6 +317,11 @@ typedef struct {
     double notchwidth;      /* notch width relative to the box (0.5) */
     double fatten;          /* median line width factor (2) */
     double outlier_shape, outlier_size, outlier_stroke, outlier_alpha;
+    /* stat_density (geom_density) */
+    double bw;              /* bandwidth; NA: the bw_rule ("nrd0")      */
+    double adjust;          /* bandwidth multiplier (1)                */
+    double n;               /* number of points (512)                  */
+    double bounds[2];       /* support, reflected at; NA = unbounded   */
     int _cc;
     CcAes mapping;          /* layer mapping, combined with the plot's */
     CcDataFrame *data;      /* layer data (default: the plot's data)  */
@@ -328,6 +333,9 @@ typedef struct {
     const char *outlier_colour, *outlier_color, *outlier_fill; /* NULL: box's */
     int notch, varwidth;    /* geom_boxplot flags (default 0)          */
     int outliers;           /* geom_boxplot: draw outliers (default 1) */
+    const char *kernel;     /* stat_density: "gaussian", "epanechnikov", ... */
+    const char *bw_rule;    /* stat_density: "nrd0" (default) or "nrd" */
+    int trim;               /* stat_density: data range, not the scale's */
     int inherit_aes;        /* default 1 */
     int na_rm;
     int show_legend;        /* -1 = default (NA) */
@@ -344,6 +352,8 @@ typedef struct {
                     .notchwidth = CC_NA, .fatten = CC_NA,                      \
                     .outlier_shape = CC_NA, .outlier_size = CC_NA,             \
                     .outlier_stroke = CC_NA, .outlier_alpha = CC_NA,           \
+                    .bw = CC_NA, .adjust = CC_NA, .n = CC_NA,                  \
+                    .bounds = { CC_NA, CC_NA },                                \
                     .inherit_aes = 1, .outliers = 1, .show_legend = -1,        \
                     ._cc = 0, __VA_ARGS__ })
 
@@ -541,6 +551,7 @@ typedef struct {
     M(CcPlot *, geom_vline_, (CcLayerArgs a), CC_PLOT_SINK)                    \
     M(CcPlot *, geom_abline_, (CcLayerArgs a), CC_PLOT_SINK)                   \
     M(CcPlot *, geom_boxplot_, (CcLayerArgs a), CC_PLOT_SINK)                  \
+    M(CcPlot *, geom_density_, (CcLayerArgs a), CC_PLOT_SINK)                  \
     M(CcPlot *, labs_, (CcLabsArgs a), CC_PLOT_SINK)                           \
     M(CcPlot *, xlab_, (CcLabelArg a), CC_PLOT_SINK)                           \
     M(CcPlot *, ylab_, (CcLabelArg a), CC_PLOT_SINK)                           \
@@ -621,6 +632,7 @@ typedef CcPlot Plot;
 #define geom_vline(...) geom_vline_(CC_LAYER_ARGS(__VA_ARGS__))
 #define geom_abline(...) geom_abline_(CC_LAYER_ARGS(__VA_ARGS__))
 #define geom_boxplot(...) geom_boxplot_(CC_LAYER_ARGS(__VA_ARGS__))
+#define geom_density(...) geom_density_(CC_LAYER_ARGS(__VA_ARGS__))
 #define labs(...) labs_(CC_ARGS(CcLabsArgs, __VA_ARGS__))
 #define xlab(...) xlab_(CC_ARGS(CcLabelArg, __VA_ARGS__))
 #define ylab(...) ylab_(CC_ARGS(CcLabelArg, __VA_ARGS__))

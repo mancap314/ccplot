@@ -511,7 +511,34 @@ static void test_geom_boxplot(void)
                 ccplot(mpg, aes("class", "hwy", .colour = "drv"))->geom_boxplot(.outliers = 0)->render(560, 360));
 }
 
+static void test_geom_density(void)
+{
+    ccplot_clear_error();
+    /* ggplot(mpg, aes(hwy)) + geom_density() */
+    golden_plot("geom_density_hwy", ccplot(mpg, aes("hwy"))->geom_density()->render(420, 300));
+    /* one density per group, filled with alpha */
+    golden_plot("geom_density_fill",
+                ccplot(mpg, aes("hwy", .fill = "drv"))->geom_density(.alpha = 0.5)->render(480, 320));
+    /* stacked densities */
+    golden_plot("geom_density_stack",
+                ccplot(mpg, aes("hwy", .fill = "drv"))
+                    ->geom_density(.position = "stack", .colour = "white")
+                    ->render(480, 320));
+    /* kernel, adjust, bounds and trim, layered */
+    golden_plot("geom_density_options",
+                ccplot(mtcars, aes("mpg"))
+                    ->geom_density(.kernel = "epanechnikov", .adjust = 0.5, .colour = "firebrick")
+                    ->geom_density(.bounds = { 10.4, 33.9 }, .colour = "steelblue", .linewidth = 1)
+                    ->geom_density(.trim = 1, .bw = 4, .linetype = "dashed")
+                    ->render(420, 300));
+    /* errors */
+    CHECK(ccplot(mpg, aes("class"))->geom_density()->render(100, 100) == NULL);
+    CHECK(strstr(ccplot_last_error(), "stat_density() requires a continuous x aesthetic") != NULL);
+    ccplot_clear_error();
+}
+
 TEST_MAIN(TEST_CASE(test_geom_point),
+          TEST_CASE(test_geom_density),
           TEST_CASE(test_geom_boxplot),
           TEST_CASE(test_position_dodge),
           TEST_CASE(test_facet_free_scales),

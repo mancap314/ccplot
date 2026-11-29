@@ -32,11 +32,36 @@ extern const cc_stat CC_STAT_COUNT;
 extern const cc_stat CC_STAT_BIN;
 extern const cc_stat CC_STAT_ALIGN;
 extern const cc_stat CC_STAT_BOXPLOT;
+extern const cc_stat CC_STAT_DENSITY;
+
+/* Kernels of R's density(). */
+typedef enum {
+    CC_KERNEL_GAUSSIAN, CC_KERNEL_RECTANGULAR, CC_KERNEL_TRIANGULAR, CC_KERNEL_EPANECHNIKOV,
+    CC_KERNEL_BIWEIGHT, CC_KERNEL_COSINE, CC_KERNEL_OPTCOSINE
+} cc_kernel;
+
+/* "gaussian", "epanechnikov", ... (or a unique prefix); NULL = gaussian.
+ * 0, or -1 if unknown. */
+int cc_kernel_parse(const char *name, cc_kernel *k);
+
+/* R's bw.nrd0() and bw.nrd() (NaN for fewer than 2 values). */
+double cc_bw_nrd0(const double *x, int n);
+double cc_bw_nrd(const double *x, int n);
+
+/*
+ * R's stats::density(x, weights = w, bw, kernel, n = n_user, from, to):
+ * linear binning onto max(n_user, 512) points over [from - 4 bw, to + 4 bw],
+ * kernel convolution, then linear interpolation onto n_user points from
+ * `from` to `to`. w NULL = 1 / nx each. 0, or -1 when out of memory.
+ */
+int cc_density(const double *x, const double *w, int nx, double bw, cc_kernel kern, int n_user,
+               double from, double to, double *out_x, double *out_y);
 
 /* R's quantile(x, p, type = 7) of sorted x[0..n-1] (n >= 1). */
 double cc_quantile7(const double *x, int n, double p);
 
-/* Looks a stat up by name ("identity", "count", "bin", "align", "boxplot"). */
+/* Looks a stat up by name ("identity", "count", "bin", "align", "boxplot",
+ * "density"). */
 const cc_stat *cc_stat_find(const char *name);
 
 /*

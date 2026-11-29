@@ -1,5 +1,6 @@
 /*
- * geom_area (ggplot2's GeomArea, a GeomRibbon from 0 to y).
+ * geom_area and geom_density (ggplot2's GeomArea and GeomDensity, a
+ * GeomRibbon from 0 to y).
  * SPDX-License-Identifier: MIT
  */
 #include "geom/geom.h"
@@ -110,7 +111,23 @@ const cc_geom CC_GEOM_AREA = {
     .nrequired = 2,
     .setup_data = setup_area,
     .draw = draw_area,
-    .draw_key = cc_draw_key_rect,
+    .draw_key = cc_draw_key_polygon, /* GeomRibbon's draw_key */
     .def = { .colour = "NA", .fill = "grey20", .linetype = "solid", .size = NAN,
-             .linewidth = 0.5, .alpha = NAN, .shape = NAN, .stroke = NAN }, .aes_used = CC_AES_USED_RECT,
+             .linewidth = 0.5, .alpha = NAN, .shape = NAN, .stroke = NAN },
+    .aes_used = CC_AES_USED_RECT,
+};
+
+/* geom_density: GeomArea with stat_density, an outline and no fill */
+const cc_geom CC_GEOM_DENSITY = {
+    .name = "density",
+    .stat = &CC_STAT_DENSITY,
+    .position = &CC_POS_IDENTITY,
+    .required = { CC_A_X, CC_A_Y },
+    .nrequired = 2,
+    .setup_data = setup_area,
+    .draw = draw_area,
+    .draw_key = cc_draw_key_polygon,
+    .def = { .colour = "black", .fill = "NA", .linetype = "solid", .size = NAN,
+             .linewidth = 0.5, .alpha = NAN, .shape = NAN, .stroke = NAN },
+    .aes_used = CC_AES_USED_RECT,
 };

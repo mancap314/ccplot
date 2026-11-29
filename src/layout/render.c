@@ -347,6 +347,15 @@ CcImage *cc_plot_render(const cc_plot_impl *p, int width, int height, double dpi
     int r_cap = cc_gt_add_row(&g, cc_text_cell(fs, &r.caption, caption, pt).h);
     cc_gt_add_row(&g, th->plot_margin[2] * pt);
     cc_box full = { 0, 0, width, height };
+    if (p->ratio > 0) {
+        /* coord_fixed(): panel height / width = ratio * y span / x span */
+        if (p->facet.free_x || p->facet.free_y) {
+            snprintf(err, errsz, "coord_fixed() does not support free facet scales");
+            goto done;
+        }
+        double xs = b.xr[0][1] - b.xr[0][0], ys = b.yr[0][1] - b.yr[0][0];
+        if (xs > 0 && ys > 0) g.respect = p->ratio * ys / xs;
+    }
     cc_gt_layout(&g, full);
     int pc0 = c_panel[0], pc1 = c_panel[nc - 1], pr0 = r_panel[0], pr1 = r_panel[nr - 1];
     cc_box pa = cc_gt_cell(&g, pr0, pc0, pr1, pc1); /* the whole panel area */

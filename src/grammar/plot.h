@@ -49,6 +49,7 @@ typedef struct cc_plot_impl {
     double xlim[2], ylim[2]; /* CC_NA = data range */
     int expand;
     int flip;                /* coord_flip(): x on the vertical axis */
+    double ratio;            /* coord_fixed(): aspect ratio; 0 = free */
     /* facets */
     cc_facet_spec facet;
     /* position scales: scale_x_continuous() & co */

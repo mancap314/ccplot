@@ -698,11 +698,15 @@ typedef struct { int _cc; const char *title, *subtitle; } CcTitleArgs;
  * coord_cartesian(.xlim = {lo, hi}, .ylim = {lo, hi}, .expand = 0): zooms
  * without dropping data (stats see every row); limits left out follow the
  * data. expand = 0 removes the default expansion.
+ * coord_flip(...) draws x vertically; coord_fixed(.ratio = r, ...) (or
+ * coord_equal()) makes one y unit as long as r x units on screen, the
+ * panels keeping that shape and the plot centred in the image.
  */
 typedef struct {
     double xlim[2], ylim[2];
     int expand;
     int _cc;
+    double ratio;   /* coord_fixed(): y units per x unit on screen (1) */
 } CcCoordArgs;
 #define CC_COORD_ARGS(...)                                                     \
     ((CcCoordArgs){ .xlim = { CC_NA, CC_NA }, .ylim = { CC_NA, CC_NA },        \
@@ -925,6 +929,7 @@ typedef struct {
     M(CcPlot *, ggtitle_, (CcTitleArgs a), CC_PLOT_SINK)                       \
     M(CcPlot *, coord_cartesian_, (CcCoordArgs a), CC_PLOT_SINK)               \
     M(CcPlot *, coord_flip_, (CcCoordArgs a), CC_PLOT_SINK)                    \
+    M(CcPlot *, coord_fixed_, (CcCoordArgs a), CC_PLOT_SINK)                   \
     M(CcPlot *, guides_, (CcGuidesArgs a), CC_PLOT_SINK)                       \
     M(CcPlot *, theme_grey_, (CcThemeBaseArgs a), CC_PLOT_SINK)                \
     M(CcPlot *, theme_, (CcThemeArgs a), CC_PLOT_SINK)                         \
@@ -1095,6 +1100,8 @@ typedef CcPlot Plot;
 #define ggtitle(...) ggtitle_(CC_ARGS(CcTitleArgs, __VA_ARGS__))
 #define coord_cartesian(...) coord_cartesian_(CC_COORD_ARGS(__VA_ARGS__))
 #define coord_flip(...) coord_flip_(CC_COORD_ARGS(__VA_ARGS__))
+#define coord_fixed(...) coord_fixed_(CC_COORD_ARGS(.ratio = 1, __VA_ARGS__))
+#define coord_equal(...) coord_fixed(__VA_ARGS__)
 #define position_dodge(...) cc_position_dodge(__VA_ARGS__)
 #define position_dodge2(...) cc_position_dodge2(__VA_ARGS__)
 #define position_identity() cc_position_identity()

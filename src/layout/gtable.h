@@ -22,6 +22,9 @@ typedef struct {
 
 typedef struct {
     cc_tracks rows, cols;
+    /* > 0: flexible tracks keep this height per unit row weight over width
+     * per unit column weight (grid's respect), the table centred */
+    double respect;
 } cc_gtable;
 
 void cc_gt_init(cc_gtable *g);

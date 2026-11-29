@@ -39,10 +39,32 @@ static int lay(cc_tracks *t, double start, double len)
     return ok ? 0 : -1;
 }
 
+static void sums(const cc_tracks *t, double *fixed, double *weight)
+{
+    *fixed = *weight = 0;
+    for (int i = 0; i < t->n; i++) {
+        if (t->null[i]) *weight += t->size[i];
+        else *fixed += t->size[i];
+    }
+}
+
 int cc_gt_layout(cc_gtable *g, cc_box a)
 {
-    int r = lay(&g->cols, a.x0, a.x1 - a.x0);
-    int c = lay(&g->rows, a.y0, a.y1 - a.y0);
+    double w = a.x1 - a.x0, h = a.y1 - a.y0;
+    if (g->respect > 0) {
+        /* the largest flexible size that keeps the aspect, then centred */
+        double fc, wc, fr, wr;
+        sums(&g->cols, &fc, &wc);
+        sums(&g->rows, &fr, &wr);
+        if (wc > 0 && wr > 0) {
+            double unit = fmin(fmax(w - fc, 0) / wc, fmax(h - fr, 0) / (g->respect * wr));
+            double uw = fc + unit * wc, uh = fr + g->respect * unit * wr;
+            a.x0 += (w - uw) / 2, a.y0 += (h - uh) / 2;
+            w = uw, h = uh;
+        }
+    }
+    int r = lay(&g->cols, a.x0, w);
+    int c = lay(&g->rows, a.y0, h);
     return r | c;
 }
 

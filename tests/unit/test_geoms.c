@@ -613,6 +613,25 @@ static void test_coord_flip(void)
                 ccplot(mpg, aes("hwy", "class"))->geom_boxplot()->coord_flip()->render(460, 320));
 }
 
+static void test_coord_fixed(void)
+{
+    ccplot_clear_error();
+    /* one unit is as long on both axes: a wide, flat panel, centred */
+    golden_plot("coord_fixed_equal",
+                ccplot(mtcars, aes("mpg", "qsec"))->geom_point()->coord_equal()->render(480, 360));
+    /* ratio, with facets and a legend */
+    golden_plot("coord_fixed_facets",
+                ccplot(mtcars, aes("wt", "mpg", .colour = "factor(gear)"))
+                    ->geom_point()
+                    ->facet_wrap("~ am")
+                    ->coord_fixed(.ratio = 1.0 / 5)
+                    ->render(560, 360));
+    Image *bad = ccplot(mtcars, aes("wt", "mpg"))->geom_point()->coord_fixed(.ratio = -1)->render(100, 100);
+    CHECK(bad == NULL);
+    CHECK(strstr(ccplot_last_error(), "coord_fixed(): ratio must be a positive number") != NULL);
+    ccplot_clear_error();
+}
+
 static void test_geom_reference_lines(void)
 {
     ccplot_clear_error();
@@ -1299,6 +1318,7 @@ TEST_MAIN(TEST_CASE(test_geom_point),
           TEST_CASE(test_label_fn),
           TEST_CASE(test_date_scales),
           TEST_CASE(test_coord_flip),
+          TEST_CASE(test_coord_fixed),
           TEST_CASE(test_geom_area),
           TEST_CASE(test_geom_histogram),
           TEST_CASE(test_geom_col_bar),

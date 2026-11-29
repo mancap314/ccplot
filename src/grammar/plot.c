@@ -7,6 +7,7 @@
 #include "scale/date_breaks.h"
 #include "data/datetime.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -201,6 +202,7 @@ static CcPlot *impl_ylab_(CcLabelArg a);
 static CcPlot *impl_ggtitle_(CcTitleArgs a);
 static CcPlot *impl_coord_cartesian_(CcCoordArgs a);
 static CcPlot *impl_coord_flip_(CcCoordArgs a);
+static CcPlot *impl_coord_fixed_(CcCoordArgs a);
 static CcPlot *impl_guides_(CcGuidesArgs a);
 static CcPlot *impl_theme_grey_(CcThemeBaseArgs a);
 static CcPlot *impl_theme_(CcThemeArgs a);
@@ -1013,11 +1015,24 @@ static CcPlot *impl_coord_cartesian_(CcCoordArgs a)
     if (d->ylim[0] > d->ylim[1]) { double t = d->ylim[0]; d->ylim[0] = d->ylim[1]; d->ylim[1] = t; }
     d->expand = a.expand != 0;
     d->flip = 0; /* a new coordinate system replaces the previous one */
+    d->ratio = 0;
     return p;
 }
 
 /* coord_flip(xlim, ylim, expand): Cartesian with x drawn vertically. The
  * limits still refer to the x and y scales. */
+static CcPlot *impl_coord_fixed_(CcCoordArgs a)
+{
+    CcPlot *p = impl_coord_cartesian_(a);
+    if (p == &plot_sink || cc_obj_failed(&p->obj)) return p;
+    if (!(a.ratio > 0) || !isfinite(a.ratio)) {
+        cc_obj_fail(&p->obj, "coord_fixed(): ratio must be a positive number");
+        return p;
+    }
+    p->impl_->ratio = a.ratio;
+    return p;
+}
+
 static CcPlot *impl_coord_flip_(CcCoordArgs a)
 {
     CcPlot *p = impl_coord_cartesian_(a);

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "raster/stroke.h"
+#include "draw/dlist.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -387,6 +388,10 @@ void cc_dash_polyset(const cc_polyset *in, const double *dashes, int ndash, doub
 void cc_canvas_stroke_path(CcCanvas *cv, const CcPath *p, const cc_stroke_style *st,
                            cc_rgba c)
 {
+    if (cv->rec) {
+        cc_dl_stroke(cv->rec, p, st, c);
+        return;
+    }
     const cc_gstate *gs = cc_canvas_state(cv);
     double scale = cc_affine_scale_factor(gs->m);
     cc_polyset *flat = &cv->scratch_poly;

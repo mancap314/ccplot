@@ -5,6 +5,7 @@
 #ifndef CC_LAYOUT_RENDER_H
 #define CC_LAYOUT_RENDER_H
 
+#include "draw/dlist.h"
 #include "grammar/plot.h"
 
 /* Builds and draws `p` at width x height pixels and `dpi` (point and
@@ -12,5 +13,11 @@
  * set. */
 CcImage *cc_plot_render(const cc_plot_impl *p, int width, int height, double dpi, char *err,
                         size_t errsz);
+
+/* Builds `p` and records its drawing into `dl` (initialised with the
+ * device size in pixels); text is laid out with `fs`, which replaying the
+ * list needs too. Returns 0, or -1 with `err` set. */
+int cc_plot_record(const cc_plot_impl *p, double dpi, cc_fontset *fs, cc_dlist *dl, char *err,
+                   size_t errsz);
 
 #endif /* CC_LAYOUT_RENDER_H */

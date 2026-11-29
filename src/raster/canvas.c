@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "raster/canvas.h"
+#include "draw/dlist.h"
 
 #include <stdlib.h>
 
@@ -23,6 +24,24 @@ CcCanvas *cc_canvas_new(int width, int height)
     cc_polyset_init(&cv->scratch_poly);
     cc_polyset_init(&cv->scratch_poly2);
     cc_mask_init(&cv->scratch_mask);
+    cv->rec = NULL;
+    return cv;
+}
+
+CcCanvas *cc_canvas_new_recorder(struct cc_dlist *dl)
+{
+    if (!dl || dl->width <= 0 || dl->height <= 0) return NULL;
+    CcCanvas *cv = calloc(1, sizeof *cv);
+    if (!cv) return NULL;
+    cv->width = dl->width;
+    cv->height = dl->height;
+    cv->st[0].m = cc_affine_identity();
+    cc_rect full = { 0, 0, dl->width, dl->height };
+    cv->st[0].clip = full;
+    cc_polyset_init(&cv->scratch_poly);
+    cc_polyset_init(&cv->scratch_poly2);
+    cc_mask_init(&cv->scratch_mask);
+    cv->rec = dl;
     return cv;
 }
 
@@ -38,6 +57,10 @@ void cc_canvas_free(CcCanvas *cv)
 
 void cc_canvas_clear(CcCanvas *cv, cc_rgba c)
 {
+    if (cv->rec) {
+        cc_dl_clear(cv->rec, c);
+        return;
+    }
     float p[4] = { c.r * c.a, c.g * c.a, c.b * c.a, c.a };
     size_t n = (size_t)cv->width * cv->height;
     for (size_t i = 0; i < n; i++) {
@@ -49,6 +72,7 @@ void cc_canvas_clear(CcCanvas *cv, cc_rgba c)
 int cc_canvas_save(CcCanvas *cv)
 {
     if (cv->depth + 1 >= CC_CANVAS_MAX_DEPTH) return -1;
+    if (cv->rec) cc_dl_save(cv->rec);
     cv->st[cv->depth + 1] = cv->st[cv->depth];
     cv->depth++;
     return 0;
@@ -57,12 +81,14 @@ int cc_canvas_save(CcCanvas *cv)
 int cc_canvas_restore(CcCanvas *cv)
 {
     if (cv->depth == 0) return -1;
+    if (cv->rec) cc_dl_restore(cv->rec);
     cv->depth--;
     return 0;
 }
 
 void cc_canvas_transform(CcCanvas *cv, cc_affine m)
 {
+    if (cv->rec) cc_dl_transform(cv->rec, m);
     cv->st[cv->depth].m = cc_affine_mul(cv->st[cv->depth].m, m);
 }
 
@@ -83,6 +109,7 @@ void cc_canvas_rotate_deg(CcCanvas *cv, double deg)
 
 void cc_canvas_clip_rect(CcCanvas *cv, double x0, double y0, double x1, double y1)
 {
+    if (cv->rec) cc_dl_clip(cv->rec, x0, y0, x1, y1);
     cc_gstate *s = &cv->st[cv->depth];
     cc_pt c[4] = { { x0, y0 }, { x1, y0 }, { x1, y1 }, { x0, y1 } };
     cc_rect r = { INFINITY, INFINITY, -INFINITY, -INFINITY };
@@ -160,6 +187,10 @@ void cc_canvas_fill_polyset(CcCanvas *cv, const cc_polyset *s, cc_fill_rule rule
 
 void cc_canvas_fill_path(CcCanvas *cv, const CcPath *p, cc_fill_rule rule, cc_rgba c)
 {
+    if (cv->rec) {
+        cc_dl_fill(cv->rec, p, rule, c);
+        return;
+    }
     cc_polyset *s = &cv->scratch_poly;
     cc_polyset_reset(s);
     cc_path_flatten(p, cc_canvas_state(cv)->m, CC_FLATTEN_TOL, s);

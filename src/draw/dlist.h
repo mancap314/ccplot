@@ -1,0 +1,83 @@
+/*
+ * Display list: the drawing operations of a plot, recorded once and
+ * replayed by each backend (the raster canvas now; SVG and PDF writers).
+ *
+ * A canvas created with cc_canvas_new_recorder() appends every drawing call
+ * (state, transforms, clips, path fills and strokes, text) to a list
+ * instead of drawing it. cc_dlist_replay() issues the same calls, in the
+ * same order and with the same arguments, to a raster canvas, so recording
+ * changes no pixel. Paths, points and strings live in arenas owned by the
+ * list; text keeps its string, font face and justification, so vector
+ * backends can write real text with the same layout.
+ * SPDX-License-Identifier: MIT
+ */
+#ifndef CC_DRAW_DLIST_H
+#define CC_DRAW_DLIST_H
+
+#include <stddef.h>
+
+#include "raster/canvas.h"
+#include "raster/stroke.h"
+#include "raster/text.h"
+
+typedef enum {
+    CC_DL_CLEAR,     /* col: every pixel, ignoring clip and transform */
+    CC_DL_SAVE,
+    CC_DL_RESTORE,
+    CC_DL_TRANSFORM, /* m: post-multiplied onto the current transform */
+    CC_DL_CLIP,      /* r: user-space rectangle x0, y0, x1, y1 */
+    CC_DL_FILL,      /* path, rule, col */
+    CC_DL_STROKE,    /* path, stroke, col */
+    CC_DL_TEXT       /* text: str, face, size, lineheight, x, y, hjust, vjust, angle, col */
+} cc_dl_kind;
+
+typedef struct {
+    cc_dl_kind kind;
+    cc_rgba col;
+    cc_affine m;
+    double r[4];
+    int v0, nv, p0, np;  /* path: verbs [v0, v0 + nv) and points [p0, p0 + np) */
+    cc_fill_rule rule;
+    cc_stroke_style stroke;
+    size_t str;          /* offset of the text in the string arena */
+    cc_font_face face;
+    double size, lineheight, x, y, hjust, vjust, angle;
+} cc_dl_op;
+
+typedef struct cc_dlist {
+    int width, height;   /* device size in pixels */
+    cc_dl_op *ops;
+    int nops, ops_cap;
+    unsigned char *verbs;
+    int nverbs, verbs_cap;
+    cc_pt *pts;
+    int npts, pts_cap;
+    char *strs;
+    size_t nstrs, strs_cap;
+    int oom;             /* an allocation failed: the list is incomplete */
+} cc_dlist;
+
+void cc_dlist_init(cc_dlist *dl, int width, int height);
+void cc_dlist_free(cc_dlist *dl);
+
+/* Recording (used by the recording canvas). */
+void cc_dl_clear(cc_dlist *dl, cc_rgba c);
+void cc_dl_save(cc_dlist *dl);
+void cc_dl_restore(cc_dlist *dl);
+void cc_dl_transform(cc_dlist *dl, cc_affine m);
+void cc_dl_clip(cc_dlist *dl, double x0, double y0, double x1, double y1);
+void cc_dl_fill(cc_dlist *dl, const CcPath *p, cc_fill_rule rule, cc_rgba c);
+void cc_dl_stroke(cc_dlist *dl, const CcPath *p, const cc_stroke_style *st, cc_rgba c);
+void cc_dl_text(cc_dlist *dl, cc_font_face face, double size, double lineheight, const char *utf8, double x,
+                double y, double hjust, double vjust, double angle, cc_rgba col);
+
+/* A read-only view of an op's path (no memory of its own: do not free). */
+CcPath cc_dl_path(const cc_dlist *dl, const cc_dl_op *op);
+
+/* The text of a CC_DL_TEXT op. */
+static inline const char *cc_dl_str(const cc_dlist *dl, const cc_dl_op *op) { return dl->strs + op->str; }
+
+/* Replays the list onto a raster canvas (text needs the font set). */
+void cc_dlist_replay(const cc_dlist *dl, CcCanvas *cv, cc_fontset *fs);
+
+#endif /* CC_DRAW_DLIST_H */

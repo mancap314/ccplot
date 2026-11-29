@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "raster/text.h"
+#include "draw/dlist.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -298,6 +299,10 @@ void cc_canvas_text(CcCanvas *cv, cc_fontset *fs, cc_font_face face, double size
                     double vjust, double angle, cc_rgba col)
 {
     if (!utf8 || !*utf8 || !(size > 0) || col.a <= 0) return;
+    if (cv->rec) { /* recorded whole: vector backends write it as text */
+        cc_dl_text(cv->rec, face, size, lineheight, utf8, x, y, hjust, vjust, angle, col);
+        return;
+    }
     cc_font *f = get_font(fs, face);
     cc_text_metrics m = cc_text_measure(fs, face, size, lineheight, utf8);
     double step = lineheight * size;

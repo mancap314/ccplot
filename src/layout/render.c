@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "layout/render.h"
+#include "draw/dlist.h"
 #include "geom/geom.h"
 #include "grammar/build.h"
 #include "layout/gtable.h"
@@ -472,20 +473,20 @@ static void panel_axes(const cc_plot_impl *p, const cc_built *b, int q, int *ax,
     }
 }
 
-CcImage *cc_plot_render(const cc_plot_impl *p, int width, int height, double dpi, char *err,
-                        size_t errsz)
+int cc_plot_record(const cc_plot_impl *p, double dpi, cc_fontset *fs, cc_dlist *dl, char *err,
+                   size_t errsz)
 {
+    int width = dl->width, height = dl->height;
     if (width < 1 || height < 1 || width > 16384 || height > 16384) {
         snprintf(err, errsz, "render(): invalid size %dx%d", width, height);
-        return NULL;
+        return -1;
     }
     if (!(dpi > 0)) dpi = 96;
     cc_built b;
-    if (cc_build(p, &b, err, errsz)) return NULL;
-    CcCanvas *cv = cc_canvas_new(width, height);
-    cc_fontset *fs = cc_fontset_new();
-    CcImage *img = NULL;
-    if (!cv || !fs) {
+    if (cc_build(p, &b, err, errsz)) return -1;
+    CcCanvas *cv = cc_canvas_new_recorder(dl);
+    int rc = -1;
+    if (!cv) {
         snprintf(err, errsz, "render(): out of memory");
         goto done;
     }
@@ -854,11 +855,40 @@ CcImage *cc_plot_render(const cc_plot_impl *p, int width, int height, double dpi
         }
     }
 
-    img = cc_canvas_to_image(cv);
-    if (!img) snprintf(err, errsz, "render(): out of memory");
+    if (dl->oom) snprintf(err, errsz, "render(): out of memory");
+    else rc = 0;
 done:
     cc_canvas_free(cv);
-    cc_fontset_free(fs);
     cc_built_free(&b);
+    return rc;
+}
+
+CcImage *cc_plot_render(const cc_plot_impl *p, int width, int height, double dpi, char *err,
+                        size_t errsz)
+{
+    if (width < 1 || height < 1 || width > 16384 || height > 16384) {
+        snprintf(err, errsz, "render(): invalid size %dx%d", width, height);
+        return NULL;
+    }
+    cc_fontset *fs = cc_fontset_new();
+    if (!fs) {
+        snprintf(err, errsz, "render(): out of memory");
+        return NULL;
+    }
+    cc_dlist dl;
+    cc_dlist_init(&dl, width, height);
+    CcImage *img = NULL;
+    if (cc_plot_record(p, dpi, fs, &dl, err, errsz) == 0) {
+        /* the raster backend: the display list replayed onto pixels */
+        CcCanvas *cv = cc_canvas_new(width, height);
+        if (cv) {
+            cc_dlist_replay(&dl, cv, fs);
+            img = cc_canvas_to_image(cv);
+        }
+        if (!img) snprintf(err, errsz, "render(): out of memory");
+        cc_canvas_free(cv);
+    }
+    cc_dlist_free(&dl);
+    cc_fontset_free(fs);
     return img;
 }

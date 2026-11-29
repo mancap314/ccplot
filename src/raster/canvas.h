@@ -18,6 +18,8 @@
 
 #define CC_CANVAS_MAX_DEPTH 64
 
+struct cc_dlist;
+
 typedef struct {
     cc_affine m;  /* user -> device transform */
     cc_rect clip; /* device-space clip rectangle */
@@ -32,9 +34,16 @@ typedef struct CcCanvas {
     cc_polyset scratch_poly;
     cc_polyset scratch_poly2;
     cc_mask scratch_mask;
+    /* recording canvas: drawing calls are appended to this display list
+     * (draw/dlist.h) instead of drawn; px is NULL */
+    struct cc_dlist *rec;
 } CcCanvas;
 
 CcCanvas *cc_canvas_new(int width, int height);
+
+/* A canvas that records into `dl` (its size is the list's). The state
+ * calls still track transforms and clips. */
+CcCanvas *cc_canvas_new_recorder(struct cc_dlist *dl);
 void cc_canvas_free(CcCanvas *cv);
 
 /* Sets every pixel to `c`, ignoring clip and transform. */

@@ -1,0 +1,14 @@
+# ccplot_bench baseline (mean ms per run)
+# Windows 11, MinGW gcc 13 -O3 (gcc-release preset), 2026-11-29, before Phase 11
+ccplot 0.1.0 benchmark (mean per run)
+mpg scatter 800x600: build + render                 16.43 ms
+mpg scatter 2400x1800: build + render               91.78 ms
+save PNG 800x600                                    33.75 ms
+save PNG 2400x1800                                 231.16 ms
+economics line 800x600                              11.02 ms
+mpg facet_wrap(~class) + loess 1200x900             26.01 ms
+100k points scatter 800x600                       1446.10 ms
+100k points histogram                               20.26 ms
+100k points density, 4 groups                       42.23 ms
+100k points bin_2d                                  17.42 ms
+100k points density_2d                            2059.38 ms

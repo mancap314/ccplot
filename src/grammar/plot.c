@@ -35,10 +35,16 @@ static char *dupstr(const char *s)
                          X(label) X(fontface) X(closed) X(outlier_colour)         \
                          X(outlier_color) X(outlier_fill) X(kernel) X(bw_rule)    \
                          X(scale) X(outline_type) X(method) X(formula)            \
-                         X(direction) X(sides) X(contour_var) X(orientation)
+                         X(direction) X(sides) X(contour_var) X(orientation)      \
+                         X(quantile_colour) X(quantile_color) X(quantile_linetype) \
+                         X(whisker_colour) X(whisker_color) X(whisker_linetype)   \
+                         X(staple_colour) X(staple_color) X(staple_linetype)      \
+                         X(median_colour) X(median_color) X(median_linetype)      \
+                         X(box_colour) X(box_color) X(box_linetype)               \
+                         X(border_colour) X(border_color) X(text_colour) X(text_color)
 
 /* CcDoubles parameters, copied like the strings */
-#define LAYER_VECTORS(X) X(breaks) X(h)
+#define LAYER_VECTORS(X) X(breaks) X(h) X(quantiles)
 #define OWN_VECTOR(f) p->f = own_doubles(p->f);
 #define FREE_VECTOR(f) free((double *)p->f.v);
 

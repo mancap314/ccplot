@@ -61,14 +61,19 @@ static void draw_violin(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer 
 {
     const double *x = cc_ldata_num(d, CC_A_X), *y = cc_ldata_num(d, CC_A_Y);
     const double *xmin = cc_ldata_num(d, CC_A_XMIN), *xmax = cc_ldata_num(d, CC_A_XMAX);
-    const double *vw = cc_ldata_extra(d, "violinwidth"), *dens = cc_ldata_extra(d, "density");
+    const double *vw = cc_ldata_extra(d, "violinwidth");
     if (!x || !y || !xmin || !xmax || !vw || d->n == 0) return;
     vrow *r = malloc((size_t)d->n * sizeof *r);
     double *xl = malloc((size_t)d->n * sizeof *xl), *xr = malloc((size_t)d->n * sizeof *xr);
-    double *ys = malloc((size_t)d->n * sizeof *ys), *cum = malloc((size_t)d->n * sizeof *cum);
-    if (!r || !xl || !xr || !ys || !cum) goto done;
-    int nq = 0;
-    while (nq < 8 && l->params.draw_quantiles[nq] > 0 && l->params.draw_quantiles[nq] <= 1) nq++;
+    double *ys = malloc((size_t)d->n * sizeof *ys);
+    if (!r || !xl || !xr || !ys) goto done;
+    /* quantile lines (ggplot2 4.0): drawn when quantile_linetype is set
+     * (not blank), or solid when draw_quantiles is given */
+    const CcLayerArgs *pa = &l->params;
+    const double *qcol = cc_ldata_extra(d, "quantile_y");
+    const char *qlt = pa->quantile_linetype;
+    if (!qlt && pa->draw_quantiles[0] > 0 && pa->draw_quantiles[0] <= 1) qlt = "solid";
+    int draw_q = qcol && qlt && strcmp(qlt, "blank") != 0 && strcmp(qlt, "0") != 0;
     CcPath p;
     cc_path_init(&p);
     cc_dline dl = { 0 };
@@ -105,21 +110,23 @@ static void draw_violin(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer 
             st.cap = CC_CAP_BUTT;
             if (!lt || cc_stroke_set_linetype(&st, lt) != 1) cc_canvas_stroke_path(c->cv, &p, &st, col);
         }
-        /* quantiles: from the cumulative density, as segments (alpha 1) */
-        if (nq > 0 && dens && ys[m - 1] > ys[0]) {
-            double total = 0;
-            for (int k = 0; k < m; k++) total += dens[r[k].row];
-            double run = 0;
-            for (int k = 0; k < m; k++) cum[k] = (run += dens[r[k].row]) / total;
-            for (int q = 0; q < nq; q++) {
-                double yq = approx_at(cum, ys, m, l->params.draw_quantiles[q]);
-                if (!(yq == yq)) continue;
+        /* quantiles of the data: segments across the violin (alpha 1) */
+        if (draw_q && ys[m - 1] > ys[0]) {
+            cc_rgba qc = col;
+            const char *qs = pa->quantile_colour ? pa->quantile_colour : pa->quantile_color;
+            if (qs && cc_color_parse(qs, &qc) != 0) qc = col;
+            double qlw = pa->quantile_linewidth == pa->quantile_linewidth
+                             ? cc_lwd_px(c, pa->quantile_linewidth * CC_PT)
+                             : lw;
+            for (int i = 0; i < d->n; i++) {
+                if (d->group[i] != g || !(qcol[i] == qcol[i])) continue;
+                double yq = qcol[i];
                 double a = approx_at(ys, xl, m, yq), b = approx_at(ys, xr, m, yq);
-                if (!(col.a > 0 && lw > 0 && a == a && b == b)) continue;
+                if (!(qc.a > 0 && qlw > 0 && a == a && b == b)) continue;
                 cc_dline_reset(&dl);
                 cc_dline_add(c, &dl, a, yq);
                 cc_dline_add(c, &dl, b, yq);
-                cc_draw_polyline(c->cv, dl.x, dl.y, dl.n, col, lw, lt, 0);
+                cc_draw_polyline(c->cv, dl.x, dl.y, dl.n, qc, qlw, qlt, 0);
             }
         }
     }
@@ -130,7 +137,6 @@ done:
     free(xl);
     free(xr);
     free(ys);
-    free(cum);
 }
 
 const cc_geom CC_GEOM_VIOLIN = {

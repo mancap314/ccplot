@@ -880,6 +880,36 @@ static void test_title_alignment(void)
     ccplot_clear_error();
 }
 
+static void test_ggplot2_4_styles(void)
+{
+    ccplot_clear_error();
+    /* boxplot parts (ggplot2 4.0): staples, a red median, dashed whiskers, a thick box */
+    golden_plot("boxplot_parts",
+                ccplot(mpg, aes("class", "hwy"))
+                    ->geom_boxplot(.staplewidth = 0.5, .median_colour = "red", .whisker_linetype = "dashed",
+                                   .box_linewidth = 1)
+                    ->render(480, 360));
+    /* violin quantiles of the data, styled */
+    golden_plot("violin_quantile_style",
+                ccplot(mpg, aes("drv", "hwy"))
+                    ->geom_violin(.quantile_linetype = "dashed", .quantile_colour = "blue",
+                                  .quantiles = cc_c(0.1, 0.9))
+                    ->render(480, 360));
+    /* label border and text colours */
+    DataFrame *d = df_new()
+                       ->col_d("wt", (double[]){ 2.62, 2.875, 2.32, 3.215, 3.44, 3.46, 3.57, 3.19 }, 8)
+                       ->col_d("mpg", (double[]){ 21, 21, 22.8, 21.4, 18.7, 18.1, 14.3, 24.4 }, 8)
+                       ->col_s("lab", (const char *[]){ "Mazda RX4", "Mazda RX4 Wag", "Datsun 710", "Hornet 4 Drive",
+                                                         "Hornet Sportabout", "Valiant", "Duster 360", "Merc 240D" },
+                               8)
+                       ->$$;
+    golden_plot("label_colours",
+                ccplot(d, aes("wt", "mpg", .label = "lab"))
+                    ->geom_label(.border_colour = "blue", .text_colour = "red", .fill = "lightyellow")
+                    ->render(480, 360));
+    df_free(d);
+}
+
 static void test_geom_reference_lines(void)
 {
     ccplot_clear_error();
@@ -1574,6 +1604,7 @@ TEST_MAIN(TEST_CASE(test_geom_point),
           TEST_CASE(test_annotate),
           TEST_CASE(test_legend_guides),
           TEST_CASE(test_title_alignment),
+          TEST_CASE(test_ggplot2_4_styles),
           TEST_CASE(test_geom_area),
           TEST_CASE(test_geom_histogram),
           TEST_CASE(test_geom_col_bar),

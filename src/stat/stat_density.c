@@ -375,6 +375,12 @@ const cc_stat CC_STAT_DENSITY = { .name = "density", .compute = density_compute,
 /* stat_ydensity (ggplot2's StatYdensity, for geom_violin)                   */
 /* ------------------------------------------------------------------------ */
 
+static int cmp_double_asc(const void *a, const void *b)
+{
+    double x = *(const double *)a, y = *(const double *)b;
+    return x < y ? -1 : x > y ? 1 : 0;
+}
+
 static int ydensity_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, const cc_stat_ctx *ctx,
                           char *err, size_t errsz)
 {
@@ -410,9 +416,42 @@ static int ydensity_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, c
     if (k.n == 0) return 0;
     double *ry = cc_ldata_set_num(res, CC_A_Y), *rx = cc_ldata_set_num(res, CC_A_X);
     double *wd = cc_ldata_add_extra(res, "width");
-    if (!ry || !rx || !wd || density_vars(res, &k)) {
+    double *qy = cc_ldata_add_extra(res, "quantile_y");
+    if (!ry || !rx || !wd || !qy || density_vars(res, &k)) {
         kde_free(&k);
         goto oom;
+    }
+    /* ggplot2 4.0: the quantiles of the data (type 7), in the first rows of
+     * the group's quantile_y column (NA elsewhere) */
+    {
+        double probs[8];
+        int np = 0;
+        if (p->quantiles.n > 0) {
+            for (int i = 0; i < p->quantiles.n && np < 8; i++) probs[np++] = p->quantiles.v[i];
+        } else if (p->draw_quantiles[0] > 0 && p->draw_quantiles[0] <= 1) {
+            while (np < 8 && p->draw_quantiles[np] > 0 && p->draw_quantiles[np] <= 1)
+                probs[np] = p->draw_quantiles[np], np++;
+        } else {
+            probs[0] = 0.25, probs[1] = 0.5, probs[2] = 0.75, np = 3;
+        }
+        for (int i = 0; i < k.n; i++) qy[i] = NAN;
+        double *sv = malloc((size_t)g->n * sizeof *sv);
+        if (!sv) {
+            kde_free(&k);
+            goto oom;
+        }
+        int ns = 0;
+        for (int i = 0; i < g->n; i++)
+            if (y[i] == y[i]) sv[ns++] = y[i];
+        qsort(sv, (size_t)ns, sizeof *sv, cmp_double_asc);
+        for (int q = 0; q < np && q < k.n && ns > 0; q++) {
+            double pr = probs[q];
+            if (!(pr >= 0 && pr <= 1)) continue;
+            double h = (ns - 1) * pr;
+            int lq = (int)floor(h);
+            qy[q] = lq + 1 < ns ? sv[lq] + (h - lq) * (sv[lq + 1] - sv[lq]) : sv[ns - 1];
+        }
+        free(sv);
     }
     res->aes[CC_A_X].mapped_discrete = g->aes[CC_A_X].mapped_discrete;
     for (int i = 0; i < k.n; i++) {

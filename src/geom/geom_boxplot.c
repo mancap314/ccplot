@@ -102,6 +102,25 @@ static cc_rgba parse_or(const char *s, cc_rgba fallback)
     return c;
 }
 
+typedef struct {
+    cc_rgba col;
+    double lw; /* px */
+    const char *lt;
+} part;
+
+/* A part's style: its own colour, linetype and linewidth (mm), else the
+ * box's (lw_px already in pixels). */
+static part part_style(const cc_draw_ctx *c, const char *colour, const char *color, const char *lt, double lw,
+                       cc_rgba dcol, const char *dlt, double dlw_px)
+{
+    part s = { dcol, dlw_px, dlt };
+    const char *cs = colour ? colour : color;
+    if (cs) s.col = parse_or(cs, dcol);
+    if (lt) s.lt = lt;
+    if (set(lw)) s.lw = cc_lwd_px(c, lw * CC_PT);
+    return s;
+}
+
 static void draw_boxplot(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer *l)
 {
     const double *x = cc_ldata_num(d, CC_A_X);
@@ -138,9 +157,24 @@ static void draw_boxplot(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer
                                      cc_lwd_px(c, stroke * CC_STROKE / 2), oc, of);
                 }
         }
-        /* whiskers: segments without alpha */
-        segment(c, x[i], upper[i], x[i], ymax[i], col, lw, lt);
-        segment(c, x[i], lower[i], x[i], ymin[i], col, lw, lt);
+        /* ggplot2 4.0 part styles: whisker, staple, median, box (each
+         * defaulting to the box's colour, linetype and linewidth) */
+        part wh = part_style(c, pa->whisker_colour, pa->whisker_color, pa->whisker_linetype,
+                             pa->whisker_linewidth, col, lt, lw);
+        part sp = part_style(c, pa->staple_colour, pa->staple_color, pa->staple_linetype,
+                             pa->staple_linewidth, col, lt, lw);
+        part bx = part_style(c, pa->box_colour, pa->box_color, pa->box_linetype, pa->box_linewidth, col, lt, lw);
+        part md = part_style(c, pa->median_colour, pa->median_color, pa->median_linetype,
+                             pa->median_linewidth, col, lt, lw * fatten);
+        /* staples, then whiskers: segments without alpha */
+        double sw = set(pa->staplewidth) ? pa->staplewidth : 0;
+        if (sw != 0) {
+            double s0 = (xmin[i] - x[i]) * sw + x[i], s1 = (xmax[i] - x[i]) * sw + x[i];
+            segment(c, s0, ymax[i], s1, ymax[i], sp.col, sp.lw, sp.lt);
+            segment(c, s0, ymin[i], s1, ymin[i], sp.col, sp.lw, sp.lt);
+        }
+        segment(c, x[i], upper[i], x[i], ymax[i], wh.col, wh.lw, wh.lt);
+        segment(c, x[i], lower[i], x[i], ymin[i], wh.col, wh.lw, wh.lt);
 
         /* crossbar: the box (fill with alpha), then the median (fatten) */
         cc_rgba bf = cc_with_alpha(fill, alpha);
@@ -151,15 +185,15 @@ static void draw_boxplot(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer
                               xmax[i], xmax[i] - indent, xmax[i], xmax[i], xmin[i] };
             double py[11] = { upper[i], nu[i], middle[i], nl[i], lower[i], lower[i],
                               nl[i], middle[i], nu[i], upper[i], upper[i] };
-            polygon(c, px, py, 11, bf, col, lw, lt);
+            polygon(c, px, py, 11, bf, bx.col, bx.lw, bx.lt);
             mx0 += indent;
             mx1 -= indent;
         } else {
             double px[5] = { xmin[i], xmin[i], xmax[i], xmax[i], xmin[i] };
             double py[5] = { upper[i], lower[i], lower[i], upper[i], upper[i] };
-            polygon(c, px, py, 5, bf, col, lw, lt);
+            polygon(c, px, py, 5, bf, bx.col, bx.lw, bx.lt);
         }
-        segment(c, mx0, middle[i], mx1, middle[i], col, lw * fatten, lt);
+        segment(c, mx0, middle[i], mx1, middle[i], md.col, md.lw, md.lt);
     }
 }
 

@@ -180,7 +180,13 @@ static void draw_label(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer *
         if (!(size > 0)) continue;
         st.size_pt = size * CC_PT;
         /* ggplot2 >= 3.5: alpha applies to the fill only */
-        st.text = st.line = cc_geom_colour(d, l, i);
+        /* ggplot2 4.0: border.colour and text.colour, else the colour */
+        cc_rgba col = cc_geom_colour(d, l, i);
+        st.text = st.line = col;
+        const char *bc = p->border_colour ? p->border_colour : p->border_color;
+        const char *tc = p->text_colour ? p->text_colour : p->text_color;
+        if (bc && cc_color_parse(bc, &st.line) != 0) st.line = col;
+        if (tc && cc_color_parse(tc, &st.text) != 0) st.text = col;
         st.fill = cc_with_alpha(cc_geom_fill(d, l, i), cc_geom_alpha(d, l, i));
         double ax, ay;
         cc_map_xy(c, x[i], y[i], &ax, &ay);

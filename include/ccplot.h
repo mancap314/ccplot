@@ -357,9 +357,15 @@ typedef struct {
     double adjust;          /* bandwidth multiplier (1)                */
     double n;               /* number of points (512)                  */
     double bounds[2];       /* support, reflected at; NA = unbounded   */
-    /* geom_violin: quantile lines, e.g. { 0.25, 0.5, 0.75 }; the list
-     * ends at the first value that is NA or not in (0, 1] */
+    /* geom_violin (ggplot2 4.0): quantiles of the data, drawn as lines
+     * when quantile_linetype is set; draw_quantiles (the older argument,
+     * e.g. { 0.25, 0.5, 0.75 }, ending at the first value that is NA or not
+     * in (0, 1]) sets the quantiles and draws them solid */
     double draw_quantiles[8];
+    double quantile_linewidth; /* default: the violin's linewidth */
+    /* geom_boxplot (ggplot2 4.0): part styles (default: the box's) and the
+     * staples' width as a fraction of the box width (0: none) */
+    double whisker_linewidth, staple_linewidth, median_linewidth, box_linewidth, staplewidth;
     /* stat_smooth (geom_smooth) */
     double level;           /* confidence level of the band (0.95)     */
     double span;            /* loess span (0.75)                       */
@@ -393,6 +399,13 @@ typedef struct {
     double label_r;         /* corner radius (0.15)                    */
     double label_size;      /* border width (0.25; 0 = no border)      */
     CcDoubles breaks;       /* stat_contour: levels (default: pretty)  */
+    CcDoubles quantiles;    /* stat_ydensity: probabilities (0.25, 0.5, 0.75) */
+    const char *quantile_colour, *quantile_color, *quantile_linetype; /* geom_violin */
+    const char *whisker_colour, *whisker_color, *whisker_linetype;    /* geom_boxplot */
+    const char *staple_colour, *staple_color, *staple_linetype;
+    const char *median_colour, *median_color, *median_linetype;
+    const char *box_colour, *box_color, *box_linetype;
+    const char *border_colour, *border_color, *text_colour, *text_color; /* geom_label */
     CcDoubles h;            /* stat_density_2d: bandwidths (x, y); one
                              * value for both. Default: bandwidth.nrd */
     int contour;            /* stat_density_2d: contour lines (default 1) */
@@ -422,6 +435,9 @@ typedef struct {
                     .trim = -1, .level = CC_NA, .span = CC_NA, .se = 1,        \
                     .pad = -1, .label_padding = CC_NA, .label_r = CC_NA,       \
                     .label_size = CC_NA, .contour = 1,                                       \
+                    .quantile_linewidth = CC_NA, .whisker_linewidth = CC_NA,   \
+                    .staple_linewidth = CC_NA, .median_linewidth = CC_NA,      \
+                    .box_linewidth = CC_NA, .staplewidth = CC_NA,              \
                     .inherit_aes = 1, .outliers = 1, .show_legend = -1,        \
                     ._cc = 0, __VA_ARGS__ })
 

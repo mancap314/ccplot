@@ -106,6 +106,84 @@ static void train_positions(cc_built *b, cc_scale *scales, int nslots, const int
     }
 }
 
+/* The aesthetic in the geom's frame of a horizontal layer. */
+static cc_aes_id frame_aes(cc_aes_id a, int flipped)
+{
+    static const cc_aes_id pairs[][2] = { { CC_A_X, CC_A_Y },       { CC_A_XMIN, CC_A_YMIN },
+                                          { CC_A_XMAX, CC_A_YMAX }, { CC_A_XEND, CC_A_YEND },
+                                          { CC_A_XINTERCEPT, CC_A_YINTERCEPT } };
+    if (!flipped) return a;
+    for (size_t k = 0; k < sizeof pairs / sizeof *pairs; k++) {
+        if (a == pairs[k][0]) return pairs[k][1];
+        if (a == pairs[k][1]) return pairs[k][0];
+    }
+    return a;
+}
+
+/* after_stat() mappings of layer i, panel d: computed variables (or
+ * computed aesthetics) copied into the mapped aesthetics. */
+static int map_after_stat(const cc_plot_impl *p, const cc_built *b, int i, cc_ldata *d, char *err,
+                          size_t errsz)
+{
+    const cc_layer *l = &p->layers[i];
+    CcAes m = cc_aes_merge(&p->mapping, &l->mapping, l->params.inherit_aes);
+    for (int a = 0; a < CC_A_MAPPABLE; a++) {
+        const char *expr = cc_aes_get(&m, (cc_aes_id)a);
+        cc_stage st;
+        if (!expr || cc_stage_parse(expr, &st, err, errsz) || st.kind != CC_STAGE_AFTER_STAT) continue;
+        if (d->n == 0) continue;
+        const double *src = cc_ldata_extra(d, st.var);
+        if (!src)
+            for (int s = 0; s < CC_A_MAPPABLE && !src; s++)
+                if (strcmp(cc_aes_name((cc_aes_id)s), st.var) == 0)
+                    src = cc_ldata_num(d, frame_aes((cc_aes_id)s, b->flipped[i]));
+        if (!src) {
+            snprintf(err, errsz, "aes %s = \"%s\": stat_%s computes no variable \"%s\"",
+                     cc_aes_name((cc_aes_id)a), expr, l->stat->name, st.var);
+            return -1;
+        }
+        cc_aes_id t = frame_aes((cc_aes_id)a, b->flipped[i]);
+        double *tmp = malloc((size_t)d->n * sizeof *tmp);
+        if (!tmp) {
+            snprintf(err, errsz, "out of memory building the plot");
+            return -1;
+        }
+        memcpy(tmp, src, (size_t)d->n * sizeof *tmp);
+        double *v = cc_ldata_set_num(d, t);
+        if (!v) {
+            free(tmp);
+            snprintf(err, errsz, "out of memory building the plot");
+            return -1;
+        }
+        memcpy(v, tmp, (size_t)d->n * sizeof *v);
+        free(tmp);
+    }
+    return 0;
+}
+
+/* after_scale() colour / fill of layer i, panel d, from the scaled (or
+ * constant / default) colours of the layer. */
+static int map_after_scale(const cc_plot_impl *p, int i, cc_ldata *d)
+{
+    const cc_layer *l = &p->layers[i];
+    CcAes m = cc_aes_merge(&p->mapping, &l->mapping, l->params.inherit_aes);
+    char e[160];
+    for (int t = 0; t < 2; t++) {
+        cc_aes_id a = t == 0 ? CC_A_COLOUR : CC_A_FILL;
+        cc_stage st;
+        if (cc_stage_parse(cc_aes_get(&m, a), &st, e, sizeof e) || st.kind != CC_STAGE_AFTER_SCALE) continue;
+        cc_rgba *v = malloc((size_t)(d->n > 0 ? d->n : 1) * sizeof *v);
+        if (!v) return -1;
+        for (int r = 0; r < d->n; r++) {
+            cc_rgba c = st.src == CC_A_COLOUR ? cc_geom_colour(d, l, r) : cc_geom_fill(d, l, r);
+            v[r] = st.alpha == st.alpha ? cc_with_alpha(c, st.alpha) : c;
+        }
+        if (a == CC_A_COLOUR) free(d->colour_v), d->colour_v = v;
+        else free(d->fill_v), d->fill_v = v;
+    }
+    return 0;
+}
+
 /*
  * ggplot2's has_flipped_aes(): whether layer i is horizontal. An explicit
  * orientation wins; otherwise the stat's rule (or the geom's, for identity
@@ -258,8 +336,17 @@ int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
         cc_ldata_free(&full);
         if (rc) goto fail;
         CcAes m = cc_aes_merge(&p->mapping, &l->mapping, l->params.inherit_aes);
-        for (int a = 0; a < CC_A_COUNT; a++)
-            if (!b->title[a] && cc_aes_get(&m, (cc_aes_id)a)) b->title[a] = cc_aes_get(&m, (cc_aes_id)a);
+        for (int a = 0; a < CC_A_COUNT; a++) {
+            if (b->title[a] || !cc_aes_get(&m, (cc_aes_id)a)) continue;
+            cc_stage st;
+            if (cc_stage_parse(cc_aes_get(&m, (cc_aes_id)a), &st, e, sizeof e) == 0 &&
+                st.kind == CC_STAGE_AFTER_STAT) { /* titled by the variable, as make_labels() */
+                snprintf(b->stage_title[a], sizeof b->stage_title[a], "%s", st.var);
+                b->title[a] = b->stage_title[a];
+            } else if (st.kind == CC_STAGE_START) {
+                b->title[a] = cc_aes_get(&m, (cc_aes_id)a);
+            }
+        }
     }
 
     /* 2. discrete positions (per slot) */
@@ -327,6 +414,10 @@ int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
         }
         for (int q = 0; q < b->npanels; q++) {
             cc_ldata *d = cc_built_ld(b, i, q);
+            if (map_after_stat(p, b, i, d, e, sizeof e)) {
+                snprintf(err, errsz, "layer %d (geom_%s): %s", i + 1, l->geom->name, e);
+                goto fail;
+            }
             const char *dy = l->stat->default_y;
             if (dy && !cc_ldata_has(d, CC_A_Y) && cc_ldata_extra(d, dy)) {
                 double *y = cc_ldata_set_num(d, CC_A_Y);
@@ -397,6 +488,11 @@ int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
                 goto fail;
             }
     }
+
+    /* after_scale(): colours from the scaled values */
+    for (int i = 0; i < p->nlayers; i++)
+        for (int q = 0; q < b->npanels; q++)
+            if (map_after_scale(p, i, cc_built_ld(b, i, q))) goto oom;
 
     /* 6. view ranges and breaks per slot */
     b->xb = calloc((size_t)b->nxs, sizeof *b->xb);

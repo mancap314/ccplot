@@ -298,6 +298,35 @@ static void test_orientation(void)
     ccplot_clear_error();
 }
 
+static void test_after_stat_scale(void)
+{
+    ccplot_clear_error();
+    /* a density-scaled histogram under its density curve; y titled "density" */
+    golden_plot("after_stat_density",
+                ccplot(mpg, aes("hwy"))
+                    ->geom_histogram(aes(.y = "after_stat(density)"), .bins = 20, .fill = "grey70")
+                    ->geom_density(.colour = "red")
+                    ->render(420, 300));
+    /* proportions within each group */
+    golden_plot("after_stat_prop",
+                ccplot(mpg, aes("class", .y = "after_stat(prop)", .fill = "drv", .group = "drv"))
+                    ->geom_bar(.position = "dodge")
+                    ->render(520, 300));
+    /* contour lines coloured by their level */
+    DataFrame *df = surface();
+    golden_plot("after_stat_level",
+                ccplot(df, aes("x", "y", .z = "z"))
+                    ->geom_contour(aes(.colour = "after_stat(level)"))
+                    ->render(480, 340));
+    df_free(df);
+    /* fill from the colour scale with alpha (also in the legend keys) */
+    golden_plot("after_scale_fill",
+                ccplot(mpg, aes("class", "hwy", .colour = "drv",
+                                .fill = "after_scale(alpha(colour, 0.4))"))
+                    ->geom_boxplot()
+                    ->render(560, 360));
+}
+
 static void test_geom_reference_lines(void)
 {
     ccplot_clear_error();
@@ -974,6 +1003,7 @@ TEST_MAIN(TEST_CASE(test_geom_point),
           TEST_CASE(test_geom_density_2d),
           TEST_CASE(test_geom_bin_2d_hex),
           TEST_CASE(test_orientation),
+          TEST_CASE(test_after_stat_scale),
           TEST_CASE(test_geom_area),
           TEST_CASE(test_geom_histogram),
           TEST_CASE(test_geom_col_bar),

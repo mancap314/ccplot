@@ -22,6 +22,24 @@ static int layer_shows(const cc_plot_impl *p, const cc_built *b, int i, cc_aes_i
     return cc_built_layer_has(b, i, a) && (used & CC_AES_BIT(a));
 }
 
+/* after_scale() colour / fill in a key, as ggplot2 applies it to key data. */
+static void key_after_scale(const cc_plot_impl *p, int i, cc_key_data *k)
+{
+    const cc_layer *l = &p->layers[i];
+    CcAes m = cc_aes_merge(&p->mapping, &l->mapping, l->params.inherit_aes);
+    cc_key_data src = *k;
+    char e[160];
+    for (int t = 0; t < 2; t++) {
+        cc_aes_id a = t == 0 ? CC_A_COLOUR : CC_A_FILL;
+        cc_stage st;
+        if (cc_stage_parse(cc_aes_get(&m, a), &st, e, sizeof e) || st.kind != CC_STAGE_AFTER_SCALE) continue;
+        cc_rgba c = st.src == CC_A_COLOUR ? src.colour : src.fill;
+        if (st.alpha == st.alpha) c = cc_with_alpha(c, st.alpha);
+        if (a == CC_A_COLOUR) k->colour = c;
+        else k->fill = c;
+    }
+}
+
 /* Visual value of one legend entry, as cc_scale_map() would map it. */
 static void entry_value(cc_legend *lg, int k, cc_aes_id a, const cc_scale *s, int idx, double v)
 {
@@ -240,15 +258,24 @@ cc_size cc_legend_measure(cc_fontset *fs, const cc_theme *t, const cc_plot_impl 
 static void draw_bar(const cc_draw_ctx *c, const cc_theme *t, const cc_built *b, const cc_legend *lg,
                      double x0, double y0, double w, double h, int horizontal)
 {
-    const int nbin = 300; /* ggplot2's colourbar default */
+    /* One strip per device pixel along the bar, coloured as ggplot2's
+     * 300-bin raster at that position. (Sub-pixel strips would leave
+     * anti-aliasing seams that let the background show through.) */
+    const int nbin = 300;
+    double len = horizontal ? w : h, start = horizontal ? x0 : y0;
     CcPath r;
     cc_path_init(&r);
-    for (int i = 0; i < nbin; i++) {
-        double f = (i + 0.5) / nbin;
-        cc_rgba col = cc_pal_gradient_default(f);
+    for (double p0 = floor(start); p0 < start + len; p0 += 1) {
+        double a = fmax(p0, start), z = fmin(p0 + 1, start + len);
+        double mid = 0.5 * (a + z) - start;
+        double f = horizontal ? mid / len : 1 - mid / len;
+        int bin = (int)(f * nbin);
+        if (bin > nbin - 1) bin = nbin - 1;
+        if (bin < 0) bin = 0;
+        cc_rgba col = cc_pal_gradient_default((bin + 0.5) / nbin);
         cc_path_reset(&r);
-        if (horizontal) cc_path_rect(&r, x0 + w * i / nbin, y0, w / nbin + 0.02, h);
-        else cc_path_rect(&r, x0, y0 + h - h * (i + 1) / nbin, w, h / nbin + 0.02);
+        if (horizontal) cc_path_rect(&r, a, y0, z - a, h);
+        else cc_path_rect(&r, x0, a, w, z - a);
         cc_canvas_fill_path(c->cv, &r, CC_FILL_NONZERO, col);
     }
     cc_path_free(&r);
@@ -332,6 +359,7 @@ void cc_legend_draw(const cc_draw_ctx *c, const cc_theme *t, const cc_plot_impl 
         for (int i = 0; i < p->nlayers; i++) {
             if (!layer_in(p, b, lg, i)) continue;
             cc_key_data k = key_for(lg, &p->layers[i], j);
+            key_after_scale(p, i, &k);
             if (b->flipped && b->flipped[i] && p->layers[i].geom->key_flips) {
                 /* drawn transposed about the key centre */
                 double cx = 0.5 * (kx0 + kx1), cy = 0.5 * (ky0 + ky1);

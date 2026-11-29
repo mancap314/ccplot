@@ -38,6 +38,25 @@ void cc_aes_free(CcAes *a);
  * ggplot2 does when inherit.aes = TRUE. The result borrows the strings. */
 CcAes cc_aes_merge(const CcAes *plot, const CcAes *layer, int inherit);
 
+/*
+ * Staged mappings (ggplot2's after_stat() / after_scale()), in their
+ * minimal form until expressions arrive:
+ *   after_stat(name), stat(name), ..name..   a variable computed by the stat
+ *   after_scale(aes), after_scale(alpha(aes, a))  another aesthetic's scaled
+ *                                                 colour, optionally with alpha
+ */
+typedef enum { CC_STAGE_START, CC_STAGE_AFTER_STAT, CC_STAGE_AFTER_SCALE } cc_stage_kind;
+typedef struct {
+    cc_stage_kind kind;
+    char var[32];   /* after_stat: the computed variable */
+    cc_aes_id src;  /* after_scale: CC_A_COLOUR or CC_A_FILL */
+    double alpha;   /* after_scale: NaN = keep */
+} cc_stage;
+
+/* Classifies a mapping string. 0, or -1 with `err` set for an after_*()
+ * form outside the supported subset. */
+int cc_stage_parse(const char *expr, cc_stage *st, char *err, size_t errsz);
+
 /* True for the x-like / y-like position aesthetics. */
 int cc_aes_is_x(cc_aes_id id);
 int cc_aes_is_y(cc_aes_id id);

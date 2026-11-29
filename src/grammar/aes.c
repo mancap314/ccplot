@@ -3,6 +3,10 @@
 
 #include <stddef.h>
 #include <stdlib.h>
+#include <ctype.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static const struct {
@@ -103,4 +107,98 @@ int cc_aes_is_y(cc_aes_id id)
     return id == CC_A_Y || id == CC_A_YMIN || id == CC_A_YMAX || id == CC_A_YEND ||
            id == CC_A_YINTERCEPT || id == CC_A_LOWER || id == CC_A_MIDDLE || id == CC_A_UPPER ||
            id == CC_A_YMIN_FINAL || id == CC_A_YMAX_FINAL;
+}
+
+/* Copies the identifier at s (letters, digits, '_', '.') into out;
+ * returns its length (0 if none or too long). */
+static size_t ident(const char *s, char *out, size_t cap)
+{
+    size_t n = 0;
+    while (s[n] && (isalnum((unsigned char)s[n]) || s[n] == '_' || s[n] == '.')) n++;
+    if (n == 0 || n >= cap) return 0;
+    memcpy(out, s, n);
+    out[n] = 0;
+    return n;
+}
+
+static const char *skip_ws(const char *s)
+{
+    while (*s == ' ' || *s == '\t') s++;
+    return s;
+}
+
+/* "name(" at s, after spaces: returns the text after "(" or NULL. */
+static const char *call_open(const char *s, const char *name)
+{
+    s = skip_ws(s);
+    size_t n = strlen(name);
+    if (strncmp(s, name, n) != 0) return NULL;
+    s = skip_ws(s + n);
+    return *s == '(' ? s + 1 : NULL;
+}
+
+/* ")" then the end of the string. */
+static int closes(const char *s)
+{
+    s = skip_ws(s);
+    if (*s != ')') return 0;
+    return *skip_ws(s + 1) == 0;
+}
+
+int cc_stage_parse(const char *expr, cc_stage *st, char *err, size_t errsz)
+{
+    memset(st, 0, sizeof *st);
+    st->alpha = NAN;
+    if (!expr) return 0;
+    const char *s = skip_ws(expr), *a;
+    /* ..name.. (ggplot2 < 3.3) */
+    size_t len = strlen(s);
+    while (len > 0 && (s[len - 1] == ' ' || s[len - 1] == '\t')) len--;
+    if (len > 4 && strncmp(s, "..", 2) == 0 && strncmp(s + len - 2, "..", 2) == 0) {
+        size_t n = len - 4;
+        if (n >= sizeof st->var) goto bad_stat;
+        memcpy(st->var, s + 2, n);
+        st->var[n] = 0;
+        for (size_t i = 0; i < n; i++)
+            if (!(isalnum((unsigned char)st->var[i]) || st->var[i] == '_')) goto bad_stat;
+        st->kind = CC_STAGE_AFTER_STAT;
+        return 0;
+    }
+    if ((a = call_open(s, "after_stat")) || (a = call_open(s, "stat"))) {
+        a = skip_ws(a);
+        size_t n = ident(a, st->var, sizeof st->var);
+        if (!n || !closes(a + n)) goto bad_stat;
+        st->kind = CC_STAGE_AFTER_STAT;
+        return 0;
+    }
+    if ((a = call_open(s, "after_scale"))) {
+        char name[32];
+        const char *in = call_open(a, "alpha");
+        const char *p = skip_ws(in ? in : a);
+        size_t n = ident(p, name, sizeof name);
+        if (!n) goto bad_scale;
+        if (strcmp(name, "colour") == 0 || strcmp(name, "color") == 0) st->src = CC_A_COLOUR;
+        else if (strcmp(name, "fill") == 0) st->src = CC_A_FILL;
+        else goto bad_scale;
+        p = skip_ws(p + n);
+        if (in) {
+            if (*p != ',') goto bad_scale;
+            char *end;
+            st->alpha = strtod(p + 1, &end);
+            if (end == p + 1) goto bad_scale;
+            p = skip_ws(end);
+            if (*p != ')') goto bad_scale;
+            p++;
+        }
+        if (!closes(p)) goto bad_scale;
+        st->kind = CC_STAGE_AFTER_SCALE;
+        return 0;
+    }
+    return 0;
+bad_stat:
+    snprintf(err, errsz, "after_stat() takes the name of a computed variable for now, e.g. after_stat(count)");
+    return -1;
+bad_scale:
+    snprintf(err, errsz, "after_scale() supports colour, fill or alpha(colour|fill, value) for now");
+    return -1;
 }

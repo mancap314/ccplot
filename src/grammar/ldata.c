@@ -266,6 +266,13 @@ int cc_layer_compute_aesthetics(const cc_plot_impl *plot, const cc_layer *layer,
         const char *expr = cc_aes_get(&m, (cc_aes_id)a);
         if (!expr) continue;
         char e[200];
+        cc_stage st;
+        if (cc_stage_parse(expr, &st, e, sizeof e)) {
+            snprintf(err, errsz, "aes %s = \"%s\": %s", cc_aes_name((cc_aes_id)a), expr, e);
+            cc_ldata_free(out);
+            return -1;
+        }
+        if (st.kind != CC_STAGE_START) continue; /* set after the stat / the scales */
         if (cc_eval_aes(df, expr, &out->aes[a], e, sizeof e)) {
             snprintf(err, errsz, "aes %s = \"%s\": %s", cc_aes_name((cc_aes_id)a), expr, e);
             cc_ldata_free(out);

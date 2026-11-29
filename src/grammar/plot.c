@@ -24,7 +24,8 @@ static char *dupstr(const char *s)
 
 /* String fields of CcLayerArgs that the layer owns. */
 #define LAYER_STRINGS(X) X(stat) X(position) X(colour) X(color) X(fill) X(linetype) \
-                         X(label) X(fontface) X(closed)
+                         X(label) X(fontface) X(closed) X(outlier_colour)         \
+                         X(outlier_color) X(outlier_fill)
 
 static void layer_params_own(CcLayerArgs *p)
 {
@@ -32,6 +33,7 @@ static void layer_params_own(CcLayerArgs *p)
     LAYER_STRINGS(X)
 #undef X
     if (!p->colour && p->color) p->colour = dupstr(p->color);
+    if (!p->outlier_colour && p->outlier_color) p->outlier_colour = dupstr(p->outlier_color);
     memset(&p->mapping, 0, sizeof p->mapping); /* held in cc_layer.mapping */
     p->data = NULL;                             /* held in cc_layer.data */
 }
@@ -96,6 +98,7 @@ static CcPlot *impl_geom_text_(CcLayerArgs a);
 static CcPlot *impl_geom_hline_(CcLayerArgs a);
 static CcPlot *impl_geom_vline_(CcLayerArgs a);
 static CcPlot *impl_geom_abline_(CcLayerArgs a);
+static CcPlot *impl_geom_boxplot_(CcLayerArgs a);
 static CcPlot *impl_labs_(CcLabsArgs a);
 static CcPlot *impl_xlab_(CcLabelArg a);
 static CcPlot *impl_ylab_(CcLabelArg a);
@@ -254,6 +257,7 @@ static CcPlot *impl_geom_text_(CcLayerArgs a) { return add_geom(&CC_GEOM_TEXT, a
 static CcPlot *impl_geom_hline_(CcLayerArgs a) { return add_geom(&CC_GEOM_HLINE, a); }
 static CcPlot *impl_geom_vline_(CcLayerArgs a) { return add_geom(&CC_GEOM_VLINE, a); }
 static CcPlot *impl_geom_abline_(CcLayerArgs a) { return add_geom(&CC_GEOM_ABLINE, a); }
+static CcPlot *impl_geom_boxplot_(CcLayerArgs a) { return add_geom(&CC_GEOM_BOXPLOT, a); }
 
 /* ------------------------------------------------------------------------ */
 /* Rendering                                                                 */

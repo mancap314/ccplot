@@ -12,6 +12,10 @@ void cc_ldata_free(cc_ldata *d)
     for (int a = 0; a < CC_A_COUNT; a++) cc_vec_free(&d->aes[a]);
     free(d->group);
     for (int k = 0; k < d->nextra; k++) free(d->extra[k].v);
+    if (d->outl)
+        for (int i = 0; i < d->n; i++) free(d->outl[i]);
+    free(d->outl);
+    free(d->noutl);
     free(d->colour_v);
     free(d->fill_v);
     free(d->size_v);
@@ -48,6 +52,35 @@ double *cc_ldata_add_extra(cc_ldata *d, const char *name)
     return v;
 }
 
+int cc_ldata_add_outliers(cc_ldata *d)
+{
+    if (d->outl) return 0;
+    size_t m = (size_t)(d->n > 0 ? d->n : 1);
+    d->outl = calloc(m, sizeof *d->outl);
+    d->noutl = calloc(m, sizeof *d->noutl);
+    if (!d->outl || !d->noutl) {
+        free(d->outl);
+        free(d->noutl);
+        d->outl = NULL;
+        d->noutl = NULL;
+        return -1;
+    }
+    return 0;
+}
+
+/* Copies list `k` of `src` into row `i` of `dst`. */
+static int copy_outliers(cc_ldata *dst, int i, const cc_ldata *src, int k)
+{
+    int n = src->noutl[k];
+    dst->noutl[i] = n;
+    dst->outl[i] = NULL;
+    if (n == 0) return 0;
+    dst->outl[i] = malloc((size_t)n * sizeof(double));
+    if (!dst->outl[i]) return -1;
+    memcpy(dst->outl[i], src->outl[k], (size_t)n * sizeof(double));
+    return 0;
+}
+
 /* Copies selected rows of a double array (idx NULL = all m). */
 static double *pick(const double *src, const int *idx, int m)
 {
@@ -76,10 +109,36 @@ int cc_ldata_subset(cc_ldata *dst, const cc_ldata *src, const int *idx, int m)
         if (!(dst->extra[k].v = pick(src->extra[k].v, idx, m))) goto oom;
         dst->nextra = k + 1;
     }
+    if (src->outl) {
+        if (cc_ldata_add_outliers(dst)) goto oom;
+        for (int i = 0; i < m; i++)
+            if (copy_outliers(dst, i, src, idx ? idx[i] : i)) goto oom;
+    }
     return 0;
 oom:
     cc_ldata_free(dst);
     return -1;
+}
+
+/* A vector shaped like `like` (kind, levels) holding n NA values. */
+static int na_vec(cc_vec *dst, const cc_vec *like, int n)
+{
+    if (like->kind == CC_VEC_NUM) {
+        if (cc_vec_new_num(dst, n)) return -1;
+        for (int i = 0; i < n; i++) dst->num[i] = NAN;
+        dst->mapped_discrete = like->mapped_discrete;
+        return 0;
+    }
+    if (cc_vec_subset(dst, like, NULL, 0)) return -1; /* levels, no rows */
+    int *c = realloc(dst->code, (size_t)(n > 0 ? n : 1) * sizeof(int));
+    if (!c) {
+        cc_vec_free(dst);
+        return -1;
+    }
+    for (int i = 0; i < n; i++) c[i] = -1;
+    dst->code = c;
+    dst->n = n;
+    return 0;
 }
 
 /* Appends src's vector to dst's (both of the same kind). */
@@ -112,9 +171,21 @@ int cc_ldata_append(cc_ldata *dst, const cc_ldata *src)
             return cc_ldata_subset(dst, src, NULL, src->n);
         }
     }
+    /* like vctrs::vec_rbind(): a column missing on one side is NA there */
     for (int a = 0; a < CC_A_COUNT; a++) {
-        if (dst->aes[a].kind != src->aes[a].kind) return -1;
-        if (dst->aes[a].kind != CC_VEC_NONE && append_vec(&dst->aes[a], &src->aes[a])) return -1;
+        cc_vec *dv = &dst->aes[a];
+        const cc_vec *sv = &src->aes[a];
+        if (dv->kind == CC_VEC_NONE && sv->kind == CC_VEC_NONE) continue;
+        if (dv->kind == CC_VEC_NONE && na_vec(dv, sv, dst->n)) return -1;
+        if (sv->kind == CC_VEC_NONE) {
+            cc_vec pad;
+            if (na_vec(&pad, dv, src->n)) return -1;
+            int rc = append_vec(dv, &pad);
+            cc_vec_free(&pad);
+            if (rc) return -1;
+            continue;
+        }
+        if (dv->kind != sv->kind || append_vec(dv, sv)) return -1;
     }
     int n = dst->n + src->n;
     if (dst->group || src->group) {
@@ -123,15 +194,44 @@ int cc_ldata_append(cc_ldata *dst, const cc_ldata *src)
         dst->group = ng;
         for (int i = 0; i < src->n; i++) ng[dst->n + i] = src->group ? src->group[i] : 0;
     }
+    for (int k = 0; k < dst->nextra; k++) /* extras only in dst: NA rows */
+        if (!cc_ldata_extra(src, dst->extra[k].name)) {
+            double *nv = realloc(dst->extra[k].v, (size_t)(n > 0 ? n : 1) * sizeof(double));
+            if (!nv) return -1;
+            dst->extra[k].v = nv;
+            for (int i = dst->n; i < n; i++) nv[i] = NAN;
+        }
     for (int k = 0; k < src->nextra; k++) {
-        double *v = cc_ldata_extra(dst, src->extra[k].name);
-        if (!v) return -1;
+        if (!cc_ldata_extra(dst, src->extra[k].name)) { /* only in src: NA above */
+            double *v = cc_ldata_add_extra(dst, src->extra[k].name);
+            if (!v) return -1;
+            for (int i = 0; i < dst->n; i++) v[i] = NAN;
+        }
         int j = 0;
         while (strcmp(dst->extra[j].name, src->extra[k].name) != 0) j++;
         double *nv = realloc(dst->extra[j].v, (size_t)(n > 0 ? n : 1) * sizeof(double));
         if (!nv) return -1;
         dst->extra[j].v = nv;
         memcpy(nv + dst->n, src->extra[k].v, (size_t)src->n * sizeof(double));
+    }
+    if ((dst->outl != NULL) != (src->outl != NULL)) return -1;
+    if (src->outl) {
+        size_t m = (size_t)(n > 0 ? n : 1);
+        double **no = realloc(dst->outl, m * sizeof *no);
+        if (!no) return -1;
+        dst->outl = no;
+        int *nn = realloc(dst->noutl, m * sizeof *nn);
+        if (!nn) return -1;
+        dst->noutl = nn;
+        for (int i = 0; i < src->n; i++) {
+            dst->outl[dst->n + i] = NULL; /* keeps free() safe on failure */
+            dst->noutl[dst->n + i] = 0;
+        }
+        for (int i = 0; i < src->n; i++)
+            if (copy_outliers(dst, dst->n + i, src, i)) {
+                dst->n = n; /* the copied rows are owned now */
+                return -1;
+            }
     }
     dst->n = n;
     return 0;

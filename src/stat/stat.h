@@ -15,6 +15,7 @@ typedef struct {
     const double *loc;
     int nloc;
     double adjust;
+    double width; /* stat_boxplot: box width from setup_params */
 } cc_stat_ctx;
 
 typedef struct cc_stat {
@@ -30,8 +31,12 @@ extern const cc_stat CC_STAT_IDENTITY;
 extern const cc_stat CC_STAT_COUNT;
 extern const cc_stat CC_STAT_BIN;
 extern const cc_stat CC_STAT_ALIGN;
+extern const cc_stat CC_STAT_BOXPLOT;
 
-/* Looks a stat up by name ("identity", "count", "bin", "align"). */
+/* R's quantile(x, p, type = 7) of sorted x[0..n-1] (n >= 1). */
+double cc_quantile7(const double *x, int n, double p);
+
+/* Looks a stat up by name ("identity", "count", "bin", "align", "boxplot"). */
 const cc_stat *cc_stat_find(const char *name);
 
 /*

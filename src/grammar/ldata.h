@@ -27,6 +27,9 @@ typedef struct {
         double *v;
     } extra[CC_LDATA_MAX_EXTRA];
     int nextra;
+    /* stat_boxplot's outliers: a list of values per row (NULL if absent) */
+    double **outl;
+    int *noutl;
     /* resolved visual values after non-position scales (NULL = not mapped) */
     cc_rgba *colour_v, *fill_v;
     double *size_v, *alpha_v, *linewidth_v, *shape_v;
@@ -51,6 +54,9 @@ double *cc_ldata_set_num(cc_ldata *d, cc_aes_id id);
  * column (or the existing one). */
 double *cc_ldata_extra(const cc_ldata *d, const char *name);
 double *cc_ldata_add_extra(cc_ldata *d, const char *name);
+
+/* Adds an empty outlier list to every row (no-op if present). 0 on success. */
+int cc_ldata_add_outliers(cc_ldata *d);
 
 /* Rows idx[0..m-1] of `src` into a new table (all columns). 0 on success. */
 int cc_ldata_subset(cc_ldata *dst, const cc_ldata *src, const int *idx, int m);

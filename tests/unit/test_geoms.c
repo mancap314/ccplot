@@ -472,7 +472,47 @@ static void test_position_dodge(void)
     ccplot_clear_error();
 }
 
+static void test_geom_boxplot(void)
+{
+    ccplot_clear_error();
+    /* ggplot(mpg, aes(class, hwy)) + geom_boxplot() */
+    golden_plot("geom_boxplot_mpg",
+                ccplot(mpg, aes("class", "hwy"))->geom_boxplot()->render(560, 360));
+    /* fill by drv: dodge2 places the boxes side by side */
+    golden_plot("geom_boxplot_dodge",
+                ccplot(mpg, aes("class", "hwy", .fill = "drv"))->geom_boxplot()->render(560, 360));
+    /* the same with preserve = "single": equal widths, centred */
+    golden_plot("geom_boxplot_single_width",
+                ccplot(mpg, aes("class", "hwy", .fill = "drv"))
+                    ->geom_boxplot(.position = position_dodge2(.preserve = "single"))
+                    ->render(560, 360));
+    /* notches, widths by sqrt(n), outlier styling, a fill constant */
+    golden_plot("geom_boxplot_notch",
+                ccplot(mpg, aes("drv", "hwy"))
+                    ->geom_boxplot(.notch = 1, .varwidth = 1, .fill = "grey90", .outlier_colour = "red",
+                                   .outlier_shape = 1, .outlier_size = 2)
+                    ->render(420, 320));
+    /* no x: one box at 0 on a continuous axis */
+    golden_plot("geom_boxplot_y_only",
+                ccplot(mtcars, aes(.y = "mpg"))->geom_boxplot()->render(300, 300));
+    /* precomputed statistics with stat = "identity" */
+    DataFrame *df = df_new()
+        ->col_s("g", (const char *[]){ "a", "b" }, 2)
+        ->col_d("lo", (double[]){ 1, 2 }, 2)->col_d("q1", (double[]){ 2, 3 }, 2)
+        ->col_d("med", (double[]){ 3, 5 }, 2)->col_d("q3", (double[]){ 4, 6 }, 2)
+        ->col_d("hi", (double[]){ 6, 9 }, 2)->$$;
+    golden_plot("geom_boxplot_identity",
+                ccplot(df, aes("g", .ymin = "lo", .lower = "q1", .middle = "med", .upper = "q3", .ymax = "hi"))
+                    ->geom_boxplot(.stat = "identity", .fill = "lightblue", .alpha = 0.5, .linewidth = 1)
+                    ->render(300, 300));
+    df_free(df);
+    /* outliers = FALSE hides them and stops them from extending the axis */
+    golden_plot("geom_boxplot_no_outliers",
+                ccplot(mpg, aes("class", "hwy", .colour = "drv"))->geom_boxplot(.outliers = 0)->render(560, 360));
+}
+
 TEST_MAIN(TEST_CASE(test_geom_point),
+          TEST_CASE(test_geom_boxplot),
           TEST_CASE(test_position_dodge),
           TEST_CASE(test_facet_free_scales),
           TEST_CASE(test_facet_strips),

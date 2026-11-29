@@ -356,7 +356,8 @@ const cc_stat CC_STAT_BIN = { "bin", bin_compute, "count" };
 
 const cc_stat *cc_stat_find(const char *name)
 {
-    const cc_stat *all[] = { &CC_STAT_IDENTITY, &CC_STAT_COUNT, &CC_STAT_BIN, &CC_STAT_ALIGN };
+    const cc_stat *all[] = { &CC_STAT_IDENTITY, &CC_STAT_COUNT, &CC_STAT_BIN, &CC_STAT_ALIGN,
+                             &CC_STAT_BOXPLOT };
     for (size_t i = 0; i < sizeof all / sizeof *all; i++)
         if (name && strcmp(name, all[i]->name) == 0) return all[i];
     return NULL;

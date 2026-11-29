@@ -4,6 +4,7 @@
 #include "test.h"
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* Layer data from a numeric x (and optional discrete group via codes). */
@@ -45,7 +46,7 @@ static void test_stat_count(void)
 {
     char err[200];
     cc_ldata in, out;
-    cc_stat_ctx ctx = { { 0, 0 }, NULL, 0, 0 };
+    cc_stat_ctx ctx = { { 0, 0 }, NULL, 0, 0, 0 };
     cc_layer l = layer_with(CC_LAYER_ARGS());
 
     mpg_class_positions(&in, NULL); /* no fill: x is the only discrete aes */
@@ -90,7 +91,7 @@ static void test_stat_bin(void)
     double x[30];
     for (int i = 0; i < 30; i++) x[i] = i;
     make_x(&in, x, 30);
-    cc_stat_ctx ctx = { { 0, 29 }, NULL, 0, 0 };
+    cc_stat_ctx ctx = { { 0, 29 }, NULL, 0, 0, 0 };
     REQUIRE(CC_STAT_BIN.compute(&l, &in, &out, &ctx, err, sizeof err) == 0);
     CHECK_EQ_INT(out.n, 30);
     int ones = 1;
@@ -106,7 +107,7 @@ static void test_stat_bin(void)
      * are 1..10: [1,2] (2,3] ... (9,10] */
     double y[8] = { 1, 1.5, 2, 2, 3, 3, 3, 10 };
     make_x(&in, y, 8);
-    cc_stat_ctx c2 = { { 1, 10 }, NULL, 0, 0 };
+    cc_stat_ctx c2 = { { 1, 10 }, NULL, 0, 0, 0 };
     cc_layer lw = layer_with(CC_LAYER_ARGS(.binwidth = 1, .boundary = 0));
     REQUIRE(CC_STAT_BIN.compute(&lw, &in, &out, &c2, err, sizeof err) == 0);
     CHECK_EQ_INT(out.n, 9);
@@ -143,7 +144,7 @@ static void test_stat_identity_and_align(void)
     char err[200];
     cc_ldata in, out;
     cc_layer l = layer_with(CC_LAYER_ARGS());
-    cc_stat_ctx ctx = { { 0, 0 }, NULL, 0, 0 };
+    cc_stat_ctx ctx = { { 0, 0 }, NULL, 0, 0, 0 };
     double x[3] = { 3, 1, 2 };
     make_x(&in, x, 3);
     REQUIRE(CC_STAT_IDENTITY.compute(&l, &in, &out, &ctx, err, sizeof err) == 0);
@@ -179,6 +180,83 @@ static void test_stat_identity_and_align(void)
     CHECK(cc_stat_find("nope") == NULL);
 }
 
+/* Rows (x, y) in groups g; x NULL leaves x unmapped. */
+static void make_xy(cc_ldata *d, const double *x, const double *y, const int *g, int n, int ngroups)
+{
+    memset(d, 0, sizeof *d);
+    d->n = n;
+    double *vy = cc_ldata_set_num(d, CC_A_Y);
+    for (int i = 0; i < n; i++) vy[i] = y[i];
+    if (x) {
+        double *vx = cc_ldata_set_num(d, CC_A_X);
+        for (int i = 0; i < n; i++) vx[i] = x[i];
+        d->aes[CC_A_X].mapped_discrete = 1;
+    }
+    d->group = malloc((size_t)n * sizeof(int));
+    for (int i = 0; i < n; i++) d->group[i] = g ? g[i] : 0;
+    d->ngroups = ngroups;
+    d->no_group = g == NULL;
+}
+
+static void test_stat_boxplot(void)
+{
+    char err[200];
+    cc_ldata in, out;
+    cc_stat_ctx ctx = { { 0, 0 }, NULL, 0, 0, 0 };
+    cc_layer l = layer_with(CC_LAYER_ARGS());
+
+    /* R: quantile type 7 of c(1:10, 30) and Tukey's 1.5 IQR rule */
+    CHECK_NEAR(cc_quantile7((const double[]){ 1, 2, 3, 4 }, 4, 0.25), 1.75, 1e-15);
+    CHECK_NEAR(cc_quantile7((const double[]){ 5 }, 1, 0.75), 5, 0);
+    double y[12] = { 30, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, NAN };
+    make_xy(&in, NULL, y, NULL, 12, 1);
+    REQUIRE(CC_STAT_BOXPLOT.compute(&l, &in, &out, &ctx, err, sizeof err) == 0);
+    REQUIRE(out.n == 1);
+    CHECK_NEAR(cc_ldata_num(&out, CC_A_X)[0], 0, 0);      /* no x: one box at 0 */
+    CHECK_NEAR(cc_ldata_num(&out, CC_A_LOWER)[0], 3.5, 1e-15);
+    CHECK_NEAR(cc_ldata_num(&out, CC_A_MIDDLE)[0], 6, 0);
+    CHECK_NEAR(cc_ldata_num(&out, CC_A_UPPER)[0], 8.5, 1e-15);
+    CHECK_NEAR(cc_ldata_num(&out, CC_A_YMIN)[0], 1, 0);
+    CHECK_NEAR(cc_ldata_num(&out, CC_A_YMAX)[0], 10, 0);  /* whisker stops at the last non-outlier */
+    REQUIRE(out.outl != NULL);
+    CHECK_EQ_INT(out.noutl[0], 1);
+    CHECK_NEAR(out.outl[0][0], 30, 0);
+    CHECK_NEAR(cc_ldata_extra(&out, "width")[0], 0.75, 0);
+    CHECK_NEAR(cc_ldata_extra(&out, "relvarwidth")[0], sqrt(11.0), 1e-15);
+    CHECK_NEAR(cc_ldata_extra(&out, "notchupper")[0], 6 + 1.58 * 5 / sqrt(11.0), 1e-14);
+    CHECK_NEAR(cc_ldata_extra(&out, "notchlower")[0], 6 - 1.58 * 5 / sqrt(11.0), 1e-14);
+    cc_ldata_free(&in);
+    cc_ldata_free(&out);
+
+    /* two discrete x positions, coef = 0.5 makes more outliers */
+    double x2[8] = { 1, 1, 1, 1, 2, 2, 2, 2 }, y2[8] = { 1, 2, 3, 10, 5, 6, 7, 8 };
+    int g2[8] = { 0, 0, 0, 0, 1, 1, 1, 1 };
+    make_xy(&in, x2, y2, g2, 8, 2);
+    l = layer_with(CC_LAYER_ARGS(.coef = 0.5));
+    REQUIRE(CC_STAT_BOXPLOT.compute(&l, &in, &out, &ctx, err, sizeof err) == 0);
+    REQUIRE(out.n == 2);
+    CHECK_NEAR(cc_ldata_num(&out, CC_A_X)[1], 2, 0);
+    CHECK(out.aes[CC_A_X].mapped_discrete);
+    CHECK_NEAR(cc_ldata_num(&out, CC_A_LOWER)[0], 1.75, 1e-15); /* 1, 2, 3, 10 */
+    CHECK_NEAR(cc_ldata_num(&out, CC_A_UPPER)[0], 4.75, 1e-15);
+    CHECK_EQ_INT(out.noutl[0], 1);                              /* 10 > 4.75 + 1.5 */
+    CHECK_NEAR(cc_ldata_num(&out, CC_A_YMAX)[0], 4.75, 1e-15);  /* range includes upper */
+    CHECK_EQ_INT(out.noutl[1], 0);
+    CHECK_NEAR(cc_ldata_extra(&out, "width")[1], 0.75, 0);      /* resolution 1 (discrete) */
+    CHECK_EQ_INT(out.group[1], 1);
+    cc_ldata_free(&in);
+    cc_ldata_free(&out);
+
+    /* errors */
+    make_x(&in, (const double[]){ 1, 2 }, 2);
+    l = layer_with(CC_LAYER_ARGS());
+    CHECK(CC_STAT_BOXPLOT.compute(&l, &in, &out, &ctx, err, sizeof err) == -1);
+    CHECK_STR_EQ(err, "stat_boxplot() requires a continuous y aesthetic");
+    cc_ldata_free(&in);
+    CHECK(cc_stat_find("boxplot") == &CC_STAT_BOXPLOT);
+}
+
 TEST_MAIN(TEST_CASE(test_stat_count),
+          TEST_CASE(test_stat_boxplot),
           TEST_CASE(test_stat_bin),
           TEST_CASE(test_stat_identity_and_align))

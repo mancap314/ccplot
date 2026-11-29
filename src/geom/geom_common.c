@@ -4,7 +4,32 @@
 #include "raster/stroke.h"
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
+
+static int cmp_d(const void *a, const void *b)
+{
+    double x = *(const double *)a, y = *(const double *)b;
+    return x < y ? -1 : x > y ? 1 : 0;
+}
+
+/* ggplot2's resolution(x, zero = FALSE): 1 for mapped discrete positions or
+ * a single value, else the smallest gap between distinct values. */
+double cc_geom_resolution(const cc_vec *v)
+{
+    if (v->mapped_discrete || v->n < 2) return 1;
+    double *u = malloc((size_t)v->n * sizeof *u);
+    if (!u) return 1;
+    int m = 0;
+    for (int i = 0; i < v->n; i++)
+        if (isfinite(v->num[i])) u[m++] = v->num[i];
+    qsort(u, (size_t)m, sizeof *u, cmp_d);
+    double r = INFINITY;
+    for (int i = 1; i < m; i++)
+        if (u[i] > u[i - 1] && u[i] - u[i - 1] < r) r = u[i] - u[i - 1];
+    free(u);
+    return isfinite(r) ? r : 1;
+}
 
 static cc_rgba parse_or_na(const char *s)
 {

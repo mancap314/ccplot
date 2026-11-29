@@ -286,6 +286,7 @@ typedef struct {
     const char *linetype, *linewidth, *group, *label, *weight;
     const char *xmin, *xmax, *ymin, *ymax, *xend, *yend;
     const char *xintercept, *yintercept, *intercept, *slope;
+    const char *lower, *middle, *upper; /* geom_boxplot(.stat = "identity") */
 } CcAes;
 
 typedef struct CcPlot CcPlot;
@@ -311,6 +312,11 @@ typedef struct {
     double width, bins, binwidth, boundary, center;
     double xintercept, yintercept, intercept, slope;
     double nudge_x, nudge_y;
+    /* geom_boxplot / stat_boxplot */
+    double coef;            /* whisker length in IQRs (1.5) */
+    double notchwidth;      /* notch width relative to the box (0.5) */
+    double fatten;          /* median line width factor (2) */
+    double outlier_shape, outlier_size, outlier_stroke, outlier_alpha;
     int _cc;
     CcAes mapping;          /* layer mapping, combined with the plot's */
     CcDataFrame *data;      /* layer data (default: the plot's data)  */
@@ -319,6 +325,9 @@ typedef struct {
     const char *colour, *color, *fill, *linetype, *label;
     const char *fontface;   /* "plain", "bold", "italic", "bold.italic" */
     const char *closed;     /* stat_bin: "right" (default) or "left"     */
+    const char *outlier_colour, *outlier_color, *outlier_fill; /* NULL: box's */
+    int notch, varwidth;    /* geom_boxplot flags (default 0)          */
+    int outliers;           /* geom_boxplot: draw outliers (default 1) */
     int inherit_aes;        /* default 1 */
     int na_rm;
     int show_legend;        /* -1 = default (NA) */
@@ -331,8 +340,12 @@ typedef struct {
                     .width = CC_NA, .bins = CC_NA, .binwidth = CC_NA,          \
                     .boundary = CC_NA, .center = CC_NA, .xintercept = CC_NA,   \
                     .yintercept = CC_NA, .intercept = CC_NA, .slope = CC_NA,   \
-                    .nudge_x = CC_NA, .nudge_y = CC_NA, .inherit_aes = 1,      \
-                    .show_legend = -1, ._cc = 0, __VA_ARGS__ })
+                    .nudge_x = CC_NA, .nudge_y = CC_NA, .coef = CC_NA,         \
+                    .notchwidth = CC_NA, .fatten = CC_NA,                      \
+                    .outlier_shape = CC_NA, .outlier_size = CC_NA,             \
+                    .outlier_stroke = CC_NA, .outlier_alpha = CC_NA,           \
+                    .inherit_aes = 1, .outliers = 1, .show_legend = -1,        \
+                    ._cc = 0, __VA_ARGS__ })
 
 /*
  * Position adjustments with parameters (ggplot2's position_*() functions).
@@ -527,6 +540,7 @@ typedef struct {
     M(CcPlot *, geom_hline_, (CcLayerArgs a), CC_PLOT_SINK)                    \
     M(CcPlot *, geom_vline_, (CcLayerArgs a), CC_PLOT_SINK)                    \
     M(CcPlot *, geom_abline_, (CcLayerArgs a), CC_PLOT_SINK)                   \
+    M(CcPlot *, geom_boxplot_, (CcLayerArgs a), CC_PLOT_SINK)                  \
     M(CcPlot *, labs_, (CcLabsArgs a), CC_PLOT_SINK)                           \
     M(CcPlot *, xlab_, (CcLabelArg a), CC_PLOT_SINK)                           \
     M(CcPlot *, ylab_, (CcLabelArg a), CC_PLOT_SINK)                           \
@@ -606,6 +620,7 @@ typedef CcPlot Plot;
 #define geom_hline(...) geom_hline_(CC_LAYER_ARGS(__VA_ARGS__))
 #define geom_vline(...) geom_vline_(CC_LAYER_ARGS(__VA_ARGS__))
 #define geom_abline(...) geom_abline_(CC_LAYER_ARGS(__VA_ARGS__))
+#define geom_boxplot(...) geom_boxplot_(CC_LAYER_ARGS(__VA_ARGS__))
 #define labs(...) labs_(CC_ARGS(CcLabsArgs, __VA_ARGS__))
 #define xlab(...) xlab_(CC_ARGS(CcLabelArg, __VA_ARGS__))
 #define ylab(...) ylab_(CC_ARGS(CcLabelArg, __VA_ARGS__))

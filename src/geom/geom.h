@@ -59,7 +59,7 @@ typedef struct cc_geom {
     const char *name;
     const cc_stat *stat;          /* default stat */
     const cc_position *position;  /* default position */
-    cc_aes_id required[4];        /* required after the stat */
+    cc_aes_id required[6];        /* required after the stat */
     int nrequired;
     int no_inherit;               /* never inherits the plot mapping */
     /* Builds layer data from parameters (reference lines). Optional. */
@@ -102,6 +102,10 @@ double cc_geom_shape(const cc_ldata *d, const cc_layer *l, int i);
 double cc_geom_stroke(const cc_layer *l);
 const char *cc_geom_linetype(const cc_ldata *d, const cc_layer *l, int i);
 
+/* ggplot2's resolution(x, zero = FALSE): 1 for mapped discrete positions
+ * or a single value, else the smallest gap between distinct values. */
+double cc_geom_resolution(const cc_vec *v);
+
 /* scales::alpha(): replaces the alpha channel unless `alpha` is NA. */
 cc_rgba cc_with_alpha(cc_rgba c, double alpha);
 
@@ -121,6 +125,7 @@ void cc_draw_key_rect(const cc_draw_ctx *c, const cc_key_data *k, double x0, dou
 void cc_draw_key_text(const cc_draw_ctx *c, const cc_key_data *k, double x0, double y0, double x1, double y1);
 void cc_draw_key_vline(const cc_draw_ctx *c, const cc_key_data *k, double x0, double y0, double x1, double y1);
 void cc_draw_key_abline(const cc_draw_ctx *c, const cc_key_data *k, double x0, double y0, double x1, double y1);
+void cc_draw_key_boxplot(const cc_draw_ctx *c, const cc_key_data *k, double x0, double y0, double x1, double y1);
 
 /* Looks a geom up by name ("point", "line", ...); NULL if unknown. */
 const cc_geom *cc_geom_find(const char *name);
@@ -136,5 +141,6 @@ extern const cc_geom CC_GEOM_TEXT;
 extern const cc_geom CC_GEOM_HLINE;
 extern const cc_geom CC_GEOM_VLINE;
 extern const cc_geom CC_GEOM_ABLINE;
+extern const cc_geom CC_GEOM_BOXPLOT;
 
 #endif /* CC_GEOM_GEOM_H */

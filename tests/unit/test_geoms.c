@@ -537,7 +537,26 @@ static void test_geom_density(void)
     ccplot_clear_error();
 }
 
+static void test_geom_violin(void)
+{
+    ccplot_clear_error();
+    /* ggplot(mpg, aes(drv, hwy)) + geom_violin() */
+    golden_plot("geom_violin_mpg", ccplot(mpg, aes("drv", "hwy"))->geom_violin()->render(420, 320));
+    /* fill by a second variable: dodged; quantile lines */
+    golden_plot("geom_violin_quantiles",
+                ccplot(mtcars, aes("factor(cyl)", "mpg", .fill = "factor(am)"))
+                    ->geom_violin(.draw_quantiles = { 0.25, 0.5, 0.75 }, .alpha = 0.7)
+                    ->render(480, 320));
+    /* scale = "count", untrimmed tails, a boxplot on top */
+    golden_plot("geom_violin_count",
+                ccplot(mpg, aes("class", "hwy"))
+                    ->geom_violin(.scale = "count", .trim = 0, .fill = "grey85")
+                    ->geom_boxplot(.width = 0.1, .outliers = 0)
+                    ->render(560, 340));
+}
+
 TEST_MAIN(TEST_CASE(test_geom_point),
+          TEST_CASE(test_geom_violin),
           TEST_CASE(test_geom_density),
           TEST_CASE(test_geom_boxplot),
           TEST_CASE(test_position_dodge),

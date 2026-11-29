@@ -33,6 +33,7 @@ extern const cc_stat CC_STAT_BIN;
 extern const cc_stat CC_STAT_ALIGN;
 extern const cc_stat CC_STAT_BOXPLOT;
 extern const cc_stat CC_STAT_DENSITY;
+extern const cc_stat CC_STAT_YDENSITY;
 
 /* Kernels of R's density(). */
 typedef enum {
@@ -61,7 +62,7 @@ int cc_density(const double *x, const double *w, int nx, double bw, cc_kernel ke
 double cc_quantile7(const double *x, int n, double p);
 
 /* Looks a stat up by name ("identity", "count", "bin", "align", "boxplot",
- * "density"). */
+ * "density", "ydensity"). */
 const cc_stat *cc_stat_find(const char *name);
 
 /*

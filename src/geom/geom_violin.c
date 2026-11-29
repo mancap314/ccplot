@@ -1,0 +1,144 @@
+/*
+ * geom_violin (ggplot2's GeomViolin): a mirrored density polygon per group,
+ * with optional quantile lines.
+ * SPDX-License-Identifier: MIT
+ */
+#include "geom/geom.h"
+#include "raster/stroke.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* GeomViolin$setup_data: width (stat, parameter, 0.9 * resolution) and
+ * the bounding box xmin / xmax of each row. */
+static int setup_violin(cc_ldata *d, const cc_layer *l, char *err, size_t errsz)
+{
+    const double *x = cc_ldata_num(d, CC_A_X);
+    if (!x) return 0;
+    const double *wcol = cc_ldata_extra(d, "width");
+    double wdef = l->params.width == l->params.width ? l->params.width
+                                                     : cc_geom_resolution(&d->aes[CC_A_X]) * 0.9;
+    double *xmin = cc_ldata_set_num(d, CC_A_XMIN), *xmax = cc_ldata_set_num(d, CC_A_XMAX);
+    if (!xmin || !xmax) {
+        snprintf(err, errsz, "out of memory in geom_violin");
+        return -1;
+    }
+    x = cc_ldata_num(d, CC_A_X);
+    for (int i = 0; i < d->n; i++) {
+        double w = wcol && wcol[i] == wcol[i] ? wcol[i] : wdef;
+        xmin[i] = x[i] - w / 2;
+        xmax[i] = x[i] + w / 2;
+    }
+    return 0;
+}
+
+typedef struct {
+    int row;
+    double y;
+} vrow;
+
+static int cmp_vrow(const void *a, const void *b)
+{
+    const vrow *p = a, *q = b;
+    if (p->y != q->y) return p->y < q->y ? -1 : 1;
+    return p->row - q->row;
+}
+
+/* approxfun(xs, ys) at v (xs ascending), NA outside [xs[0], xs[m-1]]. */
+static double approx_at(const double *xs, const double *ys, int m, double v)
+{
+    if (m == 0 || !(v >= xs[0] && v <= xs[m - 1])) return NAN;
+    int i = 0;
+    while (i < m - 1 && xs[i + 1] < v) i++;
+    if (i == m - 1 || xs[i] == v) return ys[i];
+    if (xs[i + 1] == xs[i]) return ys[i];
+    return ys[i] + (ys[i + 1] - ys[i]) * ((v - xs[i]) / (xs[i + 1] - xs[i]));
+}
+
+static void draw_violin(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer *l)
+{
+    const double *x = cc_ldata_num(d, CC_A_X), *y = cc_ldata_num(d, CC_A_Y);
+    const double *xmin = cc_ldata_num(d, CC_A_XMIN), *xmax = cc_ldata_num(d, CC_A_XMAX);
+    const double *vw = cc_ldata_extra(d, "violinwidth"), *dens = cc_ldata_extra(d, "density");
+    if (!x || !y || !xmin || !xmax || !vw || d->n == 0) return;
+    vrow *r = malloc((size_t)d->n * sizeof *r);
+    double *xl = malloc((size_t)d->n * sizeof *xl), *xr = malloc((size_t)d->n * sizeof *xr);
+    double *ys = malloc((size_t)d->n * sizeof *ys), *cum = malloc((size_t)d->n * sizeof *cum);
+    if (!r || !xl || !xr || !ys || !cum) goto done;
+    int nq = 0;
+    while (nq < 8 && l->params.draw_quantiles[nq] > 0 && l->params.draw_quantiles[nq] <= 1) nq++;
+    CcPath p;
+    cc_path_init(&p);
+    for (int g = 0; g < d->ngroups; g++) {
+        int m = 0;
+        for (int i = 0; i < d->n; i++)
+            if (d->group[i] == g && isfinite(y[i]) && isfinite(x[i]) && isfinite(vw[i]))
+                r[m].row = i, r[m].y = y[i], m++;
+        if (m < 2) continue;
+        qsort(r, (size_t)m, sizeof *r, cmp_vrow);
+        for (int k = 0; k < m; k++) { /* xminv / xmaxv */
+            int i = r[k].row;
+            xl[k] = x[i] - vw[i] * (x[i] - xmin[i]);
+            xr[k] = x[i] + vw[i] * (xmax[i] - x[i]);
+            ys[k] = y[i];
+        }
+        int r0 = r[0].row;
+        cc_path_reset(&p);
+        for (int k = 0; k < m; k++) {
+            double px = cc_map_x(c, xl[k]), py = cc_map_y(c, ys[k]);
+            if (k == 0) cc_path_move_to(&p, px, py);
+            else cc_path_line_to(&p, px, py);
+        }
+        for (int k = m - 1; k >= 0; k--) cc_path_line_to(&p, cc_map_x(c, xr[k]), cc_map_y(c, ys[k]));
+        cc_path_close(&p);
+        double alpha = cc_geom_alpha(d, l, r0);
+        cc_rgba fill = cc_with_alpha(cc_geom_fill(d, l, r0), alpha);
+        cc_rgba col = cc_geom_colour(d, l, r0);
+        double lw = cc_lwd_px(c, cc_geom_linewidth(d, l, r0) * CC_PT);
+        const char *lt = cc_geom_linetype(d, l, r0);
+        if (fill.a > 0) cc_canvas_fill_path(c->cv, &p, CC_FILL_NONZERO, fill);
+        if (col.a > 0 && lw > 0) { /* GeomPolygon: round joins */
+            cc_stroke_style st = cc_stroke_style_default(lw);
+            st.join = CC_JOIN_ROUND;
+            st.cap = CC_CAP_BUTT;
+            if (!lt || cc_stroke_set_linetype(&st, lt) != 1) cc_canvas_stroke_path(c->cv, &p, &st, col);
+        }
+        /* quantiles: from the cumulative density, as segments (alpha 1) */
+        if (nq > 0 && dens && ys[m - 1] > ys[0]) {
+            double total = 0;
+            for (int k = 0; k < m; k++) total += dens[r[k].row];
+            double run = 0;
+            for (int k = 0; k < m; k++) cum[k] = (run += dens[r[k].row]) / total;
+            for (int q = 0; q < nq; q++) {
+                double yq = approx_at(cum, ys, m, l->params.draw_quantiles[q]);
+                if (!(yq == yq)) continue;
+                double a = approx_at(ys, xl, m, yq), b = approx_at(ys, xr, m, yq);
+                double sx[2] = { cc_map_x(c, a), cc_map_x(c, b) }, sy[2] = { cc_map_y(c, yq), cc_map_y(c, yq) };
+                if (col.a > 0 && lw > 0 && a == a && b == b) cc_draw_polyline(c->cv, sx, sy, 2, col, lw, lt, 0);
+            }
+        }
+    }
+    cc_path_free(&p);
+done:
+    free(r);
+    free(xl);
+    free(xr);
+    free(ys);
+    free(cum);
+}
+
+const cc_geom CC_GEOM_VIOLIN = {
+    .name = "violin",
+    .stat = &CC_STAT_YDENSITY,
+    .position = &CC_POS_DODGE,
+    .required = { CC_A_X, CC_A_Y },
+    .nrequired = 2,
+    .setup_data = setup_violin,
+    .draw = draw_violin,
+    .draw_key = cc_draw_key_polygon,
+    .def = { .colour = "grey20", .fill = "white", .linetype = "solid", .size = NAN,
+             .linewidth = 0.5, .alpha = NAN, .shape = NAN, .stroke = NAN },
+    .aes_used = CC_AES_USED_RECT,
+};

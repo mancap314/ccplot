@@ -356,7 +356,80 @@ static void test_stat_density(void)
     df_free(cars);
 }
 
+static void test_stat_ydensity(void)
+{
+    char err[200];
+    cc_ldata in, out;
+    cc_stat_ctx ctx = { { 0, 0 }, NULL, 0, 0, 0 };
+    /* group 0 at x = 1: 6 values; group 1 at x = 2: 3 values */
+    double x[9] = { 1, 1, 1, 1, 1, 1, 2, 2, 2 }, y[9] = { 1, 2, 2, 3, 4, 6, 10, 11, 13 };
+    int g[9] = { 0, 0, 0, 0, 0, 0, 1, 1, 1 };
+    make_xy(&in, x, y, g, 9, 2);
+    cc_layer l = layer_with(CC_LAYER_ARGS());
+    REQUIRE(CC_STAT_YDENSITY.compute(&l, &in, &out, &ctx, err, sizeof err) == 0);
+    REQUIRE(out.n == 1024);
+    const double *oy = cc_ldata_num(&out, CC_A_Y), *ox = cc_ldata_num(&out, CC_A_X);
+    /* trim (the default): each violin spans its group's range */
+    CHECK_NEAR(oy[0], 1, 0);
+    CHECK_NEAR(oy[511], 6, 0);
+    CHECK_NEAR(oy[512], 10, 0);
+    CHECK_NEAR(ox[0], 1, 0);
+    CHECK_NEAR(ox[600], 2, 0);
+    CHECK(out.aes[CC_A_X].mapped_discrete);
+    const double *vw = cc_ldata_extra(&out, "violinwidth"), *dens = cc_ldata_extra(&out, "density");
+    const double *wd = cc_ldata_extra(&out, "width");
+    REQUIRE(vw && dens && wd);
+    double maxvw = 0, maxd = 0, max0 = 0, max1 = 0;
+    for (int i = 0; i < 1024; i++) {
+        maxvw = fmax(maxvw, vw[i]);
+        maxd = fmax(maxd, dens[i]);
+        if (i < 512) max0 = fmax(max0, vw[i]);
+        else max1 = fmax(max1, vw[i]);
+    }
+    CHECK_NEAR(maxvw, 1, 0);              /* scale = "area": density / max over the panel */
+    CHECK_NEAR(vw[700], dens[700] / maxd, 1e-15);
+    CHECK(wd[0] != wd[0]);                /* one x per group: width left to the geom */
+    CHECK_NEAR(cc_ldata_extra(&out, "n")[0], 6, 0);
+    cc_ldata_free(&out);
+
+    /* scale = "count": also proportional to n; "width": each max is 1 */
+    l = layer_with(CC_LAYER_ARGS(.scale = "count"));
+    REQUIRE(CC_STAT_YDENSITY.compute(&l, &in, &out, &ctx, err, sizeof err) == 0);
+    vw = cc_ldata_extra(&out, "violinwidth");
+    dens = cc_ldata_extra(&out, "density");
+    maxd = 0;
+    for (int i = 0; i < 1024; i++) maxd = fmax(maxd, dens[i]);
+    CHECK_NEAR(vw[700], dens[700] / maxd * 3 / 6, 1e-15);
+    cc_ldata_free(&out);
+    l = layer_with(CC_LAYER_ARGS(.scale = "width"));
+    REQUIRE(CC_STAT_YDENSITY.compute(&l, &in, &out, &ctx, err, sizeof err) == 0);
+    vw = cc_ldata_extra(&out, "violinwidth");
+    max0 = max1 = 0;
+    for (int i = 0; i < 1024; i++) {
+        if (i < 512) max0 = fmax(max0, vw[i]);
+        else max1 = fmax(max1, vw[i]);
+    }
+    CHECK_NEAR(max0, 1, 0);
+    CHECK_NEAR(max1, 1, 0);
+    cc_ldata_free(&out);
+
+    /* trim = 0: three (un-adjusted) bandwidths beyond the range */
+    l = layer_with(CC_LAYER_ARGS(.trim = 0, .adjust = 2));
+    REQUIRE(CC_STAT_YDENSITY.compute(&l, &in, &out, &ctx, err, sizeof err) == 0);
+    double bw0 = cc_bw_nrd0((const double[]){ 1, 2, 2, 3, 4, 6 }, 6);
+    CHECK_NEAR(cc_ldata_num(&out, CC_A_Y)[0], 1 - 3 * bw0, 1e-12);
+    cc_ldata_free(&out);
+
+    /* errors */
+    l = layer_with(CC_LAYER_ARGS(.scale = "big"));
+    CHECK(CC_STAT_YDENSITY.compute(&l, &in, &out, &ctx, err, sizeof err) == -1);
+    CHECK_STR_EQ(err, "stat_ydensity(): scale must be \"area\", \"count\" or \"width\"");
+    cc_ldata_free(&in);
+    CHECK(cc_stat_find("ydensity") == &CC_STAT_YDENSITY);
+}
+
 TEST_MAIN(TEST_CASE(test_stat_count),
+          TEST_CASE(test_stat_ydensity),
           TEST_CASE(test_stat_density),
           TEST_CASE(test_stat_boxplot),
           TEST_CASE(test_stat_bin),

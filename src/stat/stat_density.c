@@ -1,6 +1,7 @@
 /*
- * stat_density (ggplot2's StatDensity and compute_density()) on top of a
- * port of R's stats::density() and its bandwidth rules.
+ * stat_density and stat_ydensity (ggplot2's StatDensity, StatYdensity and
+ * compute_density()) on top of a port of R's stats::density() and its
+ * bandwidth rules.
  * SPDX-License-Identifier: MIT
  */
 #include "stat/stat.h"
@@ -176,70 +177,95 @@ static double interp0(const double *x, const double *y, int n, double v)
     return y[a] + (y[a + 1] - y[a]) * ((v - x[a]) / (x[a + 1] - x[a]));
 }
 
-static int density_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, const cc_stat_ctx *ctx,
-                         char *err, size_t errsz)
+/* The output of compute_density() for one group. */
+typedef struct {
+    int n;          /* points */
+    double *x, *y;  /* evaluation points and density values */
+    int nx;         /* data points used */
+    double w_sum;   /* sum of the weights (nx without weights) */
+} kde_result;
+
+static void kde_free(kde_result *r)
 {
-    const CcLayerArgs *p = &l->params;
-    const double *x = cc_ldata_num(g, CC_A_X), *w = cc_ldata_num(g, CC_A_WEIGHT);
+    free(r->x);
+    free(r->y);
+    memset(r, 0, sizeof *r);
+}
+
+/* The bandwidth rule or value of a layer (ggplot2's precompute_bw()), on
+ * x[0..n-1]. NaN with `err` set if unknown. */
+static double layer_bw(const CcLayerArgs *p, const double *x, int n, const char *fn, char *err, size_t errsz)
+{
+    if (p->bw == p->bw) return p->bw;
+    int nrd = p->bw_rule && strcmp(p->bw_rule, "nrd") == 0;
+    if (p->bw_rule && !nrd && strcmp(p->bw_rule, "nrd0") != 0) {
+        snprintf(err, errsz, "%s(): unknown bandwidth rule \"%s\"", fn, p->bw_rule);
+        return NAN;
+    }
+    return nrd ? cc_bw_nrd(x, n) : cc_bw_nrd0(x, n);
+}
+
+/*
+ * ggplot2's compute_density(x, w, from, to, bw, adjust, kernel, n, bounds)
+ * for the non-NA values of x (and w). `bw` is a value (NaN: the layer's
+ * rule). Returns 0 with out->n = 0 when fewer than two points remain, or
+ * -1 with `err` set.
+ */
+static int compute_density(const CcLayerArgs *p, const double *x, const double *w, int nrow, double bw,
+                           double from, double to, const char *fn, kde_result *out, char *err,
+                           size_t errsz)
+{
+    memset(out, 0, sizeof *out);
     double b0 = p->bounds[0] == p->bounds[0] ? p->bounds[0] : -INFINITY;
     double b1 = p->bounds[1] == p->bounds[1] ? p->bounds[1] : INFINITY;
     int n_out = p->n == p->n ? (int)p->n : 512;
     cc_kernel kern;
     if (cc_kernel_parse(p->kernel, &kern)) {
-        snprintf(err, errsz, "stat_density(): unknown kernel \"%s\"", p->kernel);
+        snprintf(err, errsz, "%s(): unknown kernel \"%s\"", fn, p->kernel);
         return -1;
     }
     if (n_out < 2) {
-        snprintf(err, errsz, "stat_density(): n must be at least 2");
+        snprintf(err, errsz, "%s(): n must be at least 2", fn);
         return -1;
     }
-    double *xs = malloc((size_t)(g->n > 0 ? g->n : 1) * sizeof *xs);
-    double *ws = malloc((size_t)(g->n > 0 ? g->n : 1) * sizeof *ws);
-    double *ox = malloc((size_t)n_out * sizeof *ox), *oy = malloc((size_t)n_out * sizeof *oy);
+    double *xs = malloc((size_t)(nrow > 0 ? nrow : 1) * sizeof *xs);
+    double *ws = malloc((size_t)(nrow > 0 ? nrow : 1) * sizeof *ws);
     double *fx = NULL, *fy = NULL;
-    if (!xs || !ws || !ox || !oy) goto oom;
-    /* non-NA rows; weights normalised (ggplot2: w / sum(w), else 1 / n) */
+    if (!xs || !ws) goto oom;
     int nx = 0;
-    double wsum = 0, range_lo = INFINITY, range_hi = -INFINITY;
-    for (int i = 0; i < g->n; i++) {
+    double wsum = 0;
+    for (int i = 0; i < nrow; i++) {
         if (x[i] != x[i] || (w && w[i] != w[i])) continue;
-        range_lo = fmin(range_lo, x[i]);
-        range_hi = fmax(range_hi, x[i]);
         xs[nx] = x[i];
         ws[nx] = w ? w[i] : 1;
         wsum += ws[nx];
         nx++;
     }
-    double w_sum = w ? wsum : nx;
-    /* fit_data_to_bounds(): drop points outside the bounds */
+    out->w_sum = w ? wsum : nx;
+    /* fit_data_to_bounds(): drop points outside, renormalise the weights */
     int m = 0;
     double wk = 0;
     for (int i = 0; i < nx; i++)
         if (xs[i] >= b0 && xs[i] <= b1) xs[m] = xs[i], ws[m] = ws[i], wk += ws[i], m++;
     for (int i = 0; i < m; i++) ws[i] = wk > 0 ? ws[i] / wk : 0;
     if (m < 2) { /* ggplot2 drops groups with fewer than two points */
-        free(xs), free(ws), free(ox), free(oy);
-        res->n = 0;
+        free(xs), free(ws);
         return 0;
     }
-    double bw = p->bw;
+    if (!(bw == bw)) bw = layer_bw(p, xs, m, fn, err, errsz);
     if (!(bw == bw)) {
-        int nrd = p->bw_rule && strcmp(p->bw_rule, "nrd") == 0;
-        if (p->bw_rule && !nrd && strcmp(p->bw_rule, "nrd0") != 0) {
-            free(xs), free(ws), free(ox), free(oy);
-            snprintf(err, errsz, "stat_density(): unknown bandwidth rule \"%s\"", p->bw_rule);
-            return -1;
-        }
-        bw = nrd ? cc_bw_nrd(xs, m) : cc_bw_nrd0(xs, m);
+        free(xs), free(ws);
+        return -1;
     }
     bw *= p->adjust == p->adjust ? p->adjust : 1;
     if (!(bw > 0) || !isfinite(bw)) {
-        free(xs), free(ws), free(ox), free(oy);
-        snprintf(err, errsz, "stat_density(): the bandwidth must be positive");
+        free(xs), free(ws);
+        snprintf(err, errsz, "%s(): the bandwidth must be positive", fn);
         return -1;
     }
-    /* evaluation range: the x scale (trim = 0) or the data */
-    double from = p->trim ? range_lo : ctx->x_range[0], to = p->trim ? range_hi : ctx->x_range[1];
+    out->x = malloc((size_t)n_out * sizeof *out->x);
+    out->y = malloc((size_t)n_out * sizeof *out->y);
+    if (!out->x || !out->y) goto oom;
     if (isfinite(b0) || isfinite(b1)) {
         /* density on R's default range, then reflected at the bounds */
         double dlo = INFINITY, dhi = -INFINITY;
@@ -252,39 +278,73 @@ static int density_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, co
         for (int i = 0; i < n_out; i++) {
             double v = left + i * ((right - left) / (n_out - 1));
             if (i == n_out - 1) v = right;
-            ox[i] = v;
-            oy[i] = interp0(fx, fy, n_out, v) + interp0(fx, fy, n_out, b0 + (b0 - v)) +
-                    interp0(fx, fy, n_out, b1 + (b1 - v));
+            out->x[i] = v;
+            out->y[i] = interp0(fx, fy, n_out, v) + interp0(fx, fy, n_out, b0 + (b0 - v)) +
+                        interp0(fx, fy, n_out, b1 + (b1 - v));
         }
-    } else if (cc_density(xs, ws, m, bw, kern, n_out, from, to, ox, oy)) {
+    } else if (cc_density(xs, ws, m, bw, kern, n_out, from, to, out->x, out->y)) {
         goto oom;
     }
-    res->n = n_out;
-    double *rx = cc_ldata_set_num(res, CC_A_X);
+    out->n = n_out;
+    out->nx = m;
+    free(xs), free(ws), free(fx), free(fy);
+    return 0;
+oom:
+    free(xs), free(ws), free(fx), free(fy);
+    kde_free(out);
+    snprintf(err, errsz, "out of memory in %s()", fn);
+    return -1;
+}
+
+/* Writes the computed variables of a density into res (n rows from row 0):
+ * density, scaled, ndensity, count, wdensity and n. */
+static int density_vars(cc_ldata *res, const kde_result *k)
+{
     double *dens = cc_ldata_add_extra(res, "density");
     double *scaled = cc_ldata_add_extra(res, "scaled");
     double *nd = cc_ldata_add_extra(res, "ndensity");
     double *cnt = cc_ldata_add_extra(res, "count");
     double *wd = cc_ldata_add_extra(res, "wdensity");
     double *nn = cc_ldata_add_extra(res, "n");
-    if (!rx || !dens || !scaled || !nd || !cnt || !wd || !nn) goto oom;
+    if (!dens || !scaled || !nd || !cnt || !wd || !nn) return -1;
     double maxd = 0;
-    for (int i = 0; i < n_out; i++)
-        if (oy[i] > maxd) maxd = oy[i];
-    for (int i = 0; i < n_out; i++) {
-        rx[i] = ox[i];
-        dens[i] = oy[i];
-        scaled[i] = nd[i] = maxd > 0 ? oy[i] / maxd : NAN;
-        cnt[i] = oy[i] * m;
-        wd[i] = oy[i] * w_sum;
-        nn[i] = m;
+    for (int i = 0; i < k->n; i++)
+        if (k->y[i] > maxd) maxd = k->y[i];
+    for (int i = 0; i < k->n; i++) {
+        dens[i] = k->y[i];
+        scaled[i] = nd[i] = maxd > 0 ? k->y[i] / maxd : NAN;
+        cnt[i] = k->y[i] * k->nx;
+        wd[i] = k->y[i] * k->w_sum;
+        nn[i] = k->nx;
     }
-    free(xs), free(ws), free(ox), free(oy), free(fx), free(fy);
     return 0;
-oom:
-    free(xs), free(ws), free(ox), free(oy), free(fx), free(fy);
-    snprintf(err, errsz, "out of memory in stat_density");
-    return -1;
+}
+
+static int density_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, const cc_stat_ctx *ctx,
+                         char *err, size_t errsz)
+{
+    const CcLayerArgs *p = &l->params;
+    const double *x = cc_ldata_num(g, CC_A_X), *w = cc_ldata_num(g, CC_A_WEIGHT);
+    /* evaluation range: the x scale, or the data with trim = 1 */
+    double from = ctx->x_range[0], to = ctx->x_range[1];
+    if (p->trim == 1) {
+        from = INFINITY, to = -INFINITY;
+        for (int i = 0; i < g->n; i++)
+            if (x[i] == x[i] && !(w && w[i] != w[i])) from = fmin(from, x[i]), to = fmax(to, x[i]);
+    }
+    kde_result k;
+    if (compute_density(p, x, w, g->n, NAN, from, to, "stat_density", &k, err, errsz)) return -1;
+    res->n = k.n;
+    if (k.n == 0) return 0;
+    double *rx = cc_ldata_set_num(res, CC_A_X);
+    if (!rx || density_vars(res, &k)) {
+        kde_free(&k);
+        snprintf(err, errsz, "out of memory in stat_density");
+        return -1;
+    }
+    memcpy(rx, k.x, (size_t)k.n * sizeof *rx);
+    kde_free(&k);
+    return 0;
 }
 
 static int density_compute(const cc_layer *l, const cc_ldata *in, cc_ldata *out, const cc_stat_ctx *ctx,
@@ -304,3 +364,100 @@ static int density_compute(const cc_layer *l, const cc_ldata *in, cc_ldata *out,
 }
 
 const cc_stat CC_STAT_DENSITY = { "density", density_compute, "density" };
+
+/* ------------------------------------------------------------------------ */
+/* stat_ydensity (ggplot2's StatYdensity, for geom_violin)                   */
+/* ------------------------------------------------------------------------ */
+
+static int ydensity_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, const cc_stat_ctx *ctx,
+                          char *err, size_t errsz)
+{
+    const CcLayerArgs *p = &l->params;
+    const double *x = cc_ldata_num(g, CC_A_X), *y = cc_ldata_num(g, CC_A_Y);
+    const double *w = cc_ldata_num(g, CC_A_WEIGHT);
+    double *ys = malloc((size_t)(g->n > 0 ? g->n : 1) * sizeof *ys);
+    if (!ys) goto oom;
+    int m = 0;
+    double lo = INFINITY, hi = -INFINITY, xlo = INFINITY, xhi = -INFINITY;
+    for (int i = 0; i < g->n; i++) {
+        if (y[i] != y[i]) continue;
+        ys[m++] = y[i];
+        lo = fmin(lo, y[i]);
+        hi = fmax(hi, y[i]);
+        if (x[i] == x[i]) xlo = fmin(xlo, x[i]), xhi = fmax(xhi, x[i]);
+    }
+    if (m < 2) { /* drop = TRUE: groups with fewer than two points */
+        free(ys);
+        res->n = 0;
+        return 0;
+    }
+    /* calc_bw() on y; the range extends by 3 un-adjusted bandwidths
+     * unless trim (the default) */
+    double bw = layer_bw(p, ys, m, "stat_ydensity", err, errsz);
+    free(ys);
+    if (!(bw == bw)) return -1;
+    double mod = p->trim == 0 ? 3 : 0;
+    kde_result k;
+    if (compute_density(p, y, w, g->n, bw, lo - mod * bw, hi + mod * bw, "stat_ydensity", &k, err, errsz))
+        return -1;
+    res->n = k.n;
+    if (k.n == 0) return 0;
+    double *ry = cc_ldata_set_num(res, CC_A_Y), *rx = cc_ldata_set_num(res, CC_A_X);
+    double *wd = cc_ldata_add_extra(res, "width");
+    if (!ry || !rx || !wd || density_vars(res, &k)) {
+        kde_free(&k);
+        goto oom;
+    }
+    res->aes[CC_A_X].mapped_discrete = g->aes[CC_A_X].mapped_discrete;
+    for (int i = 0; i < k.n; i++) {
+        ry[i] = k.x[i];
+        rx[i] = (xlo + xhi) / 2; /* mean(range(x)) */
+        wd[i] = xhi > xlo ? (xhi - xlo) * 0.9 : NAN;
+    }
+    kde_free(&k);
+    return 0;
+oom:
+    snprintf(err, errsz, "out of memory in stat_ydensity");
+    return -1;
+}
+
+static int ydensity_compute(const cc_layer *l, const cc_ldata *in, cc_ldata *out, const cc_stat_ctx *ctx,
+                            char *err, size_t errsz)
+{
+    memset(out, 0, sizeof *out);
+    if (!cc_ldata_num(in, CC_A_Y) || in->aes[CC_A_Y].mapped_discrete) {
+        snprintf(err, errsz, "stat_ydensity() requires a continuous y aesthetic");
+        return -1;
+    }
+    if (!cc_ldata_num(in, CC_A_X)) {
+        snprintf(err, errsz, "stat_ydensity() requires an x aesthetic");
+        return -1;
+    }
+    const char *scale = l->params.scale ? l->params.scale : "area";
+    int mode = strcmp(scale, "area") == 0 ? 0 : strcmp(scale, "count") == 0 ? 1 : strcmp(scale, "width") == 0 ? 2 : -1;
+    if (mode < 0) {
+        snprintf(err, errsz, "stat_ydensity(): scale must be \"area\", \"count\" or \"width\"");
+        return -1;
+    }
+    if (cc_stat_by_group(l, in, out, ctx, ydensity_group, err, errsz)) return -1;
+    if (out->n == 0) return 0;
+    /* violinwidth: how violins are scaled relative to each other */
+    const double *dens = cc_ldata_extra(out, "density"), *sc = cc_ldata_extra(out, "scaled");
+    const double *nn = cc_ldata_extra(out, "n");
+    double *vw = cc_ldata_add_extra(out, "violinwidth");
+    if (!vw) {
+        cc_ldata_free(out);
+        snprintf(err, errsz, "out of memory in stat_ydensity");
+        return -1;
+    }
+    double maxd = 0, maxn = 0;
+    for (int i = 0; i < out->n; i++) {
+        if (dens[i] > maxd) maxd = dens[i];
+        if (nn[i] > maxn) maxn = nn[i];
+    }
+    for (int i = 0; i < out->n; i++)
+        vw[i] = mode == 2 ? sc[i] : mode == 1 ? dens[i] / maxd * nn[i] / maxn : dens[i] / maxd;
+    return 0;
+}
+
+const cc_stat CC_STAT_YDENSITY = { "ydensity", ydensity_compute, NULL };

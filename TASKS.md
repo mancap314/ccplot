@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 122 / 152 tasks done. Current phase: Phase 8 (Phases 0–7 complete; v0.1.0 MVP tagged).
+**Status:** 123 / 152 tasks done. Current phase: Phase 8 (Phases 0–7 complete; v0.1.0 MVP tagged).
 
 ---
 
@@ -172,7 +172,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 
 ## Phase 11 — Performance optimisation
 Baseline: [tools/bench_baseline.txt](tools/bench_baseline.txt). Every optimisation keeps output identical (goldens and R reference tests unchanged).
-- [ ] No hidden mutable global state: rule in CLAUDE.md; fix the statics in `viridis.c` and `loess.c`
+- [x] No hidden mutable global state: rule in CLAUDE.md; fix the statics in `viridis.c` and `loess.c`
 - [ ] Benchmark program `tools/ccplot_bench` and a recorded baseline
 - [ ] Point and glyph sprites: shapes pre-rasterised at sub-pixel offsets and blended (target: 100k-point scatter at least 10x faster)
 - [ ] Fast PNG encoder: faster deflate, compression level option (target: 5x)

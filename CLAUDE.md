@@ -35,6 +35,17 @@ A ggplot2-style plotting library in pure C11 with a fluent interface. See
   to add the Co-Authored-By trailer.
 - Commits that are not a task, such as fixes or TASKS.md edits, use plain git.
 
+## Performance and thread safety
+- No hidden mutable global state. A `static` variable, at file or function
+  scope, must be `const`, a `CC_THREAD_LOCAL` value, or a never-written
+  sentinel. Caches and scratch data belong to the plot, the render or the
+  call (pass a context). Lazily initialised globals (`static int done`) are
+  forbidden: compute up front, or per call when it is cheap.
+- Optimisations must keep output identical: goldens and the R reference
+  tests (`test_rvalues`) must not change.
+- Compare `tools/ccplot_bench` (Release build) with
+  `tools/bench_baseline.txt` before and after performance work.
+
 ## Conventions
 - The public API mirrors ggplot2 names. The entry point is `ccplot(df, aes(...))`.
 - License: MIT. Keep it that way:

@@ -84,19 +84,20 @@ static int kd_weights(const kdtree *t, double z, double *p0, double *p1, double 
 /* ehg176: the fitted correction surface of ehg141, a fixed 1-d tree. */
 static double ehg176(double z)
 {
-    static int a[18] = { 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0 };
-    static int lo[18] = { 0, 2, 4, 6, 8, 10, 12, 14, 0, 0, 0, 0, 0, 0, 0, 16, 0, 0 };
-    static int hi[18] = { 0, 3, 5, 7, 9, 11, 13, 15, 0, 0, 0, 0, 0, 0, 0, 17, 0, 0 };
-    static double xi[18] = { 0, 0.3705, 0.2017, 0.5591, 0.1204, 0.2815, 0.4536, 0.7132,
+    static const int a[18] = { 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0 };
+    static const int lo[18] = { 0, 2, 4, 6, 8, 10, 12, 14, 0, 0, 0, 0, 0, 0, 0, 16, 0, 0 };
+    static const int hi[18] = { 0, 3, 5, 7, 9, 11, 13, 15, 0, 0, 0, 0, 0, 0, 0, 17, 0, 0 };
+    static const double xi[18] = { 0, 0.3705, 0.2017, 0.5591, 0.1204, 0.2815, 0.4536, 0.7132,
                              0, 0, 0, 0, 0, 0, 0, 0.8751, 0, 0 };
-    static int c1[18] = { 0, 1, 1, 3, 1, 4, 3, 5, 1, 6, 4, 7, 3, 8, 5, 9, 9, 10 };
-    static int c2[18] = { 0, 2, 3, 2, 4, 3, 5, 2, 6, 4, 7, 3, 8, 5, 9, 2, 10, 2 };
-    static double v[11] = { 0, -5e-3, 1.005, 0.3705, 0.2017, 0.5591, 0.1204, 0.2815, 0.4536, 0.7132, 0.8751 };
-    static double g[11] = { 0, -9.0572e-2, -1.0856e-2, -5.3718e-2, 2.6152e-2, -5.8387e-2,
+    static const int c1[18] = { 0, 1, 1, 3, 1, 4, 3, 5, 1, 6, 4, 7, 3, 8, 5, 9, 9, 10 };
+    static const int c2[18] = { 0, 2, 3, 2, 4, 3, 5, 2, 6, 4, 7, 3, 8, 5, 9, 2, 10, 2 };
+    static const double v[11] = { 0, -5e-3, 1.005, 0.3705, 0.2017, 0.5591, 0.1204, 0.2815, 0.4536, 0.7132, 0.8751 };
+    static const double g[11] = { 0, -9.0572e-2, -1.0856e-2, -5.3718e-2, 2.6152e-2, -5.8387e-2,
                             9.5807e-2, -3.1926e-2, -6.4170e-2, -2.0636e-2, 4.0172e-2 };
-    static double s[11] = { 0, 4.4844, -0.7736, -0.3495, -0.7286, 0.1611,
+    static const double s[11] = { 0, 4.4844, -0.7736, -0.3495, -0.7286, 0.1611,
                             -0.7978, -0.4457, 3.2813e-2, 0.3350, -4.1032e-2 };
-    kdtree t = { 10, 17, 10, 17, v, a, xi, lo, hi, c1, c2 };
+    /* the tree only reads these tables */
+    kdtree t = { 10, 17, 10, 17, (double *)v, (int *)a, (double *)xi, (int *)lo, (int *)hi, (int *)c1, (int *)c2 };
     return kd_eval(&t, g, s, z);
 }
 
@@ -127,14 +128,16 @@ static void select_k(int il, int ir, int k, const double *p, int *pi)
     }
 }
 
-static const double *sort_keys; /* for cmp_by_x (single-threaded use) */
+typedef struct {
+    double x;
+    int i;
+} keyed;
 
-static int cmp_by_x(const void *a, const void *b)
+static int cmp_keyed(const void *a, const void *b)
 {
-    int i = *(const int *)a, j = *(const int *)b;
-    double xi = sort_keys[i], xj = sort_keys[j];
-    if (xi != xj) return xi < xj ? -1 : 1;
-    return (i > j) - (i < j);
+    const keyed *p = a, *q = b;
+    if (p->x != q->x) return p->x < q->x ? -1 : 1;
+    return (p->i > q->i) - (p->i < q->i);
 }
 
 /*
@@ -162,9 +165,20 @@ static void kd_build(kdtree *t, const double *x, int n, int fc, int *pi)
     t->nc = 1;
     t->c1[1] = 1, t->c2[1] = 2;
     t->lo[1] = 1, t->hi[1] = n;
-    for (int i = 1; i <= n; i++) pi[i] = i;
-    sort_keys = x;
-    qsort(pi + 1, (size_t)n, sizeof *pi, cmp_by_x);
+    keyed *k = malloc((size_t)n * sizeof *k);
+    if (k) { /* sorted by x, ties in index order */
+        for (int i = 0; i < n; i++) k[i].x = x[i + 1], k[i].i = i + 1;
+        qsort(k, (size_t)n, sizeof *k, cmp_keyed);
+        for (int i = 0; i < n; i++) pi[i + 1] = k[i].i;
+        free(k);
+    } else { /* out of memory: insertion sort in place (slow but correct) */
+        for (int i = 1; i <= n; i++) pi[i] = i;
+        for (int i = 2; i <= n; i++)
+            for (int j = i; j > 1 && x[pi[j - 1]] > x[pi[j]]; j--) {
+                int tmp = pi[j];
+                pi[j] = pi[j - 1], pi[j - 1] = tmp;
+            }
+    }
     for (int p = 1; p <= t->nc; p++) {
         int l = t->lo[p], u = t->hi[p];
         double width = t->v[t->c2[p]] - t->v[t->c1[p]];

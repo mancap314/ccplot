@@ -30,7 +30,9 @@
  * 0.60), (0.15, 0.06) and the D65 white (0.3127, 0.3290), which is also the
  * Lab reference white.
  */
-static double M[3][3], MI[3][3], W[3];
+typedef struct {
+    double M[3][3], MI[3][3], W[3]; /* RGB -> XYZ, its inverse, the white */
+} colour_space;
 
 static void invert3(double a[3][3], double out[3][3])
 {
@@ -43,11 +45,10 @@ static void invert3(double a[3][3], double out[3][3])
         }
 }
 
-static void init_matrices(void)
+static void init_matrices(colour_space *cs)
 {
-    static int done;
-    if (done) return;
     const double prim[3][2] = { { 0.64, 0.33 }, { 0.30, 0.60 }, { 0.15, 0.06 } }, wx = 0.3127, wy = 0.3290;
+    double *W = cs->W;
     W[0] = wx / wy, W[1] = 1, W[2] = (1 - wx - wy) / wy;
     double P[3][3], PI[3][3];
     for (int c = 0; c < 3; c++) { /* columns: XYZ of each primary with Y = 1 */
@@ -58,10 +59,9 @@ static void init_matrices(void)
     invert3(P, PI);
     for (int r = 0; r < 3; r++) { /* scale each primary so that white = sum */
         double sc = PI[r][0] * W[0] + PI[r][1] * W[1] + PI[r][2] * W[2];
-        for (int q = 0; q < 3; q++) M[q][r] = P[q][r] * sc;
+        for (int q = 0; q < 3; q++) cs->M[q][r] = P[q][r] * sc;
     }
-    invert3(M, MI);
-    done = 1;
+    invert3(cs->M, cs->MI);
 }
 
 static double srgb_to_linear(double c) { return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4); }
@@ -79,8 +79,9 @@ static double lab_finv(double t)
     return t > d ? t * t * t : 3 * d * d * (t - 4.0 / 29);
 }
 
-static void to_lab(const double rgb[3], double lab[3])
+static void to_lab(const colour_space *cs, const double rgb[3], double lab[3])
 {
+    const double(*M)[3] = cs->M, *W = cs->W;
     double lin[3], xyz[3];
     for (int c = 0; c < 3; c++) lin[c] = srgb_to_linear(rgb[c]);
     for (int r = 0; r < 3; r++) xyz[r] = M[r][0] * lin[0] + M[r][1] * lin[1] + M[r][2] * lin[2];
@@ -90,8 +91,9 @@ static void to_lab(const double rgb[3], double lab[3])
     lab[2] = 200 * (fy - fz);
 }
 
-static void from_lab(const double lab[3], double rgb[3])
+static void from_lab(const colour_space *cs, const double lab[3], double rgb[3])
 {
+    const double(*MI)[3] = cs->MI, *W = cs->W;
     double fy = (lab[0] + 16) / 116, fx = fy + lab[1] / 500, fz = fy - lab[2] / 200;
     double xyz[3] = { W[0] * lab_finv(fx), W[1] * lab_finv(fy), W[2] * lab_finv(fz) };
     for (int r = 0; r < 3; r++)
@@ -167,13 +169,14 @@ int cc_viridis_colours(int option, int n, double begin, double end, int directio
         double t = begin;
         begin = end, end = t;
     }
-    init_matrices();
+    colour_space cs; /* recomputed per call: no shared state (cheap) */
+    init_matrices(&cs);
     double lab[3][K], m[3][K];
     for (int j = 0; j < K; j++) {
         double rgb[3], l[3];
         for (int c = 0; c < 3; c++) /* the map as 8-bit colours */
             rgb[c] = floor(255 * VIRIDIS_MAP[option][j][c] + 0.5) / 255;
-        to_lab(rgb, l);
+        to_lab(&cs, rgb, l);
         for (int c = 0; c < 3; c++) lab[c][j] = l[c];
     }
     for (int c = 0; c < 3; c++) fmm_second_derivatives(lab[c], K, m[c]);
@@ -182,7 +185,7 @@ int cc_viridis_colours(int option, int n, double begin, double end, int directio
         if (n > 1 && i == n - 1) pos = end;
         double s = pos * (K - 1), l[3], rgb[3];
         for (int c = 0; c < 3; c++) l[c] = spline_at(lab[c], m[c], K, s);
-        from_lab(l, rgb);
+        from_lab(&cs, l, rgb);
         int v[3];
         for (int c = 0; c < 3; c++) {
             double x = rgb[c] < 0 ? 0 : rgb[c] > 1 ? 1 : rgb[c];

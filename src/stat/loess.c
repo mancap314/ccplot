@@ -1,8 +1,10 @@
 /*
  * loess with one predictor as R's stats::loess() computes it by default
  * (family = "gaussian", surface = "interpolate", statistics = "approximate",
- * trace.hat = "exact", cell = 0.2): a port of the parts of dloess
- * (Cleveland, Grosse and Shyu; R's loessf.f) that this case uses.
+ * trace.hat = "exact", cell = 0.2), built on the parts of dloess
+ * (Cleveland, Grosse and Shyu) that this case uses, with the statistics of
+ * Cleveland and Grosse, "Computational methods for local regression",
+ * Statistics and Computing 1, 1991.
  *
  *  - a k-d tree over x: cells split at the median until they hold at most
  *    fc = floor(n * span * cell) points (ehg126, ehg124, ehg125, ehg106);
@@ -11,7 +13,7 @@
  *  - cubic Hermite interpolation between vertices (ehg128);
  *  - the trace of the interpolated operator, then delta1 / delta2 from the
  *    empirical approximation of ehg141 (lowesa);
- *  - standard errors from the interpolated operator rows (loess_ise).
+ *  - standard errors from the interpolated operator rows.
  *
  * Arrays below are 1-based where they mirror the Fortran ones.
  *
@@ -125,72 +127,76 @@ static void select_k(int il, int ir, int k, const double *p, int *pi)
     }
 }
 
-/* ehg126 + ehg124 + ehg125 for d = 1. x is 1-based. */
+static const double *sort_keys; /* for cmp_by_x (single-threaded use) */
+
+static int cmp_by_x(const void *a, const void *b)
+{
+    int i = *(const int *)a, j = *(const int *)b;
+    double xi = sort_keys[i], xj = sort_keys[j];
+    if (xi != xj) return xi < xj ? -1 : 1;
+    return (i > j) - (i < j);
+}
+
+/*
+ * The k-d tree of dloess in one dimension. The root spans the data range
+ * widened by 0.5% on each side; cells are processed breadth first and are
+ * split at a point value near their median until they hold at most fc
+ * points. With the points sorted once by x (pi, 1-based), every cell is a
+ * contiguous run pi[l..u].
+ *
+ * Split position: the median position m = (l + u) / 2, moved to the
+ * nearest position where the sorted values differ across the cut (so that
+ * equal values stay together), trying m, m + 1, m - 1, m + 2, m - 2, ...
+ * and giving up (keeping m) at the first candidate outside [l, u - 1]. A
+ * cell whose split value equals one of its vertices stays a leaf. The two
+ * children share a new vertex at the split value.
+ */
 static void kd_build(kdtree *t, const double *x, int n, int fc, int *pi)
 {
-    double alpha = DBL_MAX, beta = -DBL_MAX;
-    for (int i = 1; i <= n; i++) alpha = fmin(alpha, x[i]), beta = fmax(beta, x[i]);
-    double mu = 0.005 * fmax(beta - alpha, 1e-10 * fmax(fabs(alpha), fabs(beta)) + 1e-30);
-    t->v[1] = alpha - mu;
-    t->v[2] = beta + mu;
+    double lo = DBL_MAX, hi = -DBL_MAX;
+    for (int i = 1; i <= n; i++) lo = fmin(lo, x[i]), hi = fmax(hi, x[i]);
+    double margin = 0.005 * fmax(hi - lo, 1e-10 * fmax(fabs(lo), fabs(hi)) + 1e-30);
+    t->v[1] = lo - margin;
+    t->v[2] = hi + margin;
     t->nv = 2;
     t->nc = 1;
     t->c1[1] = 1, t->c2[1] = 2;
+    t->lo[1] = 1, t->hi[1] = n;
     for (int i = 1; i <= n; i++) pi[i] = i;
-    int p = 1, l = 1, u = n;
-    t->lo[1] = l, t->hi[1] = u;
-    while (p <= t->nc) {
-        double diam = t->v[t->c2[p]] - t->v[t->c1[p]];
-        int leaf;
-        if ((u - l) + 1 <= fc || diam <= 0) leaf = 1;
-        else leaf = t->ncmax < t->nc + 2 || t->nvmax < t->nv + 1.0;
-        int m = 0;
+    sort_keys = x;
+    qsort(pi + 1, (size_t)n, sizeof *pi, cmp_by_x);
+    for (int p = 1; p <= t->nc; p++) {
+        int l = t->lo[p], u = t->hi[p];
+        double width = t->v[t->c2[p]] - t->v[t->c1[p]];
+        int leaf = u - l + 1 <= fc || width <= 0 || t->ncmax < t->nc + 2 || t->nvmax < t->nv + 1;
+        int m = (l + u) / 2;
         if (!leaf) {
-            m = (l + u) / 2;
-            select_k(l, u, m, x, pi);
-            /* all ties go with the upper son (btyner's fix) */
-            int offset = 0;
-            while (m + offset < u && m + offset >= l) {
-                int lower, check, upper;
-                if (offset < 0) lower = l, check = m + offset, upper = check;
-                else lower = m + offset + 1, check = lower, upper = u;
-                select_k(lower, upper, check, x, pi);
-                if (x[pi[m + offset]] == x[pi[m + offset + 1]]) {
-                    offset = -offset;
-                    if (offset >= 0) offset++;
-                } else {
-                    m += offset;
+            for (int step = 0;; step++) { /* offsets 0, +1, -1, +2, -2, ... */
+                int off = step % 2 ? (step + 1) / 2 : -(step / 2);
+                int c = m + off;
+                if (c < l || c >= u) break;
+                if (x[pi[c]] != x[pi[c + 1]]) {
+                    m = c;
                     break;
                 }
             }
-            leaf = t->v[t->c1[p]] == x[pi[m]] || t->v[t->c2[p]] == x[pi[m]];
+            leaf = x[pi[m]] == t->v[t->c1[p]] || x[pi[m]] == t->v[t->c2[p]];
         }
         if (leaf) {
             t->a[p] = 0;
-        } else {
-            double split = x[pi[m]];
-            t->a[p] = 1;
-            t->xi[p] = split;
-            int lc = ++t->nc;
-            t->lo[p] = lc, t->lo[lc] = l, t->hi[lc] = m;
-            int hc = ++t->nc;
-            t->hi[p] = hc, t->lo[hc] = m + 1, t->hi[hc] = u;
-            /* ehg125: the new vertex, unless it already exists */
-            int vtx = 0;
-            for (int q = 1; q <= t->nv; q++)
-                if (t->v[q] == split) {
-                    vtx = q;
-                    break;
-                }
-            if (!vtx) {
-                vtx = ++t->nv;
-                t->v[vtx] = split;
-            }
-            t->c1[lc] = t->c1[p], t->c2[lc] = vtx;
-            t->c1[hc] = vtx, t->c2[hc] = t->c2[p];
+            continue;
         }
-        p++;
-        if (p <= t->nc) l = t->lo[p], u = t->hi[p];
+        double split = x[pi[m]];
+        int vtx = 0; /* reuse a vertex already at the split value */
+        for (int q = 1; q <= t->nv && !vtx; q++)
+            if (t->v[q] == split) vtx = q;
+        if (!vtx) t->v[vtx = ++t->nv] = split;
+        int lc = ++t->nc, hc = ++t->nc;
+        t->a[p] = 1;
+        t->xi[p] = split;
+        t->lo[p] = lc, t->hi[p] = hc;
+        t->lo[lc] = l, t->hi[lc] = m, t->c1[lc] = t->c1[p], t->c2[lc] = vtx;
+        t->lo[hc] = m + 1, t->hi[hc] = u, t->c1[hc] = vtx, t->c2[hc] = t->c2[p];
     }
 }
 

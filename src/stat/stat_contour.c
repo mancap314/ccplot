@@ -15,76 +15,66 @@
 /* Breaks                                                                   */
 /* ------------------------------------------------------------------------ */
 
-/* R_pretty() (src/appl/pretty.c) with pretty.default's arguments:
- * min.n = n %/% 3, shrink.sml = 0.75, high.u.bias = 1.5,
- * u5.bias = .5 + 1.5 * high.u.bias. */
+/*
+ * pretty(c(lo, hi), n): about n + 1 equally spaced round values covering
+ * [lo, hi] (the "pretty" breakpoints of Becker, Chambers and Wilks, The
+ * New S Language, 1988, with R's documented defaults: min.n = n %/% 3,
+ * shrink.sml = 0.75, high.u.bias h = 1.5, u5.bias = 0.5 + 1.5 h).
+ *
+ * The cell is the range over n (or, for a range of almost zero width, the
+ * magnitude shrunk by shrink.sml over min.n). Its power of ten b gives the
+ * candidate units b, 2b, 5b, 10b; a larger unit u' replaces the current u
+ * while u' - cell < bias * (cell - u), the bias being h for the steps to 2b
+ * and 10b and u5.bias for the step to 5b. The result runs over whole units
+ * from below lo to above hi, widened symmetrically to min.n intervals.
+ */
 int cc_pretty(double lo, double hi, int n, double *out, int max)
 {
     if (!(lo == lo) || !(hi == hi) || max < 1) return 0;
-    const double h = 1.5, h5 = 0.5 + 1.5 * h, shrink = 0.75, eps = 1e-10;
-    int ndiv = n, min_n = n / 3;
-    double dx = hi - lo, cell;
-    int small;
-    if (dx == 0 && hi == 0) {
-        cell = 1;
-        small = 1;
-    } else {
-        cell = fmax(fabs(lo), fabs(hi));
-        double u = 1 + ((h5 >= 1.5 * h + 0.5) ? 1 / (1 + h) : 1.5 / (1 + h5));
-        u *= (ndiv > 1 ? ndiv : 1) * DBL_EPSILON;
-        small = dx < cell * u * 3;
-    }
-    if (small) {
+    const double h = 1.5, h5 = 0.5 + 1.5 * h, shrink = 0.75, fuzz = 1e-10;
+    int min_n = n / 3;
+    double mag = fmax(fabs(lo), fabs(hi));
+    /* a range indistinguishable from zero width at this magnitude */
+    double rel = 1 + 1.5 / (1 + h5);
+    int tiny = (hi - lo == 0 && hi == 0) || hi - lo < mag * rel * (n > 1 ? n : 1) * DBL_EPSILON * 3;
+    double cell;
+    if (tiny) {
+        cell = hi == 0 && lo == 0 ? 1 : mag;
         if (cell > 10) cell = 9 + cell / 10;
-        cell *= shrink;
-        if (min_n > 1) cell /= min_n;
+        cell = cell * shrink / (min_n > 1 ? min_n : 1);
     } else {
-        cell = dx;
-        if (ndiv > 1) cell /= ndiv;
+        cell = (hi - lo) / (n > 1 ? n : 1);
     }
-    if (cell < 20 * DBL_MIN) cell = 20 * DBL_MIN;
-    else if (cell * 10 > DBL_MAX) cell = 0.1 * DBL_MAX;
-    double base = pow(10.0, floor(log10(cell)));
-    double unit = base, ns, nu;
-    if ((ns = 2 * base) - cell < h * (cell - unit)) {
-        unit = ns;
-        if ((ns = 5 * base) - cell < h5 * (cell - unit)) {
-            unit = ns;
-            if ((ns = 10 * base) - cell < h * (cell - unit)) unit = ns;
-        }
+    cell = fmin(fmax(cell, 20 * DBL_MIN), 0.1 * DBL_MAX);
+    double b = pow(10.0, floor(log10(cell)));
+    static const double step[3] = { 2, 5, 10 };
+    const double bias[3] = { h, h5, h };
+    double unit = b;
+    for (int k = 0; k < 3; k++) {
+        double next = step[k] * b;
+        if (!(next - cell < bias[k] * (cell - unit))) break;
+        unit = next;
     }
-    ns = floor(lo / unit + eps);
-    nu = ceil(hi / unit - eps);
-    while (ns * unit > lo + eps * unit) ns--;
-    while (nu * unit < hi - eps * unit) nu++;
-    int k = (int)(0.5 + nu - ns);
-    if (k < min_n) {
-        k = min_n - k;
-        if (ns >= 0) {
-            nu += k / 2;
-            ns -= k / 2 + k % 2;
-        } else {
-            ns -= k / 2;
-            nu += k / 2 + k % 2;
-        }
-        ndiv = min_n;
-    } else {
-        ndiv = k;
+    double first = floor(lo / unit + fuzz), last = ceil(hi / unit - fuzz);
+    while (first * unit > lo + fuzz * unit) first--;
+    while (last * unit < hi - fuzz * unit) last++;
+    int k = (int)(0.5 + last - first);
+    if (k < min_n) { /* pad to min.n intervals, the extra one below when needed */
+        int extra = min_n - k;
+        if (first >= 0) last += extra / 2, first -= extra - extra / 2;
+        else first -= extra / 2, last += extra - extra / 2;
+        k = min_n;
     }
-    /* bounds = TRUE, then seq.int(l, u, length.out = ndiv + 1) */
-    double l = fmin(ns * unit, lo), u = fmax(nu * unit, hi);
-    int m = ndiv + 1 < max ? ndiv + 1 : max;
-    double by = ndiv > 0 ? (u - l) / ndiv : 0;
-    for (int i = 0; i < m; i++) out[i] = l + i * by;
-    out[0] = l;
-    if (m == ndiv + 1 && m > 1) out[m - 1] = u;
-    /* values within rounding of zero are zero */
-    if (ndiv > 0)
-        for (int i = 0; i < m; i++)
-            if (fabs(out[i]) < 1e-14 * (u - l) / ndiv) out[i] = 0;
+    double from = fmin(first * unit, lo), to = fmax(last * unit, hi);
+    int m = k + 1 < max ? k + 1 : max;
+    for (int i = 0; i < m; i++) out[i] = i == 0 ? from : i == k ? to : from + i * ((to - from) / k);
+    for (int i = 0; i < m && k > 0; i++) /* exact zeros, not rounding residue */
+        if (fabs(out[i]) < 1e-14 * (to - from) / k) out[i] = 0;
     return m;
 }
 
+/* seq(from, to, by = by): from, from + by, ... up to to (with a 1e-10
+ * tolerance on the count), the last value clipped to `to`. */
 int cc_seq_by(double from, double to, double by, double *out, int max)
 {
     double del = to - from;

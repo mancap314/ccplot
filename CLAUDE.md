@@ -37,4 +37,10 @@ A ggplot2-style plotting library in pure C11 with a fluent interface. See
 
 ## Conventions
 - The public API mirrors ggplot2 names. The entry point is `ccplot(df, aes(...))`.
-- License: MIT.
+- License: MIT. Keep it that way:
+  - Never translate or copy code under GPL/LGPL (R, R packages such as MASS or
+    hexbin) or Numerical Recipes. Implement those algorithms from papers,
+    documentation and observed behaviour, then check results against R.
+  - Code or data under MIT/BSD/Apache-style licences (ggplot2, scales,
+    isoband, ColorBrewer, dloess) may be used with its notice kept and listed
+    in THIRD_PARTY_NOTICES.md.

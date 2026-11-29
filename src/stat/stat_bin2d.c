@@ -1,6 +1,6 @@
 /*
- * stat_bin_2d (ggplot2 4.0's StatBin2d via StatSummary2d) and stat_bin_hex (StatBinhex, with
- * hexbin's cell assignment).
+ * stat_bin_2d (ggplot2 4.0's StatBin2d via StatSummary2d) and stat_bin_hex
+ * (StatBinhex).
  * SPDX-License-Identifier: MIT
  */
 #include "stat/stat.h"
@@ -176,80 +176,78 @@ static void hex_bounds(const double *v, int n, double bw, double out[2])
     out[1] = ceil(hi / bw) * bw + 1e-6;
 }
 
+/*
+ * Hexagonal binning (Carr, Littlefield, Nicholson and Littlefield,
+ * "Scatterplot matrix techniques for large N", JASA 82, 1987), on the grid
+ * ggplot2's hexBinSummarise() asks hexbin for: bounds widened to binwidth
+ * multiples, xbins = width / binwidth columns, shape = ybins / xbins.
+ *
+ * Hexagon centres lie on two offset lattices: even rows at x = x0 + j cx,
+ * odd rows shifted by half a column, rows dy apart with
+ * dy = (y range) sqrt(3) / (2 shape xbins). In units u = (x - x0) / cx and
+ * v = (y - y0) / dy the hexagons are regular for the distance
+ * du^2 + 0.75 dv^2, so each point belongs to the nearer of two candidate
+ * centres: the nearest even-row centre (2 round(v / 2), round(u)) and the
+ * odd-row centre of its half cell (2 floor(v / 2) + 1, floor(u) + 0.5);
+ * an exact tie goes to the even row. Cells are reported row by row.
+ */
 int cc_hexbin(const double *x, const double *y, const double *w, int n, const double binwidth[2],
               double **ox, double **oy, double **value)
 {
     *ox = *oy = *value = NULL;
     if (n <= 0) return 0;
-    double xbnds[2], ybnds[2];
-    hex_bounds(x, n, binwidth[0], xbnds);
-    hex_bounds(y, n, binwidth[1], ybnds);
-    double xbins = (xbnds[1] - xbnds[0]) / binwidth[0];
-    double ybins = (ybnds[1] - ybnds[0]) / binwidth[1];
+    double xb[2], yb[2];
+    hex_bounds(x, n, binwidth[0], xb);
+    hex_bounds(y, n, binwidth[1], yb);
+    double xbins = (xb[1] - xb[0]) / binwidth[0], ybins = (yb[1] - yb[0]) / binwidth[1];
     double shape = ybins / xbins;
-    /* hexbin(): lattice dimensions */
-    int jmax = (int)floor(xbins + 1.5001);
-    double c1 = 2 * floor((xbins * shape) / sqrt(3.0) + 1.5001);
-    int imax = (int)trunc((jmax * c1 - 1) / jmax + 1);
-    if ((double)imax * jmax > 1e8) return -2;
-    size_t lmax = (size_t)imax * (size_t)jmax;
-    double *cnt = calloc(lmax + 1, sizeof *cnt);
-    char *used = calloc(lmax + 1, 1);
-    if (!cnt || !used) {
-        free(cnt);
-        free(used);
+    double cx = (xb[1] - xb[0]) / xbins;
+    double dy = (yb[1] - yb[0]) * sqrt(3.0) / (2 * shape * xbins);
+    int ncol = (int)ceil(xbins) + 2, nrow = (int)ceil((yb[1] - yb[0]) / dy) + 3;
+    if ((double)ncol * nrow > 1e8) return -2;
+    size_t cells = (size_t)ncol * (size_t)nrow;
+    double *sum = calloc(cells, sizeof *sum);
+    char *hit = calloc(cells, 1);
+    if (!sum || !hit) {
+        free(sum);
+        free(hit);
         return -1;
     }
-    /* hbin.f, with its single-precision constants */
-    double size = xbins, xr = xbnds[1] - xbnds[0], yr = ybnds[1] - ybnds[0];
-    double cx = size / xr, cy = size * shape / (yr * (double)sqrtf(3.0f));
-    int jinc = jmax, lat = jinc + 1, iinc = 2 * jinc;
-    double con1 = 0.25, con2 = (double)(1.0f / 3.0f);
     for (int k = 0; k < n; k++) {
-        double sx = cx * (x[k] - xbnds[0]), sy = cy * (y[k] - ybnds[0]);
-        int j1 = (int)(sx + 0.5), i1 = (int)(sy + 0.5);
-        double dist1 = (sx - j1) * (sx - j1) + 3.0 * (sy - i1) * (sy - i1);
-        long L;
-        if (dist1 < con1) {
-            L = (long)i1 * iinc + j1 + 1;
-        } else if (dist1 > con2) {
-            L = (long)(int)sy * iinc + (int)sx + lat;
-        } else {
-            int j2 = (int)sx, i2 = (int)sy;
-            double dist2 = (sx - j2 - 0.5) * (sx - j2 - 0.5) + 3.0 * (sy - i2 - 0.5) * (sy - i2 - 0.5);
-            L = dist1 <= dist2 ? (long)i1 * iinc + j1 + 1 : (long)i2 * iinc + j2 + lat;
-        }
-        if (L < 1 || (size_t)L > lmax) continue;
-        cnt[L] += w ? w[k] : 1;
-        used[L] = 1;
+        double u = (x[k] - xb[0]) / cx, v = (y[k] - yb[0]) / dy;
+        double ev_row = 2 * floor(v / 2 + 0.5), ev_col = floor(u + 0.5);
+        double od_row = 2 * floor(v / 2) + 1, od_col = floor(u);
+        double de = (u - ev_col) * (u - ev_col) + 0.75 * (v - ev_row) * (v - ev_row);
+        double dd = (u - od_col - 0.5) * (u - od_col - 0.5) + 0.75 * (v - od_row) * (v - od_row);
+        int row = (int)(de <= dd ? ev_row : od_row), col = (int)(de <= dd ? ev_col : od_col);
+        if (row < 0 || row >= nrow || col < 0 || col >= ncol) continue;
+        size_t c = (size_t)row * (size_t)ncol + (size_t)col;
+        sum[c] += w ? w[k] : 1;
+        hit[c] = 1;
     }
     int m = 0;
-    for (size_t L = 1; L <= lmax; L++) m += used[L];
+    for (size_t c = 0; c < cells; c++) m += hit[c];
     *ox = malloc((size_t)(m > 0 ? m : 1) * sizeof **ox);
     *oy = malloc((size_t)(m > 0 ? m : 1) * sizeof **oy);
     *value = malloc((size_t)(m > 0 ? m : 1) * sizeof **value);
     if (!*ox || !*oy || !*value) {
         free(*ox), free(*oy), free(*value);
         *ox = *oy = *value = NULL;
-        free(cnt);
-        free(used);
+        free(sum);
+        free(hit);
         return -1;
     }
-    /* hcell2xy(): cell centres, odd rows shifted half a cell */
-    double c3 = (xbnds[1] - xbnds[0]) / xbins;
-    double c4 = ((ybnds[1] - ybnds[0]) * sqrt(3.0)) / (2 * shape * xbins);
     int r = 0;
-    for (size_t L = 1; L <= lmax; L++) {
-        if (!used[L]) continue;
-        size_t cell = L - 1;
-        size_t i = cell / (size_t)jmax, j = cell % (size_t)jmax;
-        (*oy)[r] = c4 * (double)i + ybnds[0];
-        (*ox)[r] = c3 * (i % 2 == 0 ? (double)j : (double)j + 0.5) + xbnds[0];
-        (*value)[r] = cnt[L];
+    for (size_t c = 0; c < cells; c++) {
+        if (!hit[c]) continue;
+        int row = (int)(c / (size_t)ncol), col = (int)(c % (size_t)ncol);
+        (*ox)[r] = xb[0] + cx * (col + (row % 2 ? 0.5 : 0));
+        (*oy)[r] = yb[0] + dy * row;
+        (*value)[r] = sum[c];
         r++;
     }
-    free(cnt);
-    free(used);
+    free(sum);
+    free(hit);
     return m;
 }
 

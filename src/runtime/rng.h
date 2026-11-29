@@ -14,7 +14,8 @@
 
 typedef struct {
     uint32_t mt[624];
-    int mti;
+    int mti;   /* next word to output */
+    int fresh; /* the state needs a twist before the next output */
 } cc_rng;
 
 /* set.seed(seed) */

@@ -2,6 +2,7 @@
 #include "ccplot.h"
 #include "grammar/ldata.h"
 #include "position/position.h"
+#include "runtime/rng.h"
 #include "test.h"
 
 #include <math.h>
@@ -275,7 +276,32 @@ static void test_position_stack_fill_nudge_jitter(void)
     CHECK(cc_position_parse("stack(width=1)", &pp, err, sizeof err) == NULL);
 }
 
-TEST_MAIN(TEST_CASE(test_position_stack),
+static void test_rng_matches_r(void)
+{
+    /* set.seed(s); runif(n) in R 4.6.2 */
+    cc_rng r;
+    cc_rng_seed(&r, 1);
+    const double a[5] = { 0.26550866314209998, 0.37212389963679016, 0.57285336335189641, 0.90820778999477625,
+                          0.2016819310374558 };
+    for (int i = 0; i < 5; i++) CHECK_NEAR(cc_rng_unif(&r), a[i], 1e-15);
+    /* across state regenerations: draws 1, 624, 625, 1248, 1249, 1500 */
+    cc_rng_seed(&r, 42);
+    const int at[6] = { 1, 624, 625, 1248, 1249, 1500 };
+    const double b[6] = { 0.91480604349635541, 0.7340297200717032, 0.15048409905284643, 0.79851508140563965,
+                          0.18615145469084382, 0.14419665466994047 };
+    int k = 0;
+    for (int i = 1; i <= 1500; i++) {
+        double u = cc_rng_unif(&r);
+        if (k < 6 && i == at[k]) CHECK_NEAR(u, b[k++], 1e-15);
+    }
+    /* negative seeds wrap as unsigned 32-bit integers */
+    cc_rng_seed(&r, (uint32_t)-7);
+    CHECK_NEAR(cc_rng_unif(&r), 0.32649485557340086, 1e-15);
+    CHECK_NEAR(cc_rng_unif(&r), 0.53986111702397466, 1e-15);
+}
+
+TEST_MAIN(TEST_CASE(test_rng_matches_r),
+          TEST_CASE(test_position_stack),
           TEST_CASE(test_position_stack_fill_nudge_jitter),
           TEST_CASE(test_position_dodge),
           TEST_CASE(test_position_dodge2),

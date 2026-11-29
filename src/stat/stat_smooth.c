@@ -16,45 +16,49 @@
 /* Student t quantiles                                                       */
 /* ------------------------------------------------------------------------ */
 
-/* Continued fraction of the regularised incomplete beta (Lentz). */
-static double betacf(double a, double b, double x)
+/* d_n, the n-th partial numerator of the continued fraction of the
+ * regularised incomplete beta function I_x(a, b) (DLMF 8.17.22):
+ *   d_2m = m (b - m) x / ((a + 2m - 1)(a + 2m)),
+ *   d_2m+1 = -(a + m)(a + b + m) x / ((a + 2m)(a + 2m + 1)). */
+static double ib_term(int n, double a, double b, double x)
 {
-    const double tiny = 1e-300;
-    double qab = a + b, qap = a + 1, qam = a - 1;
-    double c = 1, d = 1 - qab * x / qap;
-    if (fabs(d) < tiny) d = tiny;
-    d = 1 / d;
-    double h = d;
-    for (int m = 1; m <= 1000; m++) {
-        int m2 = 2 * m;
-        double aa = m * (b - m) * x / ((qam + m2) * (a + m2));
-        d = 1 + aa * d;
-        if (fabs(d) < tiny) d = tiny;
-        c = 1 + aa / c;
-        if (fabs(c) < tiny) c = tiny;
-        d = 1 / d;
-        h *= d * c;
-        aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
-        d = 1 + aa * d;
-        if (fabs(d) < tiny) d = tiny;
-        c = 1 + aa / c;
-        if (fabs(c) < tiny) c = tiny;
-        d = 1 / d;
-        double del = d * c;
-        h *= del;
-        if (fabs(del - 1) < 1e-16) break;
-    }
-    return h;
+    double m = n / 2;
+    if (n % 2 == 0) return m * (b - m) * x / ((a + 2 * m - 1) * (a + 2 * m));
+    return -(a + m) * (a + b + m) * x / ((a + 2 * m) * (a + 2 * m + 1));
 }
 
-/* I_x(a, b), the regularised incomplete beta function. */
+/* 1 / (1 + d_1 / (1 + d_2 / (1 + ...))), by the modified Lentz method
+ * (Thompson and Barnett, J. Comput. Phys. 64, 1986) on the fraction
+ * b_0 + a_1 / (b_1 + a_2 / (b_2 + ...)) with b_0 = 0, a_1 = 1, b_j = 1 and
+ * a_j = d_(j-1). */
+static double ib_fraction(double a, double b, double x)
+{
+    const double floor_ = 1e-300;
+    double f = floor_, C = f, D = 0;
+    for (int j = 1; j <= 2000; j++) {
+        double aj = j == 1 ? 1 : ib_term(j - 1, a, b, x);
+        D = 1 + aj * D;
+        C = 1 + aj / C;
+        if (fabs(D) < floor_) D = floor_;
+        if (fabs(C) < floor_) C = floor_;
+        D = 1 / D;
+        double delta = C * D;
+        f *= delta;
+        if (fabs(delta - 1) < 1e-16) break;
+    }
+    return f;
+}
+
+/* I_x(a, b) = x^a (1 - x)^b / (a B(a, b)) times the fraction, which
+ * converges fast for x below the mean-like point (a + 1) / (a + b + 2);
+ * above it the symmetry I_x(a, b) = 1 - I_(1-x)(b, a) is used. */
 static double ibeta(double a, double b, double x)
 {
     if (x <= 0) return 0;
     if (x >= 1) return 1;
-    double lbt = lgamma(a + b) - lgamma(a) - lgamma(b) + a * log(x) + b * log1p(-x);
-    if (x < (a + 1) / (a + b + 2)) return exp(lbt) * betacf(a, b, x) / a;
-    return 1 - exp(lbt) * betacf(b, a, 1 - x) / b;
+    if (x > (a + 1) / (a + b + 2)) return 1 - ibeta(b, a, 1 - x);
+    double log_front = a * log(x) + b * log1p(-x) - (lgamma(a) + lgamma(b) - lgamma(a + b));
+    return exp(log_front) / a * ib_fraction(a, b, x);
 }
 
 /* pt(t, df): Student t distribution function. */

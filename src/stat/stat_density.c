@@ -1,7 +1,11 @@
 /*
  * stat_density and stat_ydensity (ggplot2's StatDensity, StatYdensity and
- * compute_density()) on top of a port of R's stats::density() and its
- * bandwidth rules.
+ * compute_density()) on a kernel density estimator that gives the same
+ * results as R's stats::density(): the weights linearly binned on a grid of
+ * max(512, n) points (a power of two above 512) over [from - 4 bw, to + 4 bw],
+ * convolved with the kernel sampled on that grid, and interpolated linearly
+ * onto the n requested points; bandwidths by Silverman's and Scott's rules
+ * of thumb (bw.nrd0, bw.nrd).
  * SPDX-License-Identifier: MIT
  */
 #include "stat/stat.h"
@@ -125,30 +129,29 @@ int cc_density(const double *x, const double *w, int nx, double bw, cc_kernel ke
         free(y), free(k), free(dens);
         return -1;
     }
-    /* BinDist(): linear binning of the weights onto n grid points */
+    /* Linear binning (Silverman 1982; Wand and Jones 1995, appendix D): a
+     * point at fractional grid position p = node + f gives 1 - f of its
+     * weight to `node` and f to `node + 1`; shares that would land on
+     * nodes outside the grid are dropped. */
     double xdelta = (up - lo) / (n - 1);
     for (int i = 0; i < nx; i++) {
         if (!isfinite(x[i])) continue;
-        double xpos = (x[i] - lo) / xdelta;
-        int ix = (int)floor(xpos);
-        double fx = xpos - ix, wi = w ? w[i] : 1.0 / nx;
-        if (0 <= ix && ix <= n - 2) {
-            y[ix] += wi * (1 - fx);
-            y[ix + 1] += wi * fx;
-        } else if (ix == -1) {
-            y[0] += wi * fx;
-        } else if (ix == n - 1) {
-            y[ix] += wi * (1 - fx);
+        double p = (x[i] - lo) / xdelta, wi = w ? w[i] : 1.0 / nx;
+        double node = floor(p), f = p - node;
+        const double share[2] = { 1 - f, f };
+        for (int s = 0; s < 2; s++) {
+            double at = node + s;
+            if (at >= 0 && at <= n - 1) y[(int)at] += wi * share[s];
         }
     }
-    /* convolution with the kernel on the same grid (R uses an FFT) */
+    /* the binned weights convolved with the kernel sampled on the grid */
     for (int j = 0; j < n; j++) k[j] = kernel_at(kern, j * xdelta, bw);
     for (int i = 0; i < n; i++) {
         double s = 0;
         for (int j = 0; j < n; j++) s += y[j] * k[i > j ? i - j : j - i];
         dens[i] = s > 0 ? s : 0;
     }
-    /* approx() onto seq(from, to, length.out = n_user) */
+    /* linear interpolation onto n_user equally spaced points from..to */
     for (int i = 0; i < n_user; i++) {
         double v = n_user > 1 ? from + i * ((to - from) / (n_user - 1)) : from;
         if (i == n_user - 1) v = to;

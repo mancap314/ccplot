@@ -18,6 +18,7 @@ typedef struct {
     int has[CC_NP_COUNT];                /* aesthetics this legend shows */
     int nkeys;
     char label[CC_LEGEND_MAX_KEYS][CC_LABEL_MAX];
+    int level[CC_LEGEND_MAX_KEYS];       /* discrete: the scale level of each key */
     /* per-key values of the shown aesthetics */
     cc_rgba colour[CC_LEGEND_MAX_KEYS], fill[CC_LEGEND_MAX_KEYS];
     double size[CC_LEGEND_MAX_KEYS], alpha[CC_LEGEND_MAX_KEYS];

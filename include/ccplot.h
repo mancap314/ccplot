@@ -500,6 +500,25 @@ typedef struct {
     ((CcScaleContinuousArgs){ ._cc = 0, .limits = { CC_NA, CC_NA }, __VA_ARGS__ })
 
 /*
+ * Manual and identity scales for colour, fill, size, shape, linetype, alpha
+ * and linewidth (ggplot2's scale_*_manual(), scale_*_identity()):
+ *   ->scale_colour_manual(.values = cc_s("red", "blue", "darkgreen"))
+ *   ->scale_shape_manual(.values = cc_s("16", "17", "15"), .name = "Cylinders")
+ *   ->scale_fill_identity()       (the data are colours; no legend)
+ * .values: one per level in order (numbers as strings for size, shape,
+ * alpha, linewidth). .limits: the levels, in order (others become
+ * .na_value); .breaks: the levels shown in the legend; .labels: one per
+ * break. .guide: "legend" or "none" (identity scales: "none" by default).
+ */
+typedef struct {
+    int _cc;
+    const char *name;
+    CcStrings values, limits, breaks, labels;
+    const char *na_value;
+    const char *guide;
+} CcScaleManualArgs;
+
+/*
  * Discrete position scales (scale_x_discrete()):
  *   ->scale_x_discrete(.limits = cc_s("r", "f", "4"), .labels = cc_s("rear", "front", "4wd"))
  * .limits: the levels shown, in order (others are dropped); .breaks: the
@@ -702,6 +721,20 @@ typedef struct {
     M(CcPlot *, scale_y_reverse_, (CcScaleContinuousArgs a), CC_PLOT_SINK)     \
     M(CcPlot *, scale_x_discrete_, (CcScaleDiscreteArgs a), CC_PLOT_SINK)      \
     M(CcPlot *, scale_y_discrete_, (CcScaleDiscreteArgs a), CC_PLOT_SINK)      \
+    M(CcPlot *, scale_colour_manual_, (CcScaleManualArgs a), CC_PLOT_SINK)          \
+    M(CcPlot *, scale_fill_manual_, (CcScaleManualArgs a), CC_PLOT_SINK)            \
+    M(CcPlot *, scale_size_manual_, (CcScaleManualArgs a), CC_PLOT_SINK)            \
+    M(CcPlot *, scale_shape_manual_, (CcScaleManualArgs a), CC_PLOT_SINK)           \
+    M(CcPlot *, scale_linetype_manual_, (CcScaleManualArgs a), CC_PLOT_SINK)        \
+    M(CcPlot *, scale_alpha_manual_, (CcScaleManualArgs a), CC_PLOT_SINK)           \
+    M(CcPlot *, scale_linewidth_manual_, (CcScaleManualArgs a), CC_PLOT_SINK)       \
+    M(CcPlot *, scale_colour_identity_, (CcScaleManualArgs a), CC_PLOT_SINK)        \
+    M(CcPlot *, scale_fill_identity_, (CcScaleManualArgs a), CC_PLOT_SINK)          \
+    M(CcPlot *, scale_size_identity_, (CcScaleManualArgs a), CC_PLOT_SINK)          \
+    M(CcPlot *, scale_shape_identity_, (CcScaleManualArgs a), CC_PLOT_SINK)         \
+    M(CcPlot *, scale_linetype_identity_, (CcScaleManualArgs a), CC_PLOT_SINK)      \
+    M(CcPlot *, scale_alpha_identity_, (CcScaleManualArgs a), CC_PLOT_SINK)         \
+    M(CcPlot *, scale_linewidth_identity_, (CcScaleManualArgs a), CC_PLOT_SINK)     \
     M(CcPlot *, ylab_, (CcLabelArg a), CC_PLOT_SINK)                           \
     M(CcPlot *, ggtitle_, (CcTitleArgs a), CC_PLOT_SINK)                       \
     M(CcPlot *, coord_cartesian_, (CcCoordArgs a), CC_PLOT_SINK)               \
@@ -814,6 +847,22 @@ typedef CcPlot Plot;
 #define scale_x_discrete(...) scale_x_discrete_(CC_ARGS(CcScaleDiscreteArgs, __VA_ARGS__))
 #define scale_y_discrete(...) scale_y_discrete_(CC_ARGS(CcScaleDiscreteArgs, __VA_ARGS__))
 #define expansion(...) cc_expansion(__VA_ARGS__)
+#define scale_colour_manual(...) scale_colour_manual_(CC_ARGS(CcScaleManualArgs, __VA_ARGS__))
+#define scale_fill_manual(...) scale_fill_manual_(CC_ARGS(CcScaleManualArgs, __VA_ARGS__))
+#define scale_size_manual(...) scale_size_manual_(CC_ARGS(CcScaleManualArgs, __VA_ARGS__))
+#define scale_shape_manual(...) scale_shape_manual_(CC_ARGS(CcScaleManualArgs, __VA_ARGS__))
+#define scale_linetype_manual(...) scale_linetype_manual_(CC_ARGS(CcScaleManualArgs, __VA_ARGS__))
+#define scale_alpha_manual(...) scale_alpha_manual_(CC_ARGS(CcScaleManualArgs, __VA_ARGS__))
+#define scale_linewidth_manual(...) scale_linewidth_manual_(CC_ARGS(CcScaleManualArgs, __VA_ARGS__))
+#define scale_colour_identity(...) scale_colour_identity_(CC_ARGS(CcScaleManualArgs, __VA_ARGS__))
+#define scale_fill_identity(...) scale_fill_identity_(CC_ARGS(CcScaleManualArgs, __VA_ARGS__))
+#define scale_size_identity(...) scale_size_identity_(CC_ARGS(CcScaleManualArgs, __VA_ARGS__))
+#define scale_shape_identity(...) scale_shape_identity_(CC_ARGS(CcScaleManualArgs, __VA_ARGS__))
+#define scale_linetype_identity(...) scale_linetype_identity_(CC_ARGS(CcScaleManualArgs, __VA_ARGS__))
+#define scale_alpha_identity(...) scale_alpha_identity_(CC_ARGS(CcScaleManualArgs, __VA_ARGS__))
+#define scale_linewidth_identity(...) scale_linewidth_identity_(CC_ARGS(CcScaleManualArgs, __VA_ARGS__))
+#define scale_color_manual(...) scale_colour_manual(__VA_ARGS__)
+#define scale_color_identity(...) scale_colour_identity(__VA_ARGS__)
 #define ylab(...) ylab_(CC_ARGS(CcLabelArg, __VA_ARGS__))
 #define ggtitle(...) ggtitle_(CC_ARGS(CcTitleArgs, __VA_ARGS__))
 #define coord_cartesian(...) coord_cartesian_(CC_COORD_ARGS(__VA_ARGS__))

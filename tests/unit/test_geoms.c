@@ -417,6 +417,55 @@ static void test_scale_arguments(void)
     ccplot_clear_error();
 }
 
+static void test_scale_manual_identity(void)
+{
+    ccplot_clear_error();
+    /* manual colours with a title and renamed labels */
+    golden_plot("scale_colour_manual",
+                ccplot(mpg, aes("displ", "hwy", .colour = "drv"))
+                    ->geom_point()
+                    ->scale_colour_manual(.values = cc_s("red", "blue", "darkgreen"), .name = "Drive",
+                                          .labels = cc_s("4wd", "front", "rear"))
+                    ->render(460, 320));
+    /* limits (others take na_value), breaks in their own order */
+    golden_plot("scale_manual_limits",
+                ccplot(mpg, aes("displ", "hwy", .colour = "class"))
+                    ->geom_point()
+                    ->scale_colour_manual(.values = cc_s("red", "blue", "orange"),
+                                          .limits = cc_s("compact", "suv", "midsize"),
+                                          .breaks = cc_s("suv", "compact"), .na_value = "grey80")
+                    ->render(460, 320));
+    /* shapes and sizes from numbers, one merged legend */
+    golden_plot("scale_shape_size_manual",
+                ccplot(mtcars, aes("wt", "mpg", .shape = "factor(cyl)", .size = "factor(cyl)"))
+                    ->geom_point()
+                    ->scale_shape_manual(.values = cc_s("1", "17", "15"))
+                    ->scale_size_manual(.values = cc_s("2", "3", "5"))
+                    ->render(420, 300));
+    golden_plot("scale_linetype_manual",
+                ccplot(mtcars, aes("wt", "mpg", .linetype = "factor(cyl)"))
+                    ->geom_line()
+                    ->scale_linetype_manual(.values = cc_s("solid", "dashed", "dotted"))
+                    ->render(420, 300));
+    /* identity: the data are the colours; no legend */
+    DataFrame *df = df_new()
+                        ->col_s("item", (const char *[]){ "a", "b", "c" }, 3)
+                        ->col_d("n", (double[]){ 3, 5, 2 }, 3)
+                        ->col_s("col", (const char *[]){ "tomato", "steelblue", "#33AA55" }, 3)
+                        ->$$;
+    golden_plot("scale_fill_identity",
+                ccplot(df, aes("item", "n", .fill = "col"))->geom_col()->scale_fill_identity()->render(360, 280));
+    df_free(df);
+    /* too few values */
+    Image *bad = ccplot(mpg, aes("displ", "hwy", .colour = "drv"))
+                     ->geom_point()
+                     ->scale_colour_manual(.values = cc_s("red", "blue"))
+                     ->render(100, 100);
+    CHECK(bad == NULL);
+    CHECK(strstr(ccplot_last_error(), "insufficient values: 3 needed but only 2 provided") != NULL);
+    ccplot_clear_error();
+}
+
 static void test_geom_reference_lines(void)
 {
     ccplot_clear_error();
@@ -1096,6 +1145,7 @@ TEST_MAIN(TEST_CASE(test_geom_point),
           TEST_CASE(test_after_stat_scale),
           TEST_CASE(test_scale_transforms),
           TEST_CASE(test_scale_arguments),
+          TEST_CASE(test_scale_manual_identity),
           TEST_CASE(test_geom_area),
           TEST_CASE(test_geom_histogram),
           TEST_CASE(test_geom_col_bar),

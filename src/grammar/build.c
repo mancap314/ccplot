@@ -575,6 +575,8 @@ int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
     for (int k = 0; k < CC_NP_COUNT; k++) {
         cc_scale *s = &b->np[k];
         cc_aes_id a = CC_NP_AES[k];
+        const cc_scale_opts *o = &p->np[k];
+        s->opts = o;
         for (int i = 0; i < nld && s->kind == CC_SCALE_NONE; i++) {
             if (b->ld[i].aes[a].kind == CC_VEC_DISC) s->kind = CC_SCALE_DISC;
             else if (b->ld[i].aes[a].kind == CC_VEC_NUM) s->kind = CC_SCALE_CONT;
@@ -584,6 +586,21 @@ int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
             const cc_vec *v = &b->ld[i].aes[a];
             if (v->kind == CC_VEC_DISC && cc_scale_train_disc(s, v)) goto oom;
             if (v->kind == CC_VEC_NUM && s->kind == CC_SCALE_CONT) cc_scale_train_num(s, v->num, v->n);
+        }
+        /* limits: exactly these levels, in this order */
+        if (s->kind == CC_SCALE_DISC && o->ndlimits > 0 && cc_scale_set_levels(s, o->dlimits, o->ndlimits))
+            goto oom;
+        if (o->np_kind == CC_NP_MANUAL) {
+            if (s->kind == CC_SCALE_CONT) {
+                snprintf(err, errsz, "scale_%s_manual(): continuous values supplied to a discrete scale",
+                         cc_aes_name(a));
+                goto fail;
+            }
+            if (o->ndbreaks <= 0 && o->nvalues < s->nlevels) {
+                snprintf(err, errsz, "scale_%s_manual(): insufficient values: %d needed but only %d provided",
+                         cc_aes_name(a), s->nlevels, o->nvalues);
+                goto fail;
+            }
         }
         for (int i = 0; i < nld; i++)
             if (cc_scale_map(s, &b->ld[i], e, sizeof e)) {

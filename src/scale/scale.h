@@ -35,7 +35,26 @@ typedef struct {
     char **dlimits;
     int has_expand;         /* expansion(mult, add), lower and upper side */
     double mult[2], add[2];
+    /* non-position scales */
+    int np_kind;            /* cc_np_kind */
+    int nvalues;            /* manual: one value per level, as strings */
+    char **values;
+    char *na_value;         /* NULL: the aesthetic's default */
+    char *name;             /* legend title; NULL: labs() or the mapping */
+    int guide;              /* 0 default, 1 legend, -1 none */
 } cc_scale_opts;
+
+typedef enum { CC_NP_DEFAULT = 0, CC_NP_MANUAL, CC_NP_IDENTITY } cc_np_kind;
+
+/* A non-position visual value: colour, number (size, alpha, shape,
+ * linewidth) or linetype, by aesthetic. */
+typedef struct {
+    cc_rgba col;
+    double num;
+    const char *lt;
+} cc_np_val;
+
+
 
 void cc_scale_opts_free(cc_scale_opts *o);
 
@@ -54,6 +73,18 @@ typedef struct {
     cc_trans trans; /* continuous position scales: data are already transformed */
     const cc_scale_opts *opts; /* position scales: user settings, or NULL */
 } cc_scale;
+
+/* The value of level idx (-1: NA) or of rescaled t (NaN: NA) on a
+ * non-position scale, by its palette or manual values. */
+cc_np_val cc_scale_value_disc(const cc_scale *s, int idx);
+cc_np_val cc_scale_value_cont(const cc_scale *s, double t);
+
+/* A value given as a string (manual values, identity data, na.value):
+ * a colour, a number or a linetype. Returns -1 if a colour does not parse. */
+int cc_np_parse(cc_aes_id a, const char *str, cc_np_val *out);
+
+/* Replaces a discrete scale's levels by `levels` (limits). 0, or -1. */
+int cc_scale_set_levels(cc_scale *s, char *const *levels, int n);
 
 void cc_scale_init(cc_scale *s, cc_aes_id aes);
 void cc_scale_free(cc_scale *s);

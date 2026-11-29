@@ -92,6 +92,7 @@ static void plot_destroy(CcObj *o)
         free(d->scale_name[1]);
         cc_scale_opts_free(&d->pos[0]);
         cc_scale_opts_free(&d->pos[1]);
+        for (int k = 0; k < 7; k++) cc_scale_opts_free(&d->np[k]);
         free(d);
     }
     free(p);
@@ -151,8 +152,23 @@ static CcPlot *impl_scale_x_sqrt_(CcScaleContinuousArgs a);
 static CcPlot *impl_scale_y_sqrt_(CcScaleContinuousArgs a);
 static CcPlot *impl_scale_x_reverse_(CcScaleContinuousArgs a);
 static CcPlot *impl_scale_y_reverse_(CcScaleContinuousArgs a);
+
 static CcPlot *impl_scale_x_discrete_(CcScaleDiscreteArgs a);
 static CcPlot *impl_scale_y_discrete_(CcScaleDiscreteArgs a);
+static CcPlot *impl_scale_colour_manual_(CcScaleManualArgs a);
+static CcPlot *impl_scale_fill_manual_(CcScaleManualArgs a);
+static CcPlot *impl_scale_size_manual_(CcScaleManualArgs a);
+static CcPlot *impl_scale_shape_manual_(CcScaleManualArgs a);
+static CcPlot *impl_scale_linetype_manual_(CcScaleManualArgs a);
+static CcPlot *impl_scale_alpha_manual_(CcScaleManualArgs a);
+static CcPlot *impl_scale_linewidth_manual_(CcScaleManualArgs a);
+static CcPlot *impl_scale_colour_identity_(CcScaleManualArgs a);
+static CcPlot *impl_scale_fill_identity_(CcScaleManualArgs a);
+static CcPlot *impl_scale_size_identity_(CcScaleManualArgs a);
+static CcPlot *impl_scale_shape_identity_(CcScaleManualArgs a);
+static CcPlot *impl_scale_linetype_identity_(CcScaleManualArgs a);
+static CcPlot *impl_scale_alpha_identity_(CcScaleManualArgs a);
+static CcPlot *impl_scale_linewidth_identity_(CcScaleManualArgs a);
 static CcPlot *impl_ylab_(CcLabelArg a);
 static CcPlot *impl_ggtitle_(CcTitleArgs a);
 static CcPlot *impl_coord_cartesian_(CcCoordArgs a);
@@ -213,6 +229,7 @@ CcPlot *cc_ccplot_(CcPlotArgs a)
     d->xlim[0] = d->xlim[1] = d->ylim[0] = d->ylim[1] = CC_NA;
     cc_scale_opts_free(&d->pos[0]); /* clears, with NA limits */
     cc_scale_opts_free(&d->pos[1]);
+    for (int k = 0; k < 7; k++) cc_scale_opts_free(&d->np[k]);
     d->expand = 1;
     cc_theme_grey(&d->theme, 11, CC_NA, CC_NA);
     cc_obj_push(&p->obj);
@@ -433,6 +450,11 @@ static CcPlot *impl_ggtitle_(CcTitleArgs a)
 /* Coordinates                                                               */
 /* ------------------------------------------------------------------------ */
 
+/* CC_NP_AES order (grammar/build.c): colour, fill, size, alpha, shape,
+ * linetype, linewidth */
+static const cc_aes_id CC_NP_AES_LIST[7] = { CC_A_COLOUR, CC_A_FILL, CC_A_SIZE, CC_A_ALPHA,
+                                             CC_A_SHAPE, CC_A_LINETYPE, CC_A_LINEWIDTH };
+
 /* Owned copies of a string vector (n <= 0: none). 0, or -1 out of memory. */
 static int dup_strings(CcStrings s, char ***out, int *n)
 {
@@ -538,6 +560,68 @@ oom:
     cc_obj_fail(&p->obj, "out of memory in %s()", fn);
     return p;
 }
+
+/* scale_*_manual() / scale_*_identity() on non-position scale k (in
+ * CC_NP_AES order). */
+static CcPlot *set_np_scale(int k, int kind, CcScaleManualArgs a, const char *fn)
+{
+    CcPlot *p = cc_plot_self();
+    if (p == &plot_sink || cc_obj_failed(&p->obj)) return p;
+    cc_aes_id aes = CC_NP_AES_LIST[k];
+    if (kind == CC_NP_MANUAL && a.values.n <= 0) {
+        cc_obj_fail(&p->obj, "%s(): .values is required", fn);
+        return p;
+    }
+    if (a.guide && strcmp(a.guide, "legend") && strcmp(a.guide, "none")) {
+        cc_obj_fail(&p->obj, "%s(): guide must be \"legend\" or \"none\", not \"%s\"", fn, a.guide);
+        return p;
+    }
+    for (int i = 0; i < a.values.n; i++) {
+        cc_np_val v;
+        if (cc_np_parse(aes, a.values.v[i], &v)) {
+            cc_obj_fail(&p->obj, "%s(): unknown colour \"%s\"", fn, a.values.v[i]);
+            return p;
+        }
+    }
+    int nb = a.breaks.n > 0 ? a.breaks.n : a.limits.n > 0 ? a.limits.n : 0;
+    if (a.labels.n > 0 && nb > 0 && a.labels.n != nb) {
+        cc_obj_fail(&p->obj, "%s(): breaks and labels have different lengths (%d and %d)", fn, nb, a.labels.n);
+        return p;
+    }
+    cc_scale_opts o;
+    memset(&o, 0, sizeof o);
+    o.limits[0] = o.limits[1] = NAN;
+    o.np_kind = kind;
+    o.guide = a.guide ? (strcmp(a.guide, "none") ? 1 : -1) : 0;
+    if (dup_strings(a.values, &o.values, &o.nvalues) || dup_strings(a.limits, &o.dlimits, &o.ndlimits) ||
+        dup_strings(a.breaks, &o.dbreaks, &o.ndbreaks) || dup_strings(a.labels, &o.labels, &o.nlabels))
+        goto oom;
+    if (o.nvalues < 0) o.nvalues = 0;
+    if (o.ndlimits < 0) o.ndlimits = 0;
+    if ((a.na_value && !(o.na_value = dupstr(a.na_value))) || (a.name && !(o.name = dupstr(a.name)))) goto oom;
+    cc_scale_opts_free(&p->impl_->np[k]);
+    p->impl_->np[k] = o;
+    return p;
+oom:
+    cc_scale_opts_free(&o);
+    cc_obj_fail(&p->obj, "out of memory in %s()", fn);
+    return p;
+}
+
+static CcPlot *impl_scale_colour_manual_(CcScaleManualArgs a) { return set_np_scale(0, CC_NP_MANUAL, a, "scale_colour_manual"); }
+static CcPlot *impl_scale_fill_manual_(CcScaleManualArgs a) { return set_np_scale(1, CC_NP_MANUAL, a, "scale_fill_manual"); }
+static CcPlot *impl_scale_size_manual_(CcScaleManualArgs a) { return set_np_scale(2, CC_NP_MANUAL, a, "scale_size_manual"); }
+static CcPlot *impl_scale_shape_manual_(CcScaleManualArgs a) { return set_np_scale(4, CC_NP_MANUAL, a, "scale_shape_manual"); }
+static CcPlot *impl_scale_linetype_manual_(CcScaleManualArgs a) { return set_np_scale(5, CC_NP_MANUAL, a, "scale_linetype_manual"); }
+static CcPlot *impl_scale_alpha_manual_(CcScaleManualArgs a) { return set_np_scale(3, CC_NP_MANUAL, a, "scale_alpha_manual"); }
+static CcPlot *impl_scale_linewidth_manual_(CcScaleManualArgs a) { return set_np_scale(6, CC_NP_MANUAL, a, "scale_linewidth_manual"); }
+static CcPlot *impl_scale_colour_identity_(CcScaleManualArgs a) { return set_np_scale(0, CC_NP_IDENTITY, a, "scale_colour_identity"); }
+static CcPlot *impl_scale_fill_identity_(CcScaleManualArgs a) { return set_np_scale(1, CC_NP_IDENTITY, a, "scale_fill_identity"); }
+static CcPlot *impl_scale_size_identity_(CcScaleManualArgs a) { return set_np_scale(2, CC_NP_IDENTITY, a, "scale_size_identity"); }
+static CcPlot *impl_scale_shape_identity_(CcScaleManualArgs a) { return set_np_scale(4, CC_NP_IDENTITY, a, "scale_shape_identity"); }
+static CcPlot *impl_scale_linetype_identity_(CcScaleManualArgs a) { return set_np_scale(5, CC_NP_IDENTITY, a, "scale_linetype_identity"); }
+static CcPlot *impl_scale_alpha_identity_(CcScaleManualArgs a) { return set_np_scale(3, CC_NP_IDENTITY, a, "scale_alpha_identity"); }
+static CcPlot *impl_scale_linewidth_identity_(CcScaleManualArgs a) { return set_np_scale(6, CC_NP_IDENTITY, a, "scale_linewidth_identity"); }
 
 static CcPlot *impl_scale_x_discrete_(CcScaleDiscreteArgs a) { return set_discrete_scale(0, a, "scale_x_discrete"); }
 static CcPlot *impl_scale_y_discrete_(CcScaleDiscreteArgs a) { return set_discrete_scale(1, a, "scale_y_discrete"); }

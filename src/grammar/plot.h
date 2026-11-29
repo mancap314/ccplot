@@ -52,6 +52,7 @@ typedef struct cc_plot_impl {
     cc_facet_spec facet;
     /* position scales: scale_x_continuous() & co */
     cc_scale_opts pos[2];   /* x, y */
+    cc_scale_opts np[7];    /* non-position scales, in CC_NP_AES order */
     char *scale_name[2];    /* x, y; NULL = default title */
     /* axis guides (set_ = 0: default) */
     CcGuideAxis guide_x, guide_y;

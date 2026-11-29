@@ -43,16 +43,26 @@ static void key_after_scale(const cc_plot_impl *p, int i, cc_key_data *k)
 /* Visual value of one legend entry, as cc_scale_map() would map it. */
 static void entry_value(cc_legend *lg, int k, cc_aes_id a, const cc_scale *s, int idx, double v)
 {
-    int disc = s->kind == CC_SCALE_DISC, n = s->nlevels;
-    double t = disc ? 0 : cc_rescale(v, s->range[0], s->range[1]);
+    cc_np_val e;
+    if (s->opts && s->opts->np_kind == CC_NP_IDENTITY) { /* the level is the value */
+        if (s->kind == CC_SCALE_DISC) {
+            cc_np_parse(a, idx >= 0 && idx < s->nlevels ? s->levels[idx] : NULL, &e);
+        } else {
+            memset(&e, 0, sizeof e);
+            e.num = v;
+        }
+    } else {
+        e = s->kind == CC_SCALE_DISC ? cc_scale_value_disc(s, idx)
+                                     : cc_scale_value_cont(s, cc_rescale(v, s->range[0], s->range[1]));
+    }
     switch (a) {
-    case CC_A_COLOUR: lg->colour[k] = disc ? cc_pal_hue(idx, n) : cc_pal_gradient_default(t); break;
-    case CC_A_FILL: lg->fill[k] = disc ? cc_pal_hue(idx, n) : cc_pal_gradient_default(t); break;
-    case CC_A_SIZE: lg->size[k] = disc ? cc_pal_size_ordinal(idx, n, 2, 6) : cc_pal_area(t, 1, 6); break;
-    case CC_A_ALPHA: lg->alpha[k] = disc ? (n > 1 ? 0.1 + 0.9 * idx / (n - 1) : 1) : 0.1 + 0.9 * t; break;
-    case CC_A_SHAPE: lg->shape[k] = cc_pal_shape(idx); break;
-    case CC_A_LINETYPE: lg->linetype[k] = cc_pal_linetype(idx); break;
-    case CC_A_LINEWIDTH: lg->linewidth[k] = disc ? (n > 1 ? 2 + 4.0 * idx / (n - 1) : 4) : 1 + 5 * t; break;
+    case CC_A_COLOUR: lg->colour[k] = e.col; break;
+    case CC_A_FILL: lg->fill[k] = e.col; break;
+    case CC_A_SIZE: lg->size[k] = e.num; break;
+    case CC_A_ALPHA: lg->alpha[k] = e.num; break;
+    case CC_A_SHAPE: lg->shape[k] = e.num; break;
+    case CC_A_LINETYPE: lg->linetype[k] = e.lt; break;
+    case CC_A_LINEWIDTH: lg->linewidth[k] = e.num; break;
     default: break;
     }
 }
@@ -84,20 +94,38 @@ int cc_legends_build(const cc_plot_impl *p, const cc_built *b, cc_legend *out, i
         const cc_scale *s = &b->np[k];
         cc_aes_id a = CC_NP_AES[k];
         if (s->kind == CC_SCALE_NONE) continue;
+        const cc_scale_opts *o = s->opts;
+        /* guide: identity scales have none unless asked */
+        if (o && (o->guide < 0 || (o->np_kind == CC_NP_IDENTITY && o->guide == 0))) continue;
         int shown = 0;
         for (int i = 0; i < p->nlayers; i++) shown |= layer_shows(p, b, i, a);
         if (!shown) continue;
         cc_legend *lg = &out[n];
         memset(lg, 0, sizeof *lg);
-        const char *title = p->aes_label[a] ? p->aes_label[a] : b->title[a];
+        const char *title = o && o->name ? o->name : p->aes_label[a] ? p->aes_label[a] : b->title[a];
         snprintf(lg->title, sizeof lg->title, "%s", title ? title : cc_aes_name(a));
         lg->has[k] = 1;
         if (s->kind == CC_SCALE_DISC) {
-            for (int j = 0; j < s->nlevels && j < CC_LEGEND_MAX_KEYS; j++) {
-                snprintf(lg->label[j], CC_LABEL_MAX, "%s", s->levels[j]);
-                entry_value(lg, j, a, s, j, 0);
+            /* entries: the breaks (default: every level), labelled in order */
+            int nk = 0;
+            /* given breaks keep their order (intersect(breaks, limits)) */
+            int nent = o && o->ndbreaks != 0 ? (o->ndbreaks > 0 ? o->ndbreaks : 0) : s->nlevels;
+            for (int e = 0; e < nent && nk < CC_LEGEND_MAX_KEYS; e++) {
+                int j = e;
+                if (o && o->ndbreaks > 0) {
+                    j = cc_scale_level_index(s, o->dbreaks[e]);
+                    if (j < 0) continue;
+                }
+                const char *lab = s->levels[j];
+                if (o && o->nlabels > 0) lab = nk < o->nlabels ? o->labels[nk] : "";
+                else if (o && o->nlabels < 0) lab = "";
+                snprintf(lg->label[nk], CC_LABEL_MAX, "%s", lab);
+                lg->level[nk] = j;
+                entry_value(lg, nk, a, s, j, 0);
+                nk++;
             }
-            lg->nkeys = s->nlevels < CC_LEGEND_MAX_KEYS ? s->nlevels : CC_LEGEND_MAX_KEYS;
+            lg->nkeys = nk;
+            if (nk == 0) continue;
         } else {
             double pos[CC_MAX_BREAKS];
             int m = cont_breaks(s, pos, lg->label, CC_LEGEND_MAX_KEYS);
@@ -113,17 +141,17 @@ int cc_legends_build(const cc_plot_impl *p, const cc_built *b, cc_legend *out, i
         /* merge with an earlier key legend of the same title and labels */
         int merged = 0;
         for (int q = 0; q < n && !merged && !lg->colourbar; q++) {
-            cc_legend *o = &out[q];
-            if (o->colourbar || o->nkeys != lg->nkeys || strcmp(o->title, lg->title) != 0) continue;
+            cc_legend *m = &out[q];
+            if (m->colourbar || m->nkeys != lg->nkeys || strcmp(m->title, lg->title) != 0) continue;
             int same = 1;
-            for (int j = 0; j < lg->nkeys && same; j++) same = strcmp(o->label[j], lg->label[j]) == 0;
+            for (int j = 0; j < lg->nkeys && same; j++) same = strcmp(m->label[j], lg->label[j]) == 0;
             if (!same) continue;
-            o->has[k] = 1;
-            for (int j = 0; j < lg->nkeys; j++) entry_value(o, j, a, s, j, 0);
+            m->has[k] = 1;
+            for (int j = 0; j < lg->nkeys; j++) entry_value(m, j, a, s, lg->level[j], 0);
             if (s->kind == CC_SCALE_CONT) /* continuous: values at the breaks */
                 for (int j = 0; j < lg->nkeys; j++) {
-                    o->size[j] = lg->size[j], o->alpha[j] = lg->alpha[j];
-                    o->linewidth[j] = lg->linewidth[j];
+                    m->size[j] = lg->size[j], m->alpha[j] = lg->alpha[j];
+                    m->linewidth[j] = lg->linewidth[j];
                 }
             merged = 1;
         }

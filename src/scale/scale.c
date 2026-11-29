@@ -113,6 +113,10 @@ void cc_scale_opts_free(cc_scale_opts *o)
     free(o->labels);
     for (int i = 0; i < o->ndlimits; i++) free(o->dlimits[i]);
     free(o->dlimits);
+    for (int i = 0; i < o->nvalues; i++) free(o->values[i]);
+    free(o->values);
+    free(o->na_value);
+    free(o->name);
     memset(o, 0, sizeof *o);
     o->limits[0] = o->limits[1] = NAN;
 }
@@ -282,14 +286,13 @@ int cc_scale_breaks(const cc_scale *s, const double range[2], cc_breaks *b)
     if (s->kind == CC_SCALE_DISC) {
         if (o && o->ndbreaks < 0) return 0;
         int j = 0; /* index among the breaks, for labels */
-        int nbr = o && o->ndbreaks > 0 ? 0 : s->nlevels;
-        for (int k = 0; k < s->nlevels; k++) {
-            if (o && o->ndbreaks > 0) {
-                int in = 0;
-                for (int q = 0; q < o->ndbreaks; q++) in |= strcmp(o->dbreaks[q], s->levels[k]) == 0;
-                if (!in) continue;
-                nbr++;
-            }
+        int nbr = 0;
+        /* given breaks keep their order (intersect(breaks, limits)) */
+        int nent = o && o->ndbreaks > 0 ? o->ndbreaks : s->nlevels;
+        for (int e = 0; e < nent; e++) {
+            int k = o && o->ndbreaks > 0 ? cc_scale_level_index(s, o->dbreaks[e]) : e;
+            if (k < 0) continue;
+            nbr++;
             double p = k + 1;
             int lab = j++;
             if (p < range[0] - 1e-9 || p > range[1] + 1e-9 || b->n >= CC_MAX_BREAKS) continue;
@@ -362,6 +365,109 @@ int cc_scale_breaks(const cc_scale *s, const double range[2], cc_breaks *b)
 
 static cc_rgba na_colour(void) { return cc_rgba8(0x7F, 0x7F, 0x7F, 255); } /* grey50 */
 
+int cc_scale_set_levels(cc_scale *s, char *const *levels, int n)
+{
+    char **v = calloc((size_t)(n > 0 ? n : 1), sizeof *v);
+    if (!v) return -1;
+    for (int k = 0; k < n; k++) {
+        size_t len = strlen(levels[k]) + 1;
+        if (!(v[k] = malloc(len))) {
+            for (int q = 0; q < k; q++) free(v[q]);
+            free(v);
+            return -1;
+        }
+        memcpy(v[k], levels[k], len);
+    }
+    for (int k = 0; k < s->nlevels; k++) free(s->levels[k]);
+    free(s->levels);
+    s->levels = v;
+    s->nlevels = n;
+    s->all_char = 0;
+    return 0;
+}
+
+int cc_np_parse(cc_aes_id a, const char *str, cc_np_val *out)
+{
+    memset(out, 0, sizeof *out);
+    out->num = NAN;
+    if (!str) return 0;
+    switch (a) {
+    case CC_A_COLOUR:
+    case CC_A_FILL:
+        if (!strcmp(str, "NA")) return 0; /* transparent */
+        return cc_color_parse(str, &out->col) ? -1 : 0;
+    case CC_A_LINETYPE: out->lt = str; return 0;
+    default: {
+        char *end;
+        double v = strtod(str, &end);
+        out->num = end != str && *end == '\0' ? v : NAN;
+        return 0;
+    }
+    }
+}
+
+static cc_np_val np_na(const cc_scale *s)
+{
+    cc_np_val v;
+    memset(&v, 0, sizeof v);
+    v.num = NAN;
+    if (s->opts && s->opts->na_value) {
+        cc_np_parse(s->aes, s->opts->na_value, &v);
+        return v;
+    }
+    if (s->aes == CC_A_COLOUR || s->aes == CC_A_FILL) v.col = na_colour();
+    return v;
+}
+
+cc_np_val cc_scale_value_disc(const cc_scale *s, int idx)
+{
+    if (idx < 0) return np_na(s);
+    cc_np_val v;
+    memset(&v, 0, sizeof v);
+    v.num = NAN;
+    const cc_scale_opts *o = s->opts;
+    if (o && o->np_kind == CC_NP_MANUAL) {
+        int vi = idx;
+        if (o->ndbreaks > 0) { /* manual_scale(): unnamed values are named by the breaks */
+            vi = -1;
+            for (int q = 0; q < o->ndbreaks && q < o->nvalues; q++)
+                if (!strcmp(o->dbreaks[q], s->levels[idx])) vi = q;
+        }
+        if (vi >= 0 && vi < o->nvalues) cc_np_parse(s->aes, o->values[vi], &v);
+        else v = np_na(s);
+        return v;
+    }
+    int k = s->nlevels;
+    switch (s->aes) {
+    case CC_A_COLOUR:
+    case CC_A_FILL: v.col = cc_pal_hue(idx, k); break;
+    case CC_A_SIZE: v.num = cc_pal_size_ordinal(idx, k, 2, 6); break; /* ordinal 2..6 */
+    case CC_A_ALPHA: v.num = k > 1 ? 0.1 + 0.9 * idx / (k - 1) : 1; break;
+    case CC_A_LINEWIDTH: v.num = k > 1 ? 2 + 4.0 * idx / (k - 1) : 4; break;
+    case CC_A_SHAPE: v.num = cc_pal_shape(idx); break;
+    case CC_A_LINETYPE: v.lt = cc_pal_linetype(idx); break;
+    default: break;
+    }
+    return v;
+}
+
+cc_np_val cc_scale_value_cont(const cc_scale *s, double t)
+{
+    if (!(t == t)) return np_na(s);
+    cc_np_val v;
+    memset(&v, 0, sizeof v);
+    v.num = NAN;
+    switch (s->aes) {
+    case CC_A_COLOUR:
+    case CC_A_FILL: v.col = cc_pal_gradient_default(t); break;
+    case CC_A_SIZE: v.num = cc_pal_area(t, 1, 6); break;          /* scale_size: area 1..6 */
+    case CC_A_ALPHA: v.num = 0.1 + 0.9 * t; break;                /* rescale_pal(0.1, 1) */
+    case CC_A_LINEWIDTH: v.num = 1 + 5 * t; break;                /* rescale_pal(1, 6) */
+    default: break;
+    }
+    return v;
+}
+
 int cc_scale_map(const cc_scale *s, cc_ldata *d, char *err, size_t errsz)
 {
     const cc_vec *v = &d->aes[s->aes];
@@ -369,81 +475,73 @@ int cc_scale_map(const cc_scale *s, cc_ldata *d, char *err, size_t errsz)
     int n = d->n;
     size_t nn = (size_t)(n > 0 ? n : 1);
     int disc = v->kind == CC_VEC_DISC;
-    if (disc && s->kind == CC_SCALE_CONT) {
+    int identity = s->opts && s->opts->np_kind == CC_NP_IDENTITY;
+    if (!identity && disc && s->kind == CC_SCALE_CONT) {
         snprintf(err, errsz, "discrete value supplied to the continuous %s scale", cc_aes_name(s->aes));
         return -1;
     }
-    if (!disc && s->kind == CC_SCALE_DISC) {
+    if (!identity && !disc && s->kind == CC_SCALE_DISC) {
         snprintf(err, errsz, "continuous value supplied to the discrete %s scale", cc_aes_name(s->aes));
         return -1;
     }
-    /* per-row level index (discrete) or rescaled value (continuous) */
-    int *idx = NULL;
-    double *t = NULL;
-    if (disc) {
-        idx = malloc(nn * sizeof *idx);
-        if (!idx) goto oom;
-        for (int i = 0; i < n; i++) idx[i] = cc_scale_level_index(s, cc_vec_label(v, i));
-    } else {
-        t = malloc(nn * sizeof *t);
-        if (!t) goto oom;
-        for (int i = 0; i < n; i++) t[i] = cc_rescale(v->num[i], s->range[0], s->range[1]);
+    if (!identity && !disc && (s->aes == CC_A_SHAPE || s->aes == CC_A_LINETYPE)) {
+        snprintf(err, errsz, "a continuous variable cannot be mapped to %s", cc_aes_name(s->aes));
+        return -1;
     }
-    int k = s->nlevels;
+    cc_np_val *vals = malloc(nn * sizeof *vals);
+    if (!vals) goto oom;
+    for (int i = 0; i < n; i++) {
+        if (identity) { /* the data are the values */
+            char buf[CC_NUMBUF];
+            const char *str = disc ? cc_vec_label(v, i) : NULL;
+            if (!disc) {
+                if (s->aes == CC_A_COLOUR || s->aes == CC_A_FILL || s->aes == CC_A_LINETYPE) {
+                    snprintf(err, errsz, "scale_%s_identity(): %s values must be strings", cc_aes_name(s->aes),
+                             cc_aes_name(s->aes));
+                    goto fail;
+                }
+                snprintf(buf, sizeof buf, "%.17g", v->num[i]);
+                str = v->num[i] == v->num[i] ? buf : NULL;
+            }
+            if (!str) {
+                vals[i] = np_na(s);
+            } else if (cc_np_parse(s->aes, str, &vals[i])) {
+                snprintf(err, errsz, "scale_%s_identity(): unknown colour \"%s\"", cc_aes_name(s->aes), str);
+                goto fail;
+            }
+        } else if (disc) {
+            vals[i] = cc_scale_value_disc(s, cc_scale_level_index(s, cc_vec_label(v, i)));
+        } else {
+            vals[i] = cc_scale_value_cont(s, cc_rescale(v->num[i], s->range[0], s->range[1]));
+        }
+    }
     switch (s->aes) {
     case CC_A_COLOUR:
     case CC_A_FILL: {
         cc_rgba *c = malloc(nn * sizeof *c);
         if (!c) goto oom;
-        for (int i = 0; i < n; i++) {
-            if (disc) c[i] = idx[i] >= 0 ? cc_pal_hue(idx[i], k) : na_colour();
-            else c[i] = t[i] == t[i] ? cc_pal_gradient_default(t[i]) : na_colour();
-        }
+        for (int i = 0; i < n; i++) c[i] = vals[i].col;
         if (s->aes == CC_A_COLOUR) free(d->colour_v), d->colour_v = c;
         else free(d->fill_v), d->fill_v = c;
         break;
     }
     case CC_A_SIZE:
     case CC_A_ALPHA:
-    case CC_A_LINEWIDTH: {
+    case CC_A_LINEWIDTH:
+    case CC_A_SHAPE: {
         double *o = malloc(nn * sizeof *o);
         if (!o) goto oom;
-        for (int i = 0; i < n; i++) {
-            if (s->aes == CC_A_SIZE) /* scale_size: area 1..6; ordinal 2..6 */
-                o[i] = disc ? (idx[i] >= 0 ? cc_pal_size_ordinal(idx[i], k, 2, 6) : NAN)
-                            : (t[i] == t[i] ? cc_pal_area(t[i], 1, 6) : NAN);
-            else if (s->aes == CC_A_ALPHA) /* rescale_pal(0.1, 1); ordinal */
-                o[i] = disc ? (idx[i] >= 0 ? (k > 1 ? 0.1 + 0.9 * idx[i] / (k - 1) : 1) : NAN)
-                            : (t[i] == t[i] ? 0.1 + 0.9 * t[i] : NAN);
-            else /* linewidth: rescale_pal(1, 6) */
-                o[i] = disc ? (idx[i] >= 0 ? (k > 1 ? 2 + 4.0 * idx[i] / (k - 1) : 4) : NAN)
-                            : (t[i] == t[i] ? 1 + 5 * t[i] : NAN);
-        }
+        for (int i = 0; i < n; i++) o[i] = vals[i].num;
         if (s->aes == CC_A_SIZE) free(d->size_v), d->size_v = o;
         else if (s->aes == CC_A_ALPHA) free(d->alpha_v), d->alpha_v = o;
-        else free(d->linewidth_v), d->linewidth_v = o;
-        break;
-    }
-    case CC_A_SHAPE: {
-        if (!disc) {
-            snprintf(err, errsz, "a continuous variable cannot be mapped to shape");
-            goto fail;
-        }
-        double *o = malloc(nn * sizeof *o);
-        if (!o) goto oom;
-        for (int i = 0; i < n; i++) o[i] = idx[i] >= 0 ? cc_pal_shape(idx[i]) : NAN;
-        free(d->shape_v);
-        d->shape_v = o;
+        else if (s->aes == CC_A_LINEWIDTH) free(d->linewidth_v), d->linewidth_v = o;
+        else free(d->shape_v), d->shape_v = o;
         break;
     }
     case CC_A_LINETYPE: {
-        if (!disc) {
-            snprintf(err, errsz, "a continuous variable cannot be mapped to linetype");
-            goto fail;
-        }
         const char **o = malloc(nn * sizeof *o);
         if (!o) goto oom;
-        for (int i = 0; i < n; i++) o[i] = idx[i] >= 0 ? cc_pal_linetype(idx[i]) : NULL;
+        for (int i = 0; i < n; i++) o[i] = vals[i].lt;
         free(d->linetype_v);
         d->linetype_v = o;
         break;
@@ -451,13 +549,11 @@ int cc_scale_map(const cc_scale *s, cc_ldata *d, char *err, size_t errsz)
     default:
         break;
     }
-    free(idx);
-    free(t);
+    free(vals);
     return 0;
 oom:
     snprintf(err, errsz, "out of memory mapping %s", cc_aes_name(s->aes));
 fail:
-    free(idx);
-    free(t);
+    free(vals);
     return -1;
 }

@@ -34,6 +34,7 @@ static const struct {
     [CC_A_LOWER] = { "lower", offsetof(CcAes, lower) },
     [CC_A_MIDDLE] = { "middle", offsetof(CcAes, middle) },
     [CC_A_UPPER] = { "upper", offsetof(CcAes, upper) },
+    [CC_A_Z] = { "z", offsetof(CcAes, z) },
     [CC_A_YMIN_FINAL] = { "ymin_final", 0 },
     [CC_A_YMAX_FINAL] = { "ymax_final", 0 },
 };

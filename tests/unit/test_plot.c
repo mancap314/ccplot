@@ -85,7 +85,7 @@ static void test_aes_fields_and_merge(void)
                     .alpha = "g", .linetype = "h", .linewidth = "i", .group = "j", .label = "k",
                     .weight = "l", .xmin = "m", .xmax = "n", .ymin = "o", .ymax = "p", .xend = "q",
                     .yend = "r", .xintercept = "s", .yintercept = "t", .intercept = "u",
-                    .slope = "v", .lower = "w", .middle = "x", .upper = "y");
+                    .slope = "v", .lower = "w", .middle = "x", .upper = "y", .z = "z");
     CcAes copy = cc_aes_copy(&all);
     for (int id = 0; id < CC_A_MAPPABLE; id++) {
         char expect[2] = { (char)('a' + id), 0 };
@@ -95,6 +95,7 @@ static void test_aes_fields_and_merge(void)
     CHECK_STR_EQ(cc_aes_name(CC_A_LINEWIDTH), "linewidth");
     CHECK_STR_EQ(cc_aes_name(CC_A_XINTERCEPT), "xintercept");
     CHECK_STR_EQ(cc_aes_name(CC_A_MIDDLE), "middle");
+    CHECK_STR_EQ(cc_aes_name(CC_A_Z), "z");
     /* internal aesthetics have names but no mapping */
     CHECK_STR_EQ(cc_aes_name(CC_A_YMAX_FINAL), "ymax_final");
     CHECK(cc_aes_get(&copy, CC_A_YMIN_FINAL) == NULL);

@@ -13,7 +13,7 @@ typedef enum {
     CC_A_LINETYPE, CC_A_LINEWIDTH, CC_A_GROUP, CC_A_LABEL, CC_A_WEIGHT,
     CC_A_XMIN, CC_A_XMAX, CC_A_YMIN, CC_A_YMAX, CC_A_XEND, CC_A_YEND,
     CC_A_XINTERCEPT, CC_A_YINTERCEPT, CC_A_INTERCEPT, CC_A_SLOPE,
-    CC_A_LOWER, CC_A_MIDDLE, CC_A_UPPER,
+    CC_A_LOWER, CC_A_MIDDLE, CC_A_UPPER, CC_A_Z,
     /* internal (not in CcAes): geom_boxplot's whisker-or-outlier extent,
      * which trains the y scale as in ggplot2 */
     CC_A_YMIN_FINAL, CC_A_YMAX_FINAL,

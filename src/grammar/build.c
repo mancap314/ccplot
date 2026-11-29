@@ -205,6 +205,14 @@ int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
     train_positions(b, b->xs, b->nxs, b->xslot, cc_aes_is_x);
     for (int i = 0; i < p->nlayers; i++) {
         const cc_layer *l = &p->layers[i];
+        /* finite z range of the whole layer (StatContour$setup_params) */
+        double zr[2] = { INFINITY, -INFINITY };
+        for (int q = 0; q < b->npanels; q++) {
+            const cc_ldata *d = cc_built_ld(b, i, q);
+            const double *z = cc_ldata_num(d, CC_A_Z);
+            for (int r = 0; z && r < d->n; r++)
+                if (isfinite(z[r])) zr[0] = fmin(zr[0], z[r]), zr[1] = fmax(zr[1], z[r]);
+        }
         for (int q = 0; q < b->npanels; q++) {
             cc_ldata *d = cc_built_ld(b, i, q);
             const cc_scale *xs = &b->xs[b->xslot[q]];
@@ -212,6 +220,8 @@ int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
             memset(&ctx, 0, sizeof ctx);
             ctx.x_range[0] = xs->has_range ? xs->range[0] : 0;
             ctx.x_range[1] = xs->has_range ? xs->range[1] : 1;
+            ctx.z_range[0] = zr[0];
+            ctx.z_range[1] = zr[1];
             cc_ldata out;
             if (l->stat->compute(l, d, &out, &ctx, e, sizeof e)) {
                 snprintf(err, errsz, "layer %d (geom_%s): %s", i + 1, l->geom->name, e);

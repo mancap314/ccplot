@@ -121,6 +121,20 @@ const cc_geom CC_GEOM_PATH = {
     .def = PATH_DEFAULTS, .aes_used = CC_AES_USED_PATH,
 };
 
+/* GeomContour: GeomPath drawing stat_contour's isolines. */
+const cc_geom CC_GEOM_CONTOUR = {
+    .name = "contour",
+    .stat = &CC_STAT_CONTOUR,
+    .position = &CC_POS_IDENTITY,
+    .required = { CC_A_X, CC_A_Y },
+    .nrequired = 2,
+    .draw = draw_path,
+    .draw_key = cc_draw_key_path,
+    .def = { .colour = "#3366FF", .fill = "NA", .linetype = "solid", .size = NAN,
+             .linewidth = 0.5, .alpha = NAN, .shape = NAN, .stroke = NAN },
+    .aes_used = CC_AES_USED_PATH,
+};
+
 const cc_geom CC_GEOM_LINE = {
     .name = "line",
     .stat = &CC_STAT_IDENTITY,

@@ -183,6 +183,43 @@ static void test_geom_label(void)
     df_free(cars);
 }
 
+/* Two bumps and a dip on a 51 x 41 grid: closed loops, open lines cut by
+ * the border, and a saddle between the bumps. */
+static DataFrame *surface(void)
+{
+    enum { NX = 51, NY = 41, N = NX * NY };
+    static double x[N], y[N], z[N];
+    for (int j = 0; j < NY; j++)
+        for (int i = 0; i < NX; i++) {
+            int k = j * NX + i;
+            x[k] = i * 0.2;
+            y[k] = j * 0.2;
+            double a = (x[k] - 3) * (x[k] - 3) + (y[k] - 4) * (y[k] - 4);
+            double b = (x[k] - 7) * (x[k] - 7) + (y[k] - 4.5) * (y[k] - 4.5);
+            double c = (x[k] - 9) * (x[k] - 9) + (y[k] - 0.5) * (y[k] - 0.5);
+            z[k] = exp(-a / 4) + 0.8 * exp(-b / 3) - 0.6 * exp(-c / 2);
+        }
+    return df_new()->col_d("x", x, N)->col_d("y", y, N)->col_d("z", z, N)->$$;
+}
+
+static void test_geom_contour(void)
+{
+    ccplot_clear_error();
+    DataFrame *df = surface();
+    /* default: pretty(range(z), 10) levels in blue */
+    golden_plot("geom_contour_default",
+                ccplot(df, aes("x", "y", .z = "z"))->geom_contour()->render(480, 360));
+    /* over a raster of z; bins, explicit breaks, styles */
+    golden_plot("geom_contour_params",
+                ccplot(df, aes("x", "y", .z = "z"))
+                    ->geom_raster(aes(.fill = "z"))
+                    ->geom_contour(.bins = 5, .colour = "white")
+                    ->geom_contour(.breaks = cc_c(0.2, 0.7), .colour = "black", .linetype = "dashed",
+                                   .linewidth = 0.8)
+                    ->render(520, 360));
+    df_free(df);
+}
+
 static void test_geom_reference_lines(void)
 {
     ccplot_clear_error();
@@ -855,6 +892,7 @@ TEST_MAIN(TEST_CASE(test_geom_point),
           TEST_CASE(test_geom_reference_lines),
           TEST_CASE(test_geom_text),
           TEST_CASE(test_geom_label),
+          TEST_CASE(test_geom_contour),
           TEST_CASE(test_geom_area),
           TEST_CASE(test_geom_histogram),
           TEST_CASE(test_geom_col_bar),

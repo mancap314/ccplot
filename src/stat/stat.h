@@ -18,6 +18,7 @@ typedef struct {
     double width; /* stat_boxplot: box width from setup_params */
     int degree;   /* stat_smooth: polynomial degree of the formula */
     int loess;    /* stat_smooth: method = "loess" */
+    double z_range[2]; /* stat_contour: finite z range of the layer (all panels) */
 } cc_stat_ctx;
 
 typedef struct cc_stat {
@@ -37,6 +38,29 @@ extern const cc_stat CC_STAT_BOXPLOT;
 extern const cc_stat CC_STAT_DENSITY;
 extern const cc_stat CC_STAT_YDENSITY;
 extern const cc_stat CC_STAT_SMOOTH;
+extern const cc_stat CC_STAT_CONTOUR;
+
+/* R's pretty(c(lo, hi), n): writes up to `max` equally spaced round values
+ * covering [lo, hi]; returns their count. */
+int cc_pretty(double lo, double hi, int n, double *out, int max);
+
+/* ggplot2's contour_breaks(z_range, bins, binwidth, breaks) without
+ * explicit breaks: NaN bins / binwidth = not given. Returns the count (at
+ * most `max`). */
+int cc_contour_breaks(const double z_range[2], double bins, double binwidth, double *out, int max);
+
+/* One isoline of a grid (isoband::isolines): points in order, a closed
+ * loop ending on its first point. */
+typedef struct {
+    double *x, *y;
+    int n;
+} cc_isoline;
+
+/* Isolines at `level` of z (nx * ny, row-major by y: z[iy * nx + ix], NaN =
+ * missing) on the grid xs x ys. Fills *lines (the caller frees each x, y
+ * and the array); returns the count, or -1 when out of memory. */
+int cc_isolines(const double *xs, int nx, const double *ys, int ny, const double *z, double level,
+                cc_isoline **lines);
 
 /* R's pt(t, df) and qt(p, df) (Student t). */
 double cc_pt_dist(double t, double df);

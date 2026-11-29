@@ -534,7 +534,110 @@ static void test_stat_smooth(void)
     df_free(cars);
 }
 
+static void test_stat_contour(void)
+{
+    /* pretty() as in R */
+    double b[64];
+    int n = cc_pretty(0, 1, 10, b, 64);
+    CHECK(n == 11);
+    CHECK_NEAR(b[3], 0.3, 1e-15);
+    CHECK_NEAR(b[10], 1, 0);
+    n = cc_pretty(0.002, 0.037, 10, b, 64); /* 0.000 0.005 ... 0.040 */
+    CHECK(n == 9);
+    CHECK_NEAR(b[0], 0, 0);
+    CHECK_NEAR(b[1], 0.005, 1e-15);
+    CHECK_NEAR(b[8], 0.04, 1e-15);
+    n = cc_pretty(-3.7, 12.2, 10, b, 64); /* -4 -2 ... 14 */
+    CHECK(n == 10);
+    CHECK_NEAR(b[0], -4, 0);
+    CHECK_NEAR(b[9], 14, 0);
+    n = cc_pretty(94.3, 96.9, 10, b, 64); /* 94.2 94.4 ... 97.0 */
+    CHECK(n == 15);
+    CHECK_NEAR(b[0], 94.2, 1e-12);
+    CHECK_NEAR(b[14], 97, 1e-12);
+
+    /* contour_breaks(): bins and binwidth */
+    /* (bins - 1) intervals give one break too few: bins intervals of 1.98 */
+    n = cc_contour_breaks((const double[]){ 0.3, 9.7 }, 5, NAN, b, 64);
+    CHECK(n == 6);
+    CHECK_NEAR(b[0], 0, 1e-12);
+    CHECK_NEAR(b[1], 1.98, 1e-12);
+    CHECK_NEAR(b[5], 9.9, 1e-12);
+    n = cc_contour_breaks((const double[]){ 0.3, 9.7 }, NAN, 2, b, 64); /* 0 2 4 6 8 10 */
+    CHECK(n == 6);
+    CHECK_NEAR(b[5], 10, 0);
+    n = cc_contour_breaks((const double[]){ 0.3, 9.7 }, 1, NAN, b, 64);
+    CHECK(n == 2);
+    CHECK_NEAR(b[1], 9.9, 1e-12);
+
+    /* isolines: a closed loop around a peak (first point repeated) */
+    double g3[3] = { 0, 1, 2 };
+    double peak[9] = { 0, 0, 0, 0, 2, 0, 0, 0, 0 };
+    cc_isoline *lines = NULL;
+    REQUIRE(cc_isolines(g3, 3, g3, 3, peak, 1, &lines) == 1);
+    CHECK(lines[0].n == 5);
+    CHECK_NEAR(lines[0].x[0], lines[0].x[4], 0);
+    CHECK_NEAR(lines[0].y[0], lines[0].y[4], 0);
+    for (int i = 0; i < 4; i++)
+        CHECK_NEAR(fabs(lines[0].x[i] - 1) + fabs(lines[0].y[i] - 1), 0.5, 1e-15);
+    free(lines[0].x), free(lines[0].y), free(lines);
+    /* an open line across the grid, through a missing cell's neighbours */
+    double ramp[6] = { 0, 1, 2, 0, 1, 2 }; /* z = x on a 3 x 2 grid */
+    REQUIRE(cc_isolines(g3, 3, g3, 2, ramp, 0.5, &lines) == 1);
+    CHECK(lines[0].n == 2);
+    CHECK_NEAR(lines[0].x[0], 0.5, 0);
+    CHECK_NEAR(lines[0].x[1], 0.5, 0);
+    free(lines[0].x), free(lines[0].y), free(lines);
+    ramp[2] = NAN; /* the right cell is skipped */
+    CHECK(cc_isolines(g3, 3, g3, 2, ramp, 1.5, &lines) == 0);
+    /* saddle: the centre value decides which corners connect */
+    double sad[4] = { 1, 0, 0, 1 }; /* z00 z10 / z01 z11 */
+    REQUIRE(cc_isolines(g3, 2, g3, 2, sad, 0.5, &lines) == 2);
+    /* centre 0.5 >= level: the high corners join, cutting off (1,0) and (0,1) */
+    for (int k = 0; k < 2; k++) {
+        double cx = 0.5 * (lines[k].x[0] + lines[k].x[1]), cy = 0.5 * (lines[k].y[0] + lines[k].y[1]);
+        CHECK(fabs(cx - cy) > 0.4); /* near (1,0) or (0,1), not on the diagonal */
+        free(lines[k].x), free(lines[k].y);
+    }
+    free(lines);
+
+    /* the stat: one group per line, level and nlevel columns */
+    cc_ldata in, out;
+    memset(&in, 0, sizeof in);
+    in.n = 9;
+    double *x = cc_ldata_set_num(&in, CC_A_X), *y = cc_ldata_set_num(&in, CC_A_Y);
+    double *z = cc_ldata_set_num(&in, CC_A_Z);
+    for (int i = 0; i < 9; i++) x[i] = i % 3, y[i] = i / 3, z[i] = peak[i];
+    in.group = calloc(9, sizeof(int));
+    in.ngroups = 1;
+    in.no_group = 1;
+    char err[128];
+    cc_stat_ctx ctx = { .z_range = { 0, 2 } };
+    cc_layer l = layer_with(CC_LAYER_ARGS(.breaks = cc_c(0.5, 1, 1.5, 5)));
+    REQUIRE(CC_STAT_CONTOUR.compute(&l, &in, &out, &ctx, err, sizeof err) == 0);
+    CHECK(out.n == 15); /* three loops of 5 points; none at 5 */
+    CHECK(out.ngroups == 3);
+    CHECK(out.group[0] == 0 && out.group[5] == 1 && out.group[14] == 2);
+    CHECK_NEAR(cc_ldata_extra(&out, "level")[5], 1, 0);
+    CHECK_NEAR(cc_ldata_extra(&out, "nlevel")[0], 0.5 / 1.5, 1e-15);
+    cc_ldata_free(&out);
+    /* default breaks: pretty(z_range, 10) = 0, 0.2, ..., 2 */
+    l = layer_with(CC_LAYER_ARGS());
+    REQUIRE(CC_STAT_CONTOUR.compute(&l, &in, &out, &ctx, err, sizeof err) == 0);
+    /* 0.2 ... 1.8, and 2 shrunk to the peak point (z >= level is high, as
+     * in isoband); 0 has no crossing */
+    CHECK(out.ngroups == 10);
+    cc_ldata_free(&out);
+    cc_ldata_free(&in);
+    /* z is required */
+    make_xy(&in, (const double[]){ 1, 2 }, (const double[]){ 1, 2 }, NULL, 2, 1);
+    CHECK(CC_STAT_CONTOUR.compute(&l, &in, &out, &ctx, err, sizeof err) == -1);
+    CHECK(strstr(err, "requires the z aesthetic") != NULL);
+    cc_ldata_free(&in);
+}
+
 TEST_MAIN(TEST_CASE(test_stat_count),
+          TEST_CASE(test_stat_contour),
           TEST_CASE(test_stat_smooth),
           TEST_CASE(test_stat_ydensity),
           TEST_CASE(test_stat_density),

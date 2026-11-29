@@ -287,9 +287,24 @@ typedef struct {
     const char *xmin, *xmax, *ymin, *ymax, *xend, *yend;
     const char *xintercept, *yintercept, *intercept, *slope;
     const char *lower, *middle, *upper; /* geom_boxplot(.stat = "identity") */
+    const char *z;          /* geom_contour: height on an x/y grid     */
 } CcAes;
 
 typedef struct CcPlot CcPlot;
+
+/*
+ * A vector of numbers, R's c(...), for parameters such as breaks:
+ *   geom_contour(.breaks = cc_c(0.002, 0.004, 0.006))
+ * { NULL, 0 } (the zero default) means "not given".
+ */
+typedef struct {
+    const double *v;
+    int n;
+} CcDoubles;
+
+#define cc_c(...)                                                             \
+    ((CcDoubles){ (const double[]){ __VA_ARGS__ },                            \
+                  (int)(sizeof((double[]){ __VA_ARGS__ }) / sizeof(double)) })
 
 /* ccplot(data, mapping): both optional, both positional. */
 typedef struct {
@@ -358,6 +373,7 @@ typedef struct {
     double label_padding;   /* space around the text (0.25)            */
     double label_r;         /* corner radius (0.15)                    */
     double label_size;      /* border width (0.25; 0 = no border)      */
+    CcDoubles breaks;       /* stat_contour: levels (default: pretty)  */
     int pad;                /* stat_bin: empty bin at each end (default:
                              * on for geom_freqpoly only)              */
     int inherit_aes;        /* default 1 */
@@ -380,7 +396,8 @@ typedef struct {
                     .bw = CC_NA, .adjust = CC_NA, .n = CC_NA,                  \
                     .bounds = { CC_NA, CC_NA }, .draw_quantiles = { CC_NA },   \
                     .trim = -1, .level = CC_NA, .span = CC_NA, .se = 1,        \
-                    .pad = -1, .label_padding = CC_NA, .label_r = CC_NA,                           .label_size = CC_NA,                                       \
+                    .pad = -1, .label_padding = CC_NA, .label_r = CC_NA,       \
+                    .label_size = CC_NA,                                       \
                     .inherit_aes = 1, .outliers = 1, .show_legend = -1,        \
                     ._cc = 0, __VA_ARGS__ })
 
@@ -585,7 +602,8 @@ typedef struct {
     M(CcPlot *, geom_bar_, (CcLayerArgs a), CC_PLOT_SINK)                      \
     M(CcPlot *, geom_histogram_, (CcLayerArgs a), CC_PLOT_SINK)                \
     M(CcPlot *, geom_area_, (CcLayerArgs a), CC_PLOT_SINK)                     \
-    M(CcPlot *, geom_text_, (CcLayerArgs a), CC_PLOT_SINK)                         M(CcPlot *, geom_label_, (CcLayerArgs a), CC_PLOT_SINK)                    \
+    M(CcPlot *, geom_text_, (CcLayerArgs a), CC_PLOT_SINK)                     \
+    M(CcPlot *, geom_label_, (CcLayerArgs a), CC_PLOT_SINK)                    \
     M(CcPlot *, geom_hline_, (CcLayerArgs a), CC_PLOT_SINK)                    \
     M(CcPlot *, geom_vline_, (CcLayerArgs a), CC_PLOT_SINK)                    \
     M(CcPlot *, geom_abline_, (CcLayerArgs a), CC_PLOT_SINK)                   \
@@ -606,6 +624,7 @@ typedef struct {
     M(CcPlot *, geom_tile_, (CcLayerArgs a), CC_PLOT_SINK)                     \
     M(CcPlot *, geom_raster_, (CcLayerArgs a), CC_PLOT_SINK)                   \
     M(CcPlot *, geom_rug_, (CcLayerArgs a), CC_PLOT_SINK)                      \
+    M(CcPlot *, geom_contour_, (CcLayerArgs a), CC_PLOT_SINK)                  \
     M(CcPlot *, labs_, (CcLabsArgs a), CC_PLOT_SINK)                           \
     M(CcPlot *, xlab_, (CcLabelArg a), CC_PLOT_SINK)                           \
     M(CcPlot *, ylab_, (CcLabelArg a), CC_PLOT_SINK)                           \
@@ -703,6 +722,7 @@ typedef CcPlot Plot;
 #define geom_tile(...) geom_tile_(CC_LAYER_ARGS(__VA_ARGS__))
 #define geom_raster(...) geom_raster_(CC_LAYER_ARGS(__VA_ARGS__))
 #define geom_rug(...) geom_rug_(CC_LAYER_ARGS(__VA_ARGS__))
+#define geom_contour(...) geom_contour_(CC_LAYER_ARGS(__VA_ARGS__))
 #define labs(...) labs_(CC_ARGS(CcLabsArgs, __VA_ARGS__))
 #define xlab(...) xlab_(CC_ARGS(CcLabelArg, __VA_ARGS__))
 #define ylab(...) ylab_(CC_ARGS(CcLabelArg, __VA_ARGS__))

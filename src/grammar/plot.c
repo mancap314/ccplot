@@ -38,6 +38,12 @@ static void layer_params_own(CcLayerArgs *p)
     if (!p->outlier_colour && p->outlier_color) p->outlier_colour = dupstr(p->outlier_color);
     memset(&p->mapping, 0, sizeof p->mapping); /* held in cc_layer.mapping */
     p->data = NULL;                             /* held in cc_layer.data */
+    /* vectors (cc_c compound literals live only as long as the caller's block) */
+    double *v = NULL;
+    if (p->breaks.v && p->breaks.n > 0 && (v = malloc((size_t)p->breaks.n * sizeof *v)))
+        memcpy(v, p->breaks.v, (size_t)p->breaks.n * sizeof *v);
+    p->breaks.v = v;
+    if (!v) p->breaks.n = 0;
 }
 
 static void layer_params_free(CcLayerArgs *p)
@@ -45,6 +51,7 @@ static void layer_params_free(CcLayerArgs *p)
 #define X(f) free((char *)p->f);
     LAYER_STRINGS(X)
 #undef X
+    free((double *)p->breaks.v);
 }
 
 void cc_layer_free(cc_layer *l);
@@ -118,6 +125,7 @@ static CcPlot *impl_geom_jitter_(CcLayerArgs a);
 static CcPlot *impl_geom_tile_(CcLayerArgs a);
 static CcPlot *impl_geom_raster_(CcLayerArgs a);
 static CcPlot *impl_geom_rug_(CcLayerArgs a);
+static CcPlot *impl_geom_contour_(CcLayerArgs a);
 static CcPlot *impl_labs_(CcLabsArgs a);
 static CcPlot *impl_xlab_(CcLabelArg a);
 static CcPlot *impl_ylab_(CcLabelArg a);
@@ -292,6 +300,7 @@ static CcPlot *impl_geom_step_(CcLayerArgs a) { return add_geom(&CC_GEOM_STEP, a
 static CcPlot *impl_geom_tile_(CcLayerArgs a) { return add_geom(&CC_GEOM_TILE, a); }
 static CcPlot *impl_geom_raster_(CcLayerArgs a) { return add_geom(&CC_GEOM_RASTER, a); }
 static CcPlot *impl_geom_rug_(CcLayerArgs a) { return add_geom(&CC_GEOM_RUG, a); }
+static CcPlot *impl_geom_contour_(CcLayerArgs a) { return add_geom(&CC_GEOM_CONTOUR, a); }
 /* geom_jitter: points with position_jitter(width, height) */
 static CcPlot *impl_geom_jitter_(CcLayerArgs a)
 {

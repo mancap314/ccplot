@@ -898,7 +898,9 @@ typedef struct {
     const char *legend_position;      /* "right", "left", "top", "bottom", "none", "inside" */
     double legend_position_inside[2]; /* npc; implies legend_position = "inside" */
     const char *legend_direction;     /* "vertical", "horizontal" */
-    const char *plot_title_position;  /* "panel", "plot" */
+    const char *plot_title_position;  /* title and subtitle across "panel" (the
+                                       * panels) or "plot" (the whole plot) */
+    const char *plot_caption_position; /* the caption: "panel" or "plot" */
     double legend_key_size, legend_spacing, legend_box_spacing, axis_ticks_length; /* pt */
     double plot_margin[4], legend_margin[4];                                     /* pt */
 } CcThemeArgs;

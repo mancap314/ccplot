@@ -857,6 +857,29 @@ static void test_legend_guides(void)
     ccplot_clear_error();
 }
 
+static void test_title_alignment(void)
+{
+    ccplot_clear_error();
+#define TITLED_                                                                                        \
+    ccplot(mpg, aes("displ", "hwy", .colour = "drv"))                                                  \
+        ->geom_point()                                                                                 \
+        ->labs(.title = "Centred title", .subtitle = "Subtitle on the right", .caption = "Caption on the left") \
+        ->theme(.plot_title = element_text(.hjust = 0.5), .plot_subtitle = element_text(.hjust = 1),  \
+                .plot_caption = element_text(.hjust = 0))
+    golden_plot("titles_plot_position",
+                TITLED_->theme(.plot_title_position = "plot", .plot_caption_position = "plot")->render(480, 360));
+    golden_plot("titles_panel_position", TITLED_->theme(.legend_position = "left")->render(480, 360));
+    golden_plot("titles_plot_left_legend",
+                TITLED_->theme(.legend_position = "left", .plot_title_position = "plot",
+                               .plot_caption_position = "plot")
+                    ->render(480, 360));
+#undef TITLED_
+    Image *bad = ccplot(mpg, aes("displ", "hwy"))->geom_point()->theme(.plot_caption_position = "left")->render(100, 100);
+    CHECK(bad == NULL);
+    CHECK(strstr(ccplot_last_error(), "plot_caption_position must be \"panel\" or \"plot\"") != NULL);
+    ccplot_clear_error();
+}
+
 static void test_geom_reference_lines(void)
 {
     ccplot_clear_error();
@@ -1550,6 +1573,7 @@ TEST_MAIN(TEST_CASE(test_geom_point),
           TEST_CASE(test_aes_expressions),
           TEST_CASE(test_annotate),
           TEST_CASE(test_legend_guides),
+          TEST_CASE(test_title_alignment),
           TEST_CASE(test_geom_area),
           TEST_CASE(test_geom_histogram),
           TEST_CASE(test_geom_col_bar),

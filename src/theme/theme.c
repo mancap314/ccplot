@@ -481,6 +481,13 @@ int cc_theme_apply(cc_theme *t, const CcThemeArgs *a, char *err, size_t errsz)
             return -1;
         }
     }
+    const char *pos_names[2] = { a->plot_title_position, a->plot_caption_position };
+    for (int k = 0; k < 2; k++)
+        if (pos_names[k] && strcmp(pos_names[k], "panel") != 0 && strcmp(pos_names[k], "plot") != 0) {
+            snprintf(err, errsz, "theme(): plot_%s_position must be \"panel\" or \"plot\", not \"%s\"",
+                     k ? "caption" : "title", pos_names[k]);
+            return -1;
+        }
     for (int id = 0; id < CC_EL_COUNT; id++)
         if (els[id].kind_) merge_into(&t->el[id], &conv[id]);
     if (pos >= 0) t->legend_position = (cc_legend_pos)pos;
@@ -494,6 +501,7 @@ int cc_theme_apply(cc_theme *t, const CcThemeArgs *a, char *err, size_t errsz)
                               : strcmp(a->legend_direction, "vertical") == 0 ? 1
                                                                               : 0;
     if (a->plot_title_position) t->title_position_plot = strcmp(a->plot_title_position, "plot") == 0;
+    if (a->plot_caption_position) t->caption_position_plot = strcmp(a->plot_caption_position, "plot") == 0;
     if (given(a->legend_key_size)) t->legend_key_size = a->legend_key_size;
     if (given(a->legend_spacing)) t->legend_spacing = a->legend_spacing;
     if (given(a->legend_box_spacing)) t->legend_box_spacing = a->legend_box_spacing;

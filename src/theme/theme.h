@@ -98,6 +98,7 @@ typedef struct {
     int legend_direction;         /* 0 auto, 1 vertical, 2 horizontal */
     double plot_margin[4];
     int title_position_plot;      /* plot.title.position = "plot" */
+    int caption_position_plot;    /* plot.caption.position = "plot" */
     double panel_spacing;
 } cc_theme;
 

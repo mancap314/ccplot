@@ -643,7 +643,10 @@ CcImage *cc_plot_render(const cc_plot_impl *p, int width, int height, double dpi
             goto done;
         }
     }
-    int tl = th->title_position_plot ? c_ytitle : pc0;
+    /* plot.title.position / plot.caption.position: across the panels, or
+     * the whole plot inside its margins (legends included) */
+    int tl = th->title_position_plot ? c_legl : pc0, tr = th->title_position_plot ? c_legr : pc1;
+    int cl = th->caption_position_plot ? c_legl : pc0, cr = th->caption_position_plot ? c_legr : pc1;
 
     /* --- drawing ------------------------------------------------------------ */
     cc_canvas_clear(cv, cc_rgba8(255, 255, 255, 255));
@@ -812,9 +815,9 @@ CcImage *cc_plot_render(const cc_plot_impl *p, int width, int height, double dpi
     }
     cc_text_in_cell(cv, fs, &r.axis_title_x, xt, pt, cc_gt_cell(&g, r_xtitle, pc0, r_xtitle, pc1));
     cc_text_in_cell(cv, fs, &r.axis_title_y, yt, pt, cc_gt_cell(&g, pr0, c_ytitle, pr1, c_ytitle));
-    cc_text_in_cell(cv, fs, &r.title, title, pt, cc_gt_cell(&g, r_title, tl, r_title, pc1));
-    cc_text_in_cell(cv, fs, &r.subtitle, subtitle, pt, cc_gt_cell(&g, r_sub, tl, r_sub, pc1));
-    cc_text_in_cell(cv, fs, &r.caption, caption, pt, cc_gt_cell(&g, r_cap, tl, r_cap, pc1));
+    cc_text_in_cell(cv, fs, &r.title, title, pt, cc_gt_cell(&g, r_title, tl, r_title, tr));
+    cc_text_in_cell(cv, fs, &r.subtitle, subtitle, pt, cc_gt_cell(&g, r_sub, tl, r_sub, tr));
+    cc_text_in_cell(cv, fs, &r.caption, caption, pt, cc_gt_cell(&g, r_cap, cl, r_cap, cr));
 
     /* --- legends ------------------------------------------------------------ */
     if (nleg > 0) {

@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 136 / 154 tasks done. Current phase: Phase 10 (Phases 0–9 complete; v0.1.0 MVP tagged).
+**Status:** 137 / 154 tasks done. Current phase: Phase 10 (Phases 0–9 complete; v0.1.0 MVP tagged).
 
 ---
 
@@ -161,7 +161,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 ## Phase 10 — Polish
 - [x] `annotate()`
 - [x] `guides()`, `guide_legend(nrow, reverse)`
-- [ ] Title and caption alignment options
+- [x] Title and caption alignment options
 - [x] Verify axis titles when x or y is not mapped (now "x"/"y"; ggplot2 may show none or the first mapped `ymin`-family variable)
 - [ ] Drawing backend interface: the render pipeline records a display list (paths, strokes with caps/joins/dashes, fills, text, clips, transforms, alpha, images) that the raster canvas, SVG and PDF replay; identical layout in all three (same font metrics); the list can later be replayed per raster band on several threads
 - [ ] SVG backend (required): `ggsave()`-style `save_svg(path, width, height, units)` / `render_svg()`; native paths and strokes, opacity, clip paths, text as `<text>` (Liberation Sans) with an option for glyph outlines, `geom_raster` as an embedded PNG; tests: well-formed XML, stable reference files

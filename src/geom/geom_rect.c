@@ -48,10 +48,8 @@ static void draw_rect(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer *l
     for (int i = 0; i < d->n; i++) {
         if (!isfinite(xmin[i]) || !isfinite(xmax[i]) || !isfinite(ymin[i]) || !isfinite(ymax[i]))
             continue;
-        double x0 = cc_map_x(c, xmin[i]), x1 = cc_map_x(c, xmax[i]);
-        double y0 = cc_map_y(c, ymax[i]), y1 = cc_map_y(c, ymin[i]);
         cc_path_reset(&p);
-        cc_path_rect(&p, x0, y0, x1 - x0, y1 - y0);
+        cc_geom_rect_path(c, &p, xmin[i], xmax[i], ymin[i], ymax[i]);
         double alpha = cc_geom_alpha(d, l, i);
         cc_rgba fill = cc_with_alpha(cc_geom_fill(d, l, i), alpha);
         if (fill.a > 0) cc_canvas_fill_path(c->cv, &p, CC_FILL_NONZERO, fill);

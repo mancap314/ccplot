@@ -143,6 +143,11 @@ int cc_scale_level_index(const cc_scale *s, const char *label);
  */
 void cc_scale_view_range(const cc_scale *s, const double coord_lim[2], int expand, double out[2]);
 
+/* coord_polar() view range: discrete scales widened by `disc_add` (0.5 on
+ * theta, 0 on r), continuous ones not expanded, unless the scale sets its
+ * own expansion. */
+void cc_scale_view_range_polar(const cc_scale *s, double disc_add, double out[2]);
+
 #define CC_MAX_BREAKS 64
 #define CC_LABEL_MAX 96
 

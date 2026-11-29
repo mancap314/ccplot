@@ -115,8 +115,11 @@ static void draw_violin(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer 
                 double yq = approx_at(cum, ys, m, l->params.draw_quantiles[q]);
                 if (!(yq == yq)) continue;
                 double a = approx_at(ys, xl, m, yq), b = approx_at(ys, xr, m, yq);
-                double sx[2] = { cc_map_x(c, a), cc_map_x(c, b) }, sy[2] = { cc_map_y(c, yq), cc_map_y(c, yq) };
-                if (col.a > 0 && lw > 0 && a == a && b == b) cc_draw_polyline(c->cv, sx, sy, 2, col, lw, lt, 0);
+                if (!(col.a > 0 && lw > 0 && a == a && b == b)) continue;
+                cc_dline_reset(&dl);
+                cc_dline_add(c, &dl, a, yq);
+                cc_dline_add(c, &dl, b, yq);
+                cc_draw_polyline(c->cv, dl.x, dl.y, dl.n, col, lw, lt, 0);
             }
         }
     }

@@ -65,8 +65,12 @@ oom:
 static void segment(const cc_draw_ctx *c, double x0, double y0, double x1, double y1, cc_rgba col,
                     double lw_px, const char *lt)
 {
-    double xs[2] = { cc_map_x(c, x0), cc_map_x(c, x1) }, ys[2] = { cc_map_y(c, y0), cc_map_y(c, y1) };
-    if (col.a > 0 && lw_px > 0) cc_draw_polyline(c->cv, xs, ys, 2, col, lw_px, lt, 0);
+    if (!(col.a > 0 && lw_px > 0)) return;
+    cc_dline dl = { 0 };
+    cc_dline_add(c, &dl, x0, y0);
+    cc_dline_add(c, &dl, x1, y1);
+    cc_draw_polyline(c->cv, dl.x, dl.y, dl.n, col, lw_px, lt, 0);
+    cc_dline_free(&dl);
 }
 
 /* A closed polygon in data space: filled, then stroked with mitred joins. */
@@ -75,11 +79,11 @@ static void polygon(const cc_draw_ctx *c, const double *px, const double *py, in
 {
     CcPath p;
     cc_path_init(&p);
-    for (int k = 0; k < n; k++) {
-        double X = cc_map_x(c, px[k]), Y = cc_map_y(c, py[k]);
-        if (k == 0) cc_path_move_to(&p, X, Y);
-        else cc_path_line_to(&p, X, Y);
-    }
+    cc_dline dl = { 0 };
+    for (int k = 0; k < n; k++) cc_dline_add(c, &dl, px[k], py[k]);
+    cc_dline_close(c, &dl);
+    cc_dline_to_path(&dl, &p);
+    cc_dline_free(&dl);
     cc_path_close(&p);
     if (fill.a > 0) cc_canvas_fill_path(c->cv, &p, CC_FILL_NONZERO, fill);
     if (col.a > 0 && lw_px > 0) {
@@ -127,9 +131,12 @@ static void draw_boxplot(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer
             cc_rgba of = cc_with_alpha(parse_or(pa->outlier_fill, fill), oa);
             double fontsize = size * CC_PT + stroke * CC_STROKE / 2;
             for (int k = 0; k < d->noutl[i]; k++)
-                if (set(d->outl[i][k]))
-                    cc_geom_point_px(c, (int)shape, cc_map_x(c, x[i]), cc_map_y(c, d->outl[i][k]),
-                                    cc_pt_px(c, fontsize), cc_lwd_px(c, stroke * CC_STROKE / 2), oc, of);
+                if (set(d->outl[i][k])) {
+                    double ox, oy;
+                    cc_map_xy(c, x[i], d->outl[i][k], &ox, &oy);
+                    cc_geom_point_px(c, (int)shape, ox, oy, cc_pt_px(c, fontsize),
+                                     cc_lwd_px(c, stroke * CC_STROKE / 2), oc, of);
+                }
         }
         /* whiskers: segments without alpha */
         segment(c, x[i], upper[i], x[i], ymax[i], col, lw, lt);

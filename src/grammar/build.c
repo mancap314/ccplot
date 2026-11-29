@@ -691,6 +691,14 @@ int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
     if (xlim[0] > xlim[1]) { double t = xlim[0]; xlim[0] = xlim[1]; xlim[1] = t; }
     if (ylim[0] > ylim[1]) { double t = ylim[0]; ylim[0] = ylim[1]; ylim[1] = t; }
     for (int s = 0; s < b->nxs; s++) {
+        if (p->polar) {
+            cc_scale_view_range_polar(&b->xs[s], p->polar == 1 ? 0.5 : 0, b->xr[s]);
+            if (cc_scale_breaks(&b->xs[s], b->xr[s], &b->xb[s])) {
+                snprintf(err, errsz, "scale_x: breaks and labels have different lengths");
+                goto fail;
+            }
+            continue;
+        }
         if (p->ctrans[0] && b->xs[s].kind != CC_SCALE_DISC) {
             if (coord_trans_view(&b->xs[s], xlim, p->expand, (cc_trans)p->ctrans[0], b->xr[s], &b->xb[s])) {
                 snprintf(err, errsz, "scale_x: breaks and labels have different lengths");
@@ -705,6 +713,14 @@ int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
         }
     }
     for (int s = 0; s < b->nys; s++) {
+        if (p->polar) {
+            cc_scale_view_range_polar(&b->ys[s], p->polar == 2 ? 0.5 : 0, b->yr[s]);
+            if (cc_scale_breaks(&b->ys[s], b->yr[s], &b->yb[s])) {
+                snprintf(err, errsz, "scale_y: breaks and labels have different lengths");
+                goto fail;
+            }
+            continue;
+        }
         if (p->ctrans[1] && b->ys[s].kind != CC_SCALE_DISC) {
             if (coord_trans_view(&b->ys[s], ylim, p->expand, (cc_trans)p->ctrans[1], b->yr[s], &b->yb[s])) {
                 snprintf(err, errsz, "scale_y: breaks and labels have different lengths");

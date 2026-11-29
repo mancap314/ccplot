@@ -62,20 +62,40 @@ static void stroke_line(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer 
                      cc_geom_linetype(d, l, i), 0);
 }
 
+/* A data segment, munched in coord_polar() (GeomSegment) */
+static void stroke_data(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer *l, int i, double x0,
+                        double y0, double x1, double y1)
+{
+    cc_dline dl = { 0 };
+    cc_dline_add(c, &dl, x0, y0);
+    cc_dline_add(c, &dl, x1, y1);
+    cc_rgba col = cc_with_alpha(cc_geom_colour(d, l, i), cc_geom_alpha(d, l, i));
+    cc_draw_polyline(c->cv, dl.x, dl.y, dl.n, col, cc_lwd_px(c, cc_geom_linewidth(d, l, i) * CC_PT),
+                     cc_geom_linetype(d, l, i), 0);
+    cc_dline_free(&dl);
+}
+
+/* in coord_polar() reference lines span the range: circles and spokes */
 static void draw_hline(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer *l)
 {
     const double *v = cc_ldata_num(d, CC_A_YINTERCEPT);
     if (!v) return;
-    for (int i = 0; i < d->n; i++)
-        if (isfinite(v[i])) stroke_line(c, d, l, i, c->px0, cc_map_y(c, v[i]), c->px1, cc_map_y(c, v[i]));
+    for (int i = 0; i < d->n; i++) {
+        if (!isfinite(v[i])) continue;
+        if (c->polar) stroke_data(c, d, l, i, c->xr[0], v[i], c->xr[1], v[i]);
+        else stroke_line(c, d, l, i, c->px0, cc_map_y(c, v[i]), c->px1, cc_map_y(c, v[i]));
+    }
 }
 
 static void draw_vline(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer *l)
 {
     const double *v = cc_ldata_num(d, CC_A_XINTERCEPT);
     if (!v) return;
-    for (int i = 0; i < d->n; i++)
-        if (isfinite(v[i])) stroke_line(c, d, l, i, cc_map_x(c, v[i]), c->py0, cc_map_x(c, v[i]), c->py1);
+    for (int i = 0; i < d->n; i++) {
+        if (!isfinite(v[i])) continue;
+        if (c->polar) stroke_data(c, d, l, i, v[i], c->yr[0], v[i], c->yr[1]);
+        else stroke_line(c, d, l, i, cc_map_x(c, v[i]), c->py0, cc_map_x(c, v[i]), c->py1);
+    }
 }
 
 static void draw_abline(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer *l)
@@ -88,13 +108,7 @@ static void draw_abline(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer 
         double x0 = c->xr[0], x1 = c->xr[1];
         if (!cc_coord_linear(c)) { /* the range in data units; the line bends */
             if (c->tx) x0 = cc_trans_inverse((cc_trans)c->tx, x0), x1 = cc_trans_inverse((cc_trans)c->tx, x1);
-            cc_dline dl = { 0 };
-            cc_dline_add(c, &dl, x0, ai + bi * x0);
-            cc_dline_add(c, &dl, x1, ai + bi * x1);
-            cc_rgba col = cc_with_alpha(cc_geom_colour(d, l, i), cc_geom_alpha(d, l, i));
-            cc_draw_polyline(c->cv, dl.x, dl.y, dl.n, col, cc_lwd_px(c, cc_geom_linewidth(d, l, i) * CC_PT),
-                             cc_geom_linetype(d, l, i), 0);
-            cc_dline_free(&dl);
+            stroke_data(c, d, l, i, x0, ai + bi * x0, x1, ai + bi * x1);
             continue;
         }
         stroke_line(c, d, l, i, cc_map_x(c, x0), cc_map_y(c, ai + bi * x0), cc_map_x(c, x1),

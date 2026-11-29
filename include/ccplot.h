@@ -704,6 +704,9 @@ typedef struct { int _cc; const char *title, *subtitle; } CcTitleArgs;
  * coord_trans(.x = "log10", .y = "sqrt", ...) (coord_transform() in
  * ggplot2 4.0) transforms positions after the statistics: breaks stay
  * those of the untransformed scale and straight lines bend.
+ * coord_polar(.theta = "x", .start = 0, .direction = 1): the theta
+ * position runs clockwise from 12 o'clock, the other is the radius; bars
+ * become wedges (a pie with .theta = "y" and geom_bar(.width = 1)).
  */
 typedef struct {
     double xlim[2], ylim[2];
@@ -711,6 +714,9 @@ typedef struct {
     int _cc;
     double ratio;   /* coord_fixed(): y units per x unit on screen (1) */
     const char *x, *y; /* coord_trans(): "identity", "log10", "sqrt", "reverse" */
+    const char *theta; /* coord_polar(): "x" (default) or "y" */
+    double start;      /* coord_polar(): offset of the start from 12 o'clock, radians */
+    double direction;  /* coord_polar(): 1 clockwise, -1 anticlockwise */
 } CcCoordArgs;
 #define CC_COORD_ARGS(...)                                                     \
     ((CcCoordArgs){ .xlim = { CC_NA, CC_NA }, .ylim = { CC_NA, CC_NA },        \
@@ -935,6 +941,7 @@ typedef struct {
     M(CcPlot *, coord_flip_, (CcCoordArgs a), CC_PLOT_SINK)                    \
     M(CcPlot *, coord_fixed_, (CcCoordArgs a), CC_PLOT_SINK)                   \
     M(CcPlot *, coord_trans_, (CcCoordArgs a), CC_PLOT_SINK)                   \
+    M(CcPlot *, coord_polar_, (CcCoordArgs a), CC_PLOT_SINK)                   \
     M(CcPlot *, guides_, (CcGuidesArgs a), CC_PLOT_SINK)                       \
     M(CcPlot *, theme_grey_, (CcThemeBaseArgs a), CC_PLOT_SINK)                \
     M(CcPlot *, theme_, (CcThemeArgs a), CC_PLOT_SINK)                         \
@@ -1109,6 +1116,7 @@ typedef CcPlot Plot;
 #define coord_equal(...) coord_fixed(__VA_ARGS__)
 #define coord_trans(...) coord_trans_(CC_COORD_ARGS(__VA_ARGS__))
 #define coord_transform(...) coord_trans(__VA_ARGS__)
+#define coord_polar(...) coord_polar_(CC_COORD_ARGS(.direction = 1, __VA_ARGS__))
 #define position_dodge(...) cc_position_dodge(__VA_ARGS__)
 #define position_dodge2(...) cc_position_dodge2(__VA_ARGS__)
 #define position_identity() cc_position_identity()

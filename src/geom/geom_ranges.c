@@ -36,7 +36,7 @@ static void seg(const cc_draw_ctx *c, double x0, double y0, double x1, double y1
                 const char *lt)
 {
     if (!isfinite(x0) || !isfinite(y0) || !isfinite(x1) || !isfinite(y1)) return;
-    if (!cc_coord_linear(c) && x0 != x1 && y0 != y1) { /* bends: munched */
+    if (c->polar || (!cc_coord_linear(c) && x0 != x1 && y0 != y1)) { /* bends: munched */
         cc_dline dl = { 0 };
         cc_dline_add(c, &dl, x0, y0);
         cc_dline_add(c, &dl, x1, y1);
@@ -92,7 +92,9 @@ static void draw_pointrange(const cc_draw_ctx *c, const cc_ldata *d, const cc_la
         if (!set(shape) || !set(size)) continue;
         double alpha = cc_geom_alpha(d, l, i);
         double fontsize = size * CC_PT + st * CC_STROKE / 2;
-        cc_geom_point_px(c, (int)shape, cc_map_x(c, x[i]), cc_map_y(c, y[i]), cc_pt_px(c, fontsize),
+        double px, py;
+        cc_map_xy(c, x[i], y[i], &px, &py);
+        cc_geom_point_px(c, (int)shape, px, py, cc_pt_px(c, fontsize),
                         cc_lwd_px(c, st * CC_STROKE / 2), cc_with_alpha(cc_geom_colour(d, l, i), alpha),
                         cc_with_alpha(cc_geom_fill(d, l, i), alpha));
     }
@@ -111,10 +113,8 @@ static void draw_crossbar(const cc_draw_ctx *c, const cc_ldata *d, const cc_laye
     cc_path_init(&p);
     for (int i = 0; i < d->n; i++) {
         if (!isfinite(xmin[i]) || !isfinite(xmax[i]) || !isfinite(ymin[i]) || !isfinite(ymax[i])) continue;
-        double x0 = cc_map_x(c, xmin[i]), x1 = cc_map_x(c, xmax[i]);
-        double y0 = cc_map_y(c, ymax[i]), y1 = cc_map_y(c, ymin[i]);
         cc_path_reset(&p);
-        cc_path_rect(&p, x0, y0, x1 - x0, y1 - y0);
+        cc_geom_rect_path(c, &p, xmin[i], xmax[i], ymin[i], ymax[i]);
         cc_rgba fill = cc_with_alpha(cc_geom_fill(d, l, i), cc_geom_alpha(d, l, i));
         cc_rgba col = cc_geom_colour(d, l, i);
         double lw = cc_lwd_px(c, cc_geom_linewidth(d, l, i) * CC_PT);
@@ -255,6 +255,20 @@ static void draw_rug(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer *l)
         double lw = cc_lwd_px(c, cc_geom_linewidth(d, l, i) * CC_PT);
         const char *lt = cc_geom_linetype(d, l, i);
         if (col.a <= 0 || lw <= 0) continue;
+        if (c->polar) { /* at the transformed position (GeomRug) */
+            if (!x || !y || !isfinite(x[i]) || !isfinite(y[i])) continue;
+            double px, py;
+            cc_map_xy(c, x[i], y[i], &px, &py);
+            const char *sd = sides;
+            for (; *sd; sd++) {
+                double xs[2] = { px, px }, ys[2] = { c->py1, c->py1 - lx };
+                if (*sd == 't') ys[0] = c->py0, ys[1] = c->py0 + lx;
+                if (*sd == 'l') xs[0] = c->px0, xs[1] = c->px0 + ly, ys[0] = ys[1] = py;
+                if (*sd == 'r') xs[0] = c->px1, xs[1] = c->px1 - ly, ys[0] = ys[1] = py;
+                if (strchr("btlr", *sd)) cc_draw_polyline(c->cv, xs, ys, 2, col, lw, lt, 0);
+            }
+            continue;
+        }
         if (x && isfinite(x[i])) {
             double px = cc_map_x(c, x[i]);
             if (strchr(sides, 'b')) {

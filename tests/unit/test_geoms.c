@@ -675,6 +675,51 @@ static void test_coord_trans(void)
     ccplot_clear_error();
 }
 
+static void test_coord_polar(void)
+{
+    ccplot_clear_error();
+    /* a pie: stacked bars of width 1 around theta = y */
+    DataFrame *pie = df_new()
+                         ->col_s("x", (const char *[]){ "1", "1", "1", "1" }, 4)
+                         ->col_s("part", (const char *[]){ "a", "b", "c", "d" }, 4)
+                         ->col_d("n", (double[]){ 10, 20, 30, 40 }, 4)
+                         ->$$;
+    golden_plot("coord_polar_pie",
+                ccplot(pie, aes("x", "n", .fill = "part"))
+                    ->geom_col(.width = 1)
+                    ->coord_polar(.theta = "y")
+                    ->render(480, 360));
+    df_free(pie);
+    /* bars become wedges; theta labels clipped to the panel */
+    golden_plot("coord_polar_bars",
+                ccplot(mpg, aes("class", .fill = "drv"))->geom_bar()->coord_polar()->render(480, 360));
+    /* munched line and ribbon; start and direction */
+    golden_plot("coord_polar_smooth",
+                ccplot(mtcars, aes("disp", "mpg"))
+                    ->geom_point()
+                    ->geom_smooth(.method = "lm")
+                    ->coord_polar(.start = 3.14159265358979323846 / 4, .direction = -1)
+                    ->render(480, 360));
+    /* reference lines: a circle and a spoke; facets */
+    golden_plot("coord_polar_facets",
+                ccplot(mtcars, aes("wt", "mpg"))
+                    ->geom_point()
+                    ->geom_hline(.yintercept = 20, .colour = "red")
+                    ->geom_vline(.xintercept = 3, .colour = "blue")
+                    ->facet_wrap("~ am")
+                    ->coord_polar()
+                    ->render(560, 320));
+    /* a straight data line is a spiral */
+    DataFrame *sp = df_new()->col_d("x", (double[]){ 1, 10 }, 2)->col_d("y", (double[]){ 1, 10 }, 2)->$$;
+    golden_plot("coord_polar_spiral",
+                ccplot(sp, aes("x", "y"))->geom_line()->geom_point()->coord_polar()->render(360, 360));
+    df_free(sp);
+    Image *bad = ccplot(mtcars, aes("wt", "mpg"))->geom_point()->coord_polar(.theta = "r")->render(100, 100);
+    CHECK(bad == NULL);
+    CHECK(strstr(ccplot_last_error(), "coord_polar(): theta must be \"x\" or \"y\"") != NULL);
+    ccplot_clear_error();
+}
+
 static void test_geom_reference_lines(void)
 {
     ccplot_clear_error();
@@ -1363,6 +1408,7 @@ TEST_MAIN(TEST_CASE(test_geom_point),
           TEST_CASE(test_coord_flip),
           TEST_CASE(test_coord_fixed),
           TEST_CASE(test_coord_trans),
+          TEST_CASE(test_coord_polar),
           TEST_CASE(test_geom_area),
           TEST_CASE(test_geom_histogram),
           TEST_CASE(test_geom_col_bar),

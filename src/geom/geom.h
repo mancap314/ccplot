@@ -27,6 +27,11 @@ typedef struct {
     /* coord_trans(): cc_trans of the frame's x and y, applied to data
      * before mapping (xr, yr are then in transformed units) */
     int tx, ty;
+    /* coord_polar(): 1 theta = x, 2 theta = y, with the start angle and
+     * direction. xr and yr are then the plot's x and y ranges, and `swap`
+     * marks a horizontal layer (its frame is the plot's (y, x)). */
+    int polar, swap;
+    double start, dir;
 } cc_draw_ctx;
 
 /* coord_trans() value: t(v) in the transformed units of `range`;
@@ -47,7 +52,26 @@ static inline double cc_map_y(const cc_draw_ctx *c, double v)
 }
 
 /* Straight data lines stay straight on screen? */
-static inline int cc_coord_linear(const cc_draw_ctx *c) { return !c->tx && !c->ty; }
+static inline int cc_coord_linear(const cc_draw_ctx *c) { return !c->tx && !c->ty && !c->polar; }
+
+/* coord_polar(): theta of a theta value (radians from 12 o'clock,
+ * clockwise; ggplot2's theta_rescale) and radius of an r value (0 to 0.4
+ * of the panel; r_rescale). Infinite values are squished onto the range. */
+double cc_polar_theta(const cc_draw_ctx *c, double v);
+double cc_polar_r(const cc_draw_ctx *c, double v);
+
+/* Device position of data point (u, v) in the geom's frame: polar, or
+ * cc_map_x / cc_map_y. */
+void cc_polar_map(const cc_draw_ctx *c, double u, double v, double *px, double *py);
+static inline void cc_map_xy(const cc_draw_ctx *c, double u, double v, double *px, double *py)
+{
+    if (c->polar) {
+        cc_polar_map(c, u, v, px, py);
+        return;
+    }
+    *px = cc_map_x(c, u);
+    *py = cc_map_y(c, v);
+}
 
 /*
  * A device polyline built from data points. In a non-linear coordinate
@@ -70,6 +94,10 @@ void cc_dline_close(const cc_draw_ctx *c, cc_dline *l);
 /* Appends the points to `p`: move_to the first, line_to the rest. */
 void cc_dline_to_path(const cc_dline *l, CcPath *p);
 void cc_dline_free(cc_dline *l);
+
+/* A data rectangle as a path: a device rectangle, or in coord_polar() a
+ * munched polygon (ggplot2's rect_to_poly()), a wedge or ring sector. */
+void cc_geom_rect_path(const cc_draw_ctx *c, CcPath *p, double xmin, double xmax, double ymin, double ymax);
 
 /* A point glyph at device (x, y) in the geom's frame, kept upright in a
  * flipped layer (the frame's reflection is undone around the point). */

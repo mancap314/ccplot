@@ -204,6 +204,7 @@ static CcPlot *impl_coord_cartesian_(CcCoordArgs a);
 static CcPlot *impl_coord_flip_(CcCoordArgs a);
 static CcPlot *impl_coord_fixed_(CcCoordArgs a);
 static CcPlot *impl_coord_trans_(CcCoordArgs a);
+static CcPlot *impl_coord_polar_(CcCoordArgs a);
 static CcPlot *impl_guides_(CcGuidesArgs a);
 static CcPlot *impl_theme_grey_(CcThemeBaseArgs a);
 static CcPlot *impl_theme_(CcThemeArgs a);
@@ -1018,6 +1019,7 @@ static CcPlot *impl_coord_cartesian_(CcCoordArgs a)
     d->flip = 0; /* a new coordinate system replaces the previous one */
     d->ratio = 0;
     d->ctrans[0] = d->ctrans[1] = CC_TRANS_IDENTITY;
+    d->polar = 0;
     return p;
 }
 
@@ -1049,6 +1051,26 @@ static CcPlot *impl_coord_trans_(CcCoordArgs a)
         }
         p->impl_->ctrans[k] = t;
     }
+    return p;
+}
+
+/* coord_polar(theta, start, direction) */
+static CcPlot *impl_coord_polar_(CcCoordArgs a)
+{
+    CcPlot *p = impl_coord_cartesian_(a);
+    if (p == &plot_sink || cc_obj_failed(&p->obj)) return p;
+    int theta = !a.theta || !strcmp(a.theta, "x") ? 1 : !strcmp(a.theta, "y") ? 2 : 0;
+    if (!theta) {
+        cc_obj_fail(&p->obj, "coord_polar(): theta must be \"x\" or \"y\", not \"%s\"", a.theta);
+        return p;
+    }
+    if (!isfinite(a.start) || !isfinite(a.direction)) {
+        cc_obj_fail(&p->obj, "coord_polar(): start and direction must be finite numbers");
+        return p;
+    }
+    p->impl_->polar = theta;
+    p->impl_->polar_start = a.start;
+    p->impl_->polar_dir = a.direction < 0 ? -1 : a.direction > 0 ? 1 : 0; /* sign() */
     return p;
 }
 

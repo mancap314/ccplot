@@ -139,6 +139,22 @@ static void expand_range4(double lo, double hi, const double mult[2], const doub
     out[1] = z[1];
 }
 
+void cc_scale_view_range_polar(const cc_scale *s, double disc_add, double out[2])
+{
+    /* default_expansion(scale, c(0, disc_add), c(0, 0)): the scale's own
+     * expansion wins; continuous values widen a discrete range unexpanded */
+    const cc_scale_opts *o = s->opts && s->opts->has_expand ? s->opts : NULL;
+    double lo = 0, hi = 1;
+    if (s->kind == CC_SCALE_DISC && s->nlevels > 0) lo = 1, hi = s->nlevels;
+    else if (s->has_range) lo = s->range[0], hi = s->range[1];
+    if (o) expand_range4(lo, hi, o->mult, o->add, out);
+    else expand_range(lo, hi, 0, s->kind == CC_SCALE_DISC ? disc_add : 0, out);
+    if (s->kind == CC_SCALE_DISC && s->nlevels > 0 && s->has_range) {
+        if (s->range[0] < out[0]) out[0] = s->range[0];
+        if (s->range[1] > out[1]) out[1] = s->range[1];
+    }
+}
+
 void cc_scale_view_range(const cc_scale *s, const double coord_lim[2], int expand, double out[2])
 {
     int has_coord = coord_lim && coord_lim[0] == coord_lim[0] && coord_lim[1] == coord_lim[1];

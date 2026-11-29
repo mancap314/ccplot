@@ -186,6 +186,7 @@ static void draw_step(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer *l
     int mid = strcmp(dir, "mid") == 0, vh = strcmp(dir, "vh") == 0;
     step_rec *r = malloc((size_t)d->n * sizeof *r);
     double *px = malloc((size_t)d->n * 2 * sizeof *px), *py = malloc((size_t)d->n * 2 * sizeof *py);
+    cc_dline dl = { 0 };
     if (!r || !px || !py) goto done;
     for (int g = 0; g < d->ngroups; g++) {
         int n = 0;
@@ -194,12 +195,12 @@ static void draw_step(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer *l
         if (n < 2) continue; /* stairstep() drops single rows */
         qsort(r, (size_t)n, sizeof *r, cmp_step);
         int m = 0;
-#define X_(k) cc_map_x(c, x[r[k].row])
-#define Y_(k) cc_map_y(c, y[r[k].row])
+#define X_(k) x[r[k].row] /* data units, mapped below */
+#define Y_(k) y[r[k].row]
         if (mid) { /* x: first, midpoints (each twice), last; y: each twice */
             px[m] = X_(0), py[m] = Y_(0), m++;
             for (int k = 0; k + 1 < n; k++) {
-                double xm = cc_map_x(c, x[r[k].row] + (x[r[k + 1].row] - x[r[k].row]) / 2);
+                double xm = x[r[k].row] + (x[r[k + 1].row] - x[r[k].row]) / 2;
                 px[m] = xm, py[m] = Y_(k), m++;
                 px[m] = xm, py[m] = Y_(k + 1), m++;
             }
@@ -217,14 +218,17 @@ static void draw_step(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer *l
 #undef X_
 #undef Y_
         int r0 = r[0].row;
+        cc_dline_reset(&dl);
+        for (int k = 0; k < m; k++) cc_dline_add(c, &dl, px[k], py[k]);
         cc_rgba col = cc_with_alpha(cc_geom_colour(d, l, r0), cc_geom_alpha(d, l, r0));
-        cc_draw_polyline(c->cv, px, py, m, col, cc_lwd_px(c, cc_geom_linewidth(d, l, r0) * CC_PT),
+        cc_draw_polyline(c->cv, dl.x, dl.y, dl.n, col, cc_lwd_px(c, cc_geom_linewidth(d, l, r0) * CC_PT),
                          cc_geom_linetype(d, l, r0), 0);
     }
 done:
     free(r);
     free(px);
     free(py);
+    cc_dline_free(&dl);
 }
 
 const cc_geom CC_GEOM_STEP = {

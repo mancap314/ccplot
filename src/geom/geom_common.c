@@ -104,6 +104,79 @@ double cc_coord_value(int trans, double v, const double range[2])
     return t;
 }
 
+#define CC_TWO_PI 6.28318530717958647692
+
+/* the theta and r ranges of the plot */
+static const double *polar_trange(const cc_draw_ctx *c) { return c->polar == 1 ? c->xr : c->yr; }
+static const double *polar_rrange(const cc_draw_ctx *c) { return c->polar == 1 ? c->yr : c->xr; }
+
+/* scales::rescale(): a zero-width `from` maps to the middle of `to` */
+static double rescale(double v, double t0, double t1, const double from[2])
+{
+    if (v != v) return NAN;
+    if (fabs(from[1] - from[0]) < 1e-10 * fmax(1.0, fabs(from[0]))) return (t0 + t1) / 2;
+    return t0 + (v - from[0]) / (from[1] - from[0]) * (t1 - t0);
+}
+
+static double squish(double v, const double r[2])
+{
+    return isinf(v) ? (v < 0 ? r[0] : r[1]) : v;
+}
+
+double cc_polar_theta(const cc_draw_ctx *c, double v)
+{
+    double t = rescale(squish(v, polar_trange(c)), c->start, c->start + CC_TWO_PI, polar_trange(c));
+    t = fmod(t, CC_TWO_PI); /* R's %%: in [0, 2 pi) */
+    if (t < 0) t += CC_TWO_PI;
+    return t * c->dir;
+}
+
+double cc_polar_r(const cc_draw_ctx *c, double v)
+{
+    return rescale(squish(v, polar_rrange(c)), 0, 0.4, polar_rrange(c));
+}
+
+void cc_polar_map(const cc_draw_ctx *c, double u, double v, double *px, double *py)
+{
+    double x = c->swap ? v : u, y = c->swap ? u : v;
+    double th = cc_polar_theta(c, c->polar == 1 ? x : y), r = cc_polar_r(c, c->polar == 1 ? y : x);
+    *px = c->px0 + (r * sin(th) + 0.5) * (c->px1 - c->px0);
+    *py = c->py1 - (r * cos(th) + 0.5) * (c->py1 - c->py0);
+}
+
+/* ggplot2's spiral_arc_length() */
+static double spiral_arc(double a, double t1, double t2)
+{
+    return 0.5 * a * ((t1 * sqrt(1 + t1 * t1) + asinh(t1)) - (t2 * sqrt(1 + t2 * t2) + asinh(t2)));
+}
+
+/* CoordPolar$distance() of one segment: the arc length of the spiral
+ * through the end points in (theta, r^0.75), over that of a full turn. */
+static double polar_dist(const cc_draw_ctx *c, double x0, double y0, double x1, double y1)
+{
+    if (c->swap) {
+        double t = x0;
+        x0 = y0, y0 = t;
+        t = x1, x1 = y1, y1 = t;
+    }
+    const double *tr = polar_trange(c), *rr = polar_rrange(c);
+    double ta = c->polar == 1 ? x0 : y0, tb = c->polar == 1 ? x1 : y1;
+    double ra = c->polar == 1 ? y0 : x0, rb = c->polar == 1 ? y1 : x1;
+    double r1 = pow(rescale(ra, 0, 1, rr), 0.75), r2 = pow(rescale(rb, 0, 1, rr), 0.75);
+    double t1 = rescale(ta, c->start, c->start + CC_TWO_PI, tr) * c->dir;
+    double t2 = rescale(tb, c->start, c->start + CC_TWO_PI, tr) * c->dir;
+    double slope = (r2 - r1) / (t2 - t1), dist = NAN;
+    if (slope == slope && slope != 0 && !isinf(slope)) {
+        double tint = t2 - r2 / slope;
+        dist = spiral_arc(slope, t1 - tint, t2 - tint);
+    } else if (slope == 0) {
+        dist = r1 * (t2 - t1);
+    } else if (isinf(slope)) {
+        dist = r1 - r2;
+    }
+    return fabs(dist / spiral_arc(1 / CC_TWO_PI, 0, CC_TWO_PI));
+}
+
 void cc_dline_reset(cc_dline *l)
 {
     l->n = 0;
@@ -124,27 +197,41 @@ static void dline_push(const cc_draw_ctx *c, cc_dline *l, double x, double y)
         }
         l->cap = cap;
     }
-    l->x[l->n] = x == x ? cc_map_x(c, x) : NAN;
-    l->y[l->n] = y == y ? cc_map_y(c, y) : NAN;
+    if (c->polar) {
+        cc_map_xy(c, x, y, &l->x[l->n], &l->y[l->n]);
+    } else {
+        l->x[l->n] = x == x ? cc_map_x(c, x) : NAN;
+        l->y[l->n] = y == y ? cc_map_y(c, y) : NAN;
+    }
     l->n++;
 }
 
 void cc_dline_add(const cc_draw_ctx *c, cc_dline *l, double x, double y)
 {
+    if (c->polar) { /* coord_munch(): infinite values become the range ends */
+        const double *fx = c->swap ? c->yr : c->xr, *fy = c->swap ? c->xr : c->yr;
+        x = squish(x, fx), y = squish(y, fy);
+    }
     int ok = isfinite(x) && isfinite(y);
-    if (!cc_coord_linear(c) && l->has_last && ok && x != l->lx && y != l->ly) {
-        /* coord_munch(): floor(dist / 0.01) pieces (at least one), the
-         * distance in transformed units over the panel diagonal. Segments
-         * along an axis stay straight, so only oblique ones are cut. */
-        double tx0 = c->tx ? cc_trans_apply((cc_trans)c->tx, l->lx) : l->lx;
-        double tx1 = c->tx ? cc_trans_apply((cc_trans)c->tx, x) : x;
-        double ty0 = c->ty ? cc_trans_apply((cc_trans)c->ty, l->ly) : l->ly;
-        double ty1 = c->ty ? cc_trans_apply((cc_trans)c->ty, y) : y;
-        double diag = hypot(c->xr[1] - c->xr[0], c->yr[1] - c->yr[0]);
-        double dist = hypot(tx1 - tx0, ty1 - ty0) / diag;
+    int bends = c->polar ? 1 : x != l->lx && y != l->ly; /* coord_trans(): oblique only */
+    if (!cc_coord_linear(c) && l->has_last && ok && bends) {
+        /* coord_munch(): floor(dist / 0.01) pieces (1 to 10000). For
+         * coord_trans() the distance is in transformed units over the
+         * panel diagonal; segments along an axis stay straight there. */
+        double dist;
+        if (c->polar) {
+            dist = polar_dist(c, l->lx, l->ly, x, y);
+        } else {
+            double tx0 = c->tx ? cc_trans_apply((cc_trans)c->tx, l->lx) : l->lx;
+            double tx1 = c->tx ? cc_trans_apply((cc_trans)c->tx, x) : x;
+            double ty0 = c->ty ? cc_trans_apply((cc_trans)c->ty, l->ly) : l->ly;
+            double ty1 = c->ty ? cc_trans_apply((cc_trans)c->ty, y) : y;
+            double diag = hypot(c->xr[1] - c->xr[0], c->yr[1] - c->yr[0]);
+            dist = hypot(tx1 - tx0, ty1 - ty0) / diag;
+        }
         double extra = floor(dist / 0.01);
         if (!(extra >= 1)) extra = 1; /* NaN too */
-        if (extra > 100000) extra = 100000;
+        if (extra > 10000) extra = 10000;
         int k = (int)extra;
         for (int j = 1; j < k; j++) {
             double t = (double)j / k;
@@ -176,6 +263,25 @@ void cc_dline_free(cc_dline *l)
     free(l->y);
     l->x = l->y = NULL;
     l->n = l->cap = 0;
+}
+
+void cc_geom_rect_path(const cc_draw_ctx *c, CcPath *p, double xmin, double xmax, double ymin, double ymax)
+{
+    if (!c->polar) {
+        double x0 = cc_map_x(c, xmin), x1 = cc_map_x(c, xmax);
+        double y0 = cc_map_y(c, ymax), y1 = cc_map_y(c, ymin);
+        cc_path_rect(p, x0, y0, x1 - x0, y1 - y0);
+        return;
+    }
+    cc_dline dl = { 0 };
+    cc_dline_add(c, &dl, xmin, ymax);
+    cc_dline_add(c, &dl, xmax, ymax);
+    cc_dline_add(c, &dl, xmax, ymin);
+    cc_dline_add(c, &dl, xmin, ymin);
+    cc_dline_close(c, &dl);
+    cc_dline_to_path(&dl, p);
+    cc_path_close(p);
+    cc_dline_free(&dl);
 }
 
 void cc_draw_polyline(CcCanvas *cv, const double *x, const double *y, int n, cc_rgba col,

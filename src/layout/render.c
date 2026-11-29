@@ -4,6 +4,7 @@
 #include "grammar/build.h"
 #include "layout/gtable.h"
 #include "layout/legend.h"
+#include "raster/stroke.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -201,6 +202,91 @@ static void draw_grid(const cc_draw_ctx *c, const resolved_theme *r, const cc_br
     }
 }
 
+/* A polyline in a line element's style. */
+static void draw_line_el_poly(CcCanvas *cv, const cc_line_el *el, double lw, const double *x, const double *y,
+                              int n)
+{
+    if (el->blank || el->colour.a <= 0) return;
+    cc_stroke_style st = cc_stroke_style_default(el->linewidth * lw);
+    st.cap = el->lineend == 1 ? CC_CAP_ROUND : el->lineend == 2 ? CC_CAP_SQUARE : CC_CAP_BUTT;
+    if (cc_stroke_set_linetype(&st, el->linetype) == 1) return;
+    CcPath p;
+    cc_path_init(&p);
+    for (int i = 0; i < n; i++) {
+        if (i == 0) cc_path_move_to(&p, x[i], y[i]);
+        else cc_path_line_to(&p, x[i], y[i]);
+    }
+    cc_canvas_stroke_path(cv, &p, &st, el->colour);
+    cc_path_free(&p);
+}
+
+/* CoordPolar$render_bg(): spokes at the theta breaks (major, then minor)
+ * from the centre to radius 0.45, circles at the r breaks and at 0.45. */
+static void draw_polar_grid(const cc_draw_ctx *c, const resolved_theme *r, const cc_breaks *tb,
+                            const cc_breaks *rb, double lw)
+{
+    int tx = c->polar == 1;
+    const cc_line_el *maj_t = tx ? &r->grid_major_x : &r->grid_major_y;
+    const cc_line_el *min_t = tx ? &r->grid_minor_x : &r->grid_minor_y;
+    const cc_line_el *maj_r = tx ? &r->grid_major_y : &r->grid_major_x;
+    double w = c->px1 - c->px0, h = c->py1 - c->py0, cx = c->px0 + 0.5 * w, cy = c->py1 - 0.5 * h;
+    for (int i = 0; i < tb->n; i++) {
+        double th = cc_polar_theta(c, tb->pos[i]);
+        cc_draw_line_el(c->cv, maj_t, lw, cx, cy, cx + 0.45 * sin(th) * w, cy - 0.45 * cos(th) * h);
+    }
+    for (int i = 0; i < tb->nminor; i++) {
+        double th = cc_polar_theta(c, tb->minor[i]);
+        cc_draw_line_el(c->cv, min_t, lw, cx, cy, cx + 0.45 * sin(th) * w, cy - 0.45 * cos(th) * h);
+    }
+    enum { NFINE = 100 };
+    double xs[NFINE], ys[NFINE];
+    for (int i = 0; i <= rb->n; i++) {
+        double rr = i < rb->n ? cc_polar_r(c, rb->pos[i]) : 0.45;
+        if (!(rr == rr)) continue;
+        for (int k = 0; k < NFINE; k++) {
+            double th = 2 * 3.14159265358979323846 * k / (NFINE - 1);
+            xs[k] = cx + rr * sin(th) * w;
+            ys[k] = cy - rr * cos(th) * h;
+        }
+        draw_line_el_poly(c->cv, maj_r, lw, xs, ys, NFINE);
+    }
+}
+
+/* CoordPolar$render_fg(): theta labels (axis.text.x) centred at radius
+ * 0.45; when the first and last break meet, one "first/last" label. */
+static void draw_polar_labels(const cc_draw_ctx *c, const resolved_theme *r, const cc_breaks *tb, double pt)
+{
+    const cc_text_el *el = &r->axis_text_x;
+    if (el->blank || tb->n == 0) return;
+    double th[CC_MAX_BREAKS];
+    char lab[CC_MAX_BREAKS][2 * CC_LABEL_MAX + 2];
+    int n = 0;
+    for (int i = 0; i < tb->n; i++) {
+        double t = cc_polar_theta(c, tb->pos[i]);
+        if (!(t == t)) continue;
+        th[n] = t;
+        snprintf(lab[n], sizeof lab[n], "%s", tb->label[i]);
+        n++;
+    }
+    int first = 0;
+    if (n > 0) {
+        double apart = fmod(th[n - 1] - th[0], 2 * 3.14159265358979323846);
+        if (apart < 0) apart += 2 * 3.14159265358979323846;
+        if (apart < 0.05) {
+            char both[2 * CC_LABEL_MAX + 2];
+            snprintf(both, sizeof both, "%.*s/%.*s", CC_LABEL_MAX, lab[0], CC_LABEL_MAX, lab[n - 1]);
+            memcpy(lab[n - 1], both, sizeof both);
+            first = 1;
+        }
+    }
+    double w = c->px1 - c->px0, h = c->py1 - c->py0;
+    for (int i = first; i < n; i++) {
+        double x = c->px0 + (0.45 * sin(th[i]) + 0.5) * w, y = c->py1 - (0.45 * cos(th[i]) + 0.5) * h;
+        cc_canvas_text(c->cv, c->fs, el->face, el->size * pt, el->lineheight, lab[i], x, y, 0.5, 0.5, el->angle,
+                       el->colour);
+    }
+}
+
 /* One strip: background and label (strip.text.x on top, .y on the right). */
 static void draw_strip(CcCanvas *cv, cc_fontset *fs, const cc_rect_el *bg, const cc_text_el *el,
                        const char *label, double pt, double lw, cc_box box)
@@ -265,7 +351,8 @@ CcImage *cc_plot_render(const cc_plot_impl *p, int width, int height, double dpi
     /* a scale's name wins over labs(), which wins over the mapping */
     const char *xt = p->scale_name[0] ? p->scale_name[0] : p->aes_label[CC_A_X] ? p->aes_label[CC_A_X] : b.title[CC_A_X];
     const char *yt = p->scale_name[1] ? p->scale_name[1] : p->aes_label[CC_A_Y] ? p->aes_label[CC_A_Y] : b.title[CC_A_Y];
-    if (flip) { /* titles of the bottom (xt) and left (yt) axes */
+    int polar = p->polar;
+    if (flip || polar == 2) { /* titles of the bottom (xt) and left (yt) axes */
         const char *t = xt;
         xt = yt, yt = t;
     }
@@ -304,6 +391,18 @@ CcImage *cc_plot_render(const cc_plot_impl *p, int width, int height, double dpi
     for (int q = 0; q < np; q++) {
         panel_axes(p, &b, q, &ax[q], &ay[q]);
         int rr = fl->row[q], cc = fl->col[q];
+        if (polar) {
+            /* the r axis on the left; an empty axis below (a tick length and
+             * an empty label: its margins and descent) */
+            const cc_breaks *rbq = polar == 1 ? &b.yb[b.yslot[q]] : &b.xb[b.xslot[q]];
+            if (ay[q]) col_yaxis[cc] = fmax(col_yaxis[cc], y_axis_width(fs, &r, rbq, pt, 1));
+            const cc_text_el *te = &r.axis_text_x;
+            double eh = te->blank ? 0
+                                  : cc_text_g_descent(fs, te->face, te->size * pt) +
+                                        (te->margin[0] + te->margin[2]) * pt;
+            if (ax[q]) row_xaxis[rr] = fmax(row_xaxis[rr], (r.ticks_x.blank ? 0 : r.tick_len * pt) + eh);
+            continue;
+        }
         if (ay[q]) col_yaxis[cc] = fmax(col_yaxis[cc], y_axis_width(fs, &r, vb[q], pt, ndy));
         if (ax[q]) row_xaxis[rr] = fmax(row_xaxis[rr], x_axis_height(fs, &r, hb[q], pt, ndx));
     }
@@ -356,7 +455,8 @@ CcImage *cc_plot_render(const cc_plot_impl *p, int width, int height, double dpi
         double xs = b.xr[0][1] - b.xr[0][0], ys = b.yr[0][1] - b.yr[0][0];
         if (xs > 0 && ys > 0) g.respect = p->ratio * ys / xs;
     }
-    if (p->ctrans[0] || p->ctrans[1])
+    if (polar) g.respect = 1; /* CoordPolar$aspect(): square panels */
+    if (p->ctrans[0] || p->ctrans[1] || polar)
         for (int i = 0; i < p->nlayers; i++)
             if (p->layers[i].geom == &CC_GEOM_RASTER) {
                 snprintf(err, errsz, "geom_raster() only works with coord_cartesian()");
@@ -394,6 +494,37 @@ CcImage *cc_plot_render(const cc_plot_impl *p, int width, int height, double dpi
         int tpy = b.ys[sy].kind != CC_SCALE_DISC ? p->ctrans[1] : 0;
         ctx.tx = flip ? tpy : tpx, ctx.ty = flip ? tpx : tpy;
         cc_draw_rect_el(cv, &r.panel_bg, lw, panel);
+        if (polar) {
+            const cc_breaks *tbq = polar == 1 ? &b.xb[sx] : &b.yb[sy], *rbq = polar == 1 ? &b.yb[sy] : &b.xb[sx];
+            ctx.polar = polar, ctx.start = p->polar_start, ctx.dir = p->polar_dir;
+            draw_polar_grid(&ctx, &r, tbq, rbq, lw);
+            cc_canvas_save(cv);
+            cc_canvas_clip_rect(cv, panel.x0, panel.y0, panel.x1, panel.y1);
+            for (int i = 0; i < p->nlayers; i++) {
+                cc_draw_ctx f = ctx;
+                f.swap = b.flipped[i]; /* a horizontal layer: frame (y, x) */
+                p->layers[i].geom->draw(&f, cc_built_ld(&b, i, q), &p->layers[i]);
+            }
+            draw_polar_labels(&ctx, &r, tbq, pt);
+            cc_canvas_restore(cv);
+            cc_rect_el border = r.panel_border;
+            border.fill.a = 0;
+            cc_draw_rect_el(cv, &border, lw, panel);
+            if (ax[q]) cc_draw_line_el(cv, &r.axis_line_x, lw, panel.x0, panel.y1, panel.x1, panel.y1);
+            if (ay[q]) {
+                /* r breaks from the centre up: npc 0.5 + r_rescale() */
+                const double *rg = polar == 1 ? b.yr[sy] : b.xr[sx];
+                cc_draw_ctx a = ctx;
+                a.polar = 0;
+                double span = rg[1] - rg[0];
+                if (!(span > 0)) span = 1;
+                a.yr[0] = rg[0] - 1.25 * span, a.yr[1] = rg[0] + 1.25 * span;
+                cc_draw_line_el(cv, &r.axis_line_y, lw, panel.x0, panel.y0, panel.x0, panel.y1);
+                draw_y_axis(&a, &r, rbq, cc_gt_cell(&g, r_panel[rr], c_yaxis[cc], r_panel[rr], c_yaxis[cc]), pt,
+                            lw, 1, 0);
+            }
+            goto strips;
+        }
         draw_grid(&ctx, &r, hb[q], vb[q], lw);
         cc_canvas_save(cv);
         cc_canvas_clip_rect(cv, panel.x0, panel.y0, panel.x1, panel.y1);
@@ -431,7 +562,7 @@ CcImage *cc_plot_render(const cc_plot_impl *p, int width, int height, double dpi
             draw_y_axis(&ctx, &r, vb[q], cc_gt_cell(&g, r_panel[rr], c_yaxis[cc], r_panel[rr], c_yaxis[cc]),
                         pt, lw, ndy, gy->set_ && gy->check_overlap);
         }
-        /* strips */
+    strips:
         if (wrap && fl->nlabels > 0) {
             cc_box sb = cc_gt_cell(&g, r_strip[rr], c_panel[cc], r_strip[rr], c_panel[cc]);
             for (int k = 0; k < fl->nlabels; k++) {

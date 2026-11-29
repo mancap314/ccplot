@@ -63,7 +63,8 @@ static void draw_text(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer *l
         double size = cc_geom_size(d, l, i);
         if (!(size > 0)) continue;
         cc_rgba col = cc_with_alpha(cc_geom_colour(d, l, i), cc_geom_alpha(d, l, i));
-        double ax = cc_map_x(c, x[i]), ay = cc_map_y(c, y[i]);
+        double ax, ay;
+        cc_map_xy(c, x[i], y[i], &ax, &ay);
         cc_geom_upright_begin(c, ax, ay);
         cc_canvas_text(c->cv, c->fs, face, cc_pt_px(c, size * CC_PT), lineheight, s, ax, ay, hjust, vjust, angle, col);
         cc_geom_upright_end(c);
@@ -181,7 +182,9 @@ static void draw_label(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer *
         /* ggplot2 >= 3.5: alpha applies to the fill only */
         st.text = st.line = cc_geom_colour(d, l, i);
         st.fill = cc_with_alpha(cc_geom_fill(d, l, i), cc_geom_alpha(d, l, i));
-        draw_label_box(c, &st, s, cc_map_x(c, x[i]), cc_map_y(c, y[i]));
+        double ax, ay;
+        cc_map_xy(c, x[i], y[i], &ax, &ay);
+        draw_label_box(c, &st, s, ax, ay);
     }
 }
 

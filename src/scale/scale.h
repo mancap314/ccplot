@@ -55,6 +55,8 @@ typedef struct {
      * begin, end and alpha */
     int viridis;
     double vbegin, vend, valpha;
+    /* label formatter (kind_ 0: default); its strings are owned copies */
+    CcLabelFn label_fn;
 } cc_scale_opts;
 
 typedef enum {

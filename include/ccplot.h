@@ -474,6 +474,38 @@ typedef struct {
     ((CcStrings){ (const char *const[]){ __VA_ARGS__ },                        \
                   (int)(sizeof((const char *[]){ __VA_ARGS__ }) / sizeof(const char *)) })
 
+/*
+ * Label formatters (the scales package's label_*() functions), for the
+ * .label_fn of continuous scales:
+ *   ->scale_y_continuous(.label_fn = label_percent(.accuracy = 1))
+ *   ->scale_x_continuous(.label_fn = label_dollar())
+ * .accuracy: round to this (CC_NA: from the breaks), .scale: multiply first,
+ * .prefix / .suffix, .big_mark (thousands), .decimal_mark; label_scientific
+ * takes .digits. label_dollar shows cents only for fractional values below
+ * .largest_with_cents.
+ */
+enum { CC_LABEL_DEFAULT = 0, CC_LABEL_NUMBER, CC_LABEL_COMMA, CC_LABEL_PERCENT, CC_LABEL_DOLLAR, CC_LABEL_SCIENTIFIC };
+typedef struct {
+    int kind_;
+    double accuracy, scale;
+    const char *prefix, *suffix, *big_mark, *decimal_mark;
+    int digits;
+    double largest_with_cents;
+} CcLabelFn;
+
+#define cc_label_number(...)                                                   \
+    ((CcLabelFn){ .kind_ = CC_LABEL_NUMBER, .accuracy = CC_NA, .scale = 1, .big_mark = " ", __VA_ARGS__ })
+#define cc_label_comma(...)                                                    \
+    ((CcLabelFn){ .kind_ = CC_LABEL_COMMA, .accuracy = CC_NA, .scale = 1, .big_mark = ",", __VA_ARGS__ })
+#define cc_label_percent(...)                                                  \
+    ((CcLabelFn){ .kind_ = CC_LABEL_PERCENT, .accuracy = CC_NA, .scale = 100, .suffix = "%",  \
+                  .big_mark = " ", __VA_ARGS__ })
+#define cc_label_dollar(...)                                                   \
+    ((CcLabelFn){ .kind_ = CC_LABEL_DOLLAR, .accuracy = CC_NA, .scale = 1, .prefix = "$",     \
+                  .big_mark = ",", .largest_with_cents = 1e5, __VA_ARGS__ })
+#define cc_label_scientific(...)                                               \
+    ((CcLabelFn){ .kind_ = CC_LABEL_SCIENTIFIC, .scale = 1, .digits = 3, __VA_ARGS__ })
+
 /* breaks = NULL / labels = NULL: none at all. */
 #define CC_NO_BREAKS ((CcDoubles){ NULL, -1 })
 #define CC_NO_LABELS ((CcStrings){ NULL, -1 })
@@ -494,6 +526,7 @@ typedef struct {
     CcDoubles breaks;       /* data units; CC_NO_BREAKS for none */
     CcStrings labels;       /* one per break; CC_NO_LABELS for none */
     CcExpansion expand;     /* default: expansion(mult = 0.05) */
+    CcLabelFn label_fn;     /* label formatter (default: plain numbers) */
 } CcScaleContinuousArgs;
 
 #define CC_SCALE_CONTINUOUS_ARGS(...)                                          \
@@ -540,6 +573,7 @@ typedef struct {
     CcStrings labels;
     const char *na_value;
     const char *guide;
+    CcLabelFn label_fn;     /* label formatter (default: plain numbers) */
 } CcScaleGradientArgs;
 
 #define CC_SCALE_GRADIENT_ARGS(...)                                            \
@@ -577,6 +611,7 @@ typedef struct {
     CcStrings labels;
     const char *na_value;
     const char *guide;
+    CcLabelFn label_fn;     /* label formatter (default: plain numbers) */
 } CcScaleDistillerArgs;
 
 #define CC_SCALE_DISTILLER_ARGS(...)                                           \
@@ -613,6 +648,7 @@ typedef struct {
     CcStrings labels;
     const char *na_value;
     const char *guide;
+    CcLabelFn label_fn;     /* label formatter (default: plain numbers) */
 } CcScaleViridisCArgs;
 
 #define CC_SCALE_VIRIDIS_D_ARGS(...)                                           \
@@ -969,6 +1005,11 @@ typedef CcPlot Plot;
 #define scale_x_discrete(...) scale_x_discrete_(CC_ARGS(CcScaleDiscreteArgs, __VA_ARGS__))
 #define scale_y_discrete(...) scale_y_discrete_(CC_ARGS(CcScaleDiscreteArgs, __VA_ARGS__))
 #define expansion(...) cc_expansion(__VA_ARGS__)
+#define label_number(...) cc_label_number(__VA_ARGS__)
+#define label_comma(...) cc_label_comma(__VA_ARGS__)
+#define label_percent(...) cc_label_percent(__VA_ARGS__)
+#define label_dollar(...) cc_label_dollar(__VA_ARGS__)
+#define label_scientific(...) cc_label_scientific(__VA_ARGS__)
 #define scale_colour_viridis_d(...) scale_colour_viridis_d_(CC_SCALE_VIRIDIS_D_ARGS(__VA_ARGS__))
 #define scale_fill_viridis_d(...) scale_fill_viridis_d_(CC_SCALE_VIRIDIS_D_ARGS(__VA_ARGS__))
 #define scale_colour_viridis_c(...) scale_colour_viridis_c_(CC_SCALE_VIRIDIS_C_ARGS(__VA_ARGS__))

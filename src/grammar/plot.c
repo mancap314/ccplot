@@ -506,6 +506,20 @@ static int set_scale_name(cc_plot_impl *d, int axis, const char *name)
     return 0;
 }
 
+/* An owned copy of a label formatter. 0, or -1 out of memory. */
+static int own_label_fn(cc_scale_opts *o, CcLabelFn f)
+{
+    o->label_fn = f;
+    o->label_fn.prefix = o->label_fn.suffix = o->label_fn.big_mark = o->label_fn.decimal_mark = NULL;
+    if (!f.kind_) return 0;
+    return (f.prefix && !(o->label_fn.prefix = dupstr(f.prefix))) ||
+                   (f.suffix && !(o->label_fn.suffix = dupstr(f.suffix))) ||
+                   (f.big_mark && !(o->label_fn.big_mark = dupstr(f.big_mark))) ||
+                   (f.decimal_mark && !(o->label_fn.decimal_mark = dupstr(f.decimal_mark)))
+               ? -1
+               : 0;
+}
+
 static void set_expansion(cc_scale_opts *o, CcExpansion e)
 {
     if (!e.set_) return;
@@ -543,7 +557,7 @@ static CcPlot *set_position_scale(int axis, CcScaleContinuousArgs a, const char 
         memcpy(o.breaks, a.breaks.v, (size_t)a.breaks.n * sizeof *o.breaks);
         o.nbreaks = a.breaks.n;
     }
-    if (dup_strings(a.labels, &o.labels, &o.nlabels)) goto oom;
+    if (dup_strings(a.labels, &o.labels, &o.nlabels) || own_label_fn(&o, a.label_fn)) goto oom;
     set_expansion(&o, a.expand);
     if (set_scale_name(d, axis, a.name)) goto oom;
     cc_scale_opts_free(&d->pos[axis]);
@@ -712,7 +726,7 @@ static CcPlot *set_gradient_scale(int k, int variant, CcScaleGradientArgs a, con
         memcpy(o.breaks, a.breaks.v, (size_t)a.breaks.n * sizeof *o.breaks);
         o.nbreaks = a.breaks.n;
     }
-    if (dup_strings(a.labels, &o.labels, &o.nlabels)) goto oom;
+    if (dup_strings(a.labels, &o.labels, &o.nlabels) || own_label_fn(&o, a.label_fn)) goto oom;
     if ((a.na_value && !(o.na_value = dupstr(a.na_value))) || (a.name && !(o.name = dupstr(a.name)))) goto oom;
     cc_scale_opts_free(&p->impl_->np[k]);
     p->impl_->np[k] = o;
@@ -790,7 +804,7 @@ static CcPlot *set_distiller_scale(int k, int binned, CcScaleDistillerArgs a, co
     memset(&g, 0, sizeof g);
     g.name = a.name, g.colours = (CcStrings){ cols, 7 }, g.values = binned ? (CcDoubles){ NULL, 0 } : a.values;
     g.limits[0] = a.limits[0], g.limits[1] = a.limits[1];
-    g.breaks = a.breaks, g.labels = a.labels, g.na_value = a.na_value;
+    g.breaks = a.breaks, g.labels = a.labels, g.na_value = a.na_value, g.label_fn = a.label_fn;
     g.guide = a.guide && !strcmp(a.guide, "coloursteps") ? NULL : a.guide;
     if (binned) { /* colours come from the bins at build time */
         for (int i = 0; i < 7; i++) cols[i] = "black";
@@ -870,7 +884,7 @@ static CcPlot *set_viridis_cb(int k, int binned, CcScaleViridisCArgs a, const ch
     memset(&g, 0, sizeof g);
     g.name = a.name, g.colours = (CcStrings){ cols, 6 }, g.values = binned ? (CcDoubles){ NULL, 0 } : a.values;
     g.limits[0] = a.limits[0], g.limits[1] = a.limits[1];
-    g.breaks = a.breaks, g.labels = a.labels, g.na_value = a.na_value;
+    g.breaks = a.breaks, g.labels = a.labels, g.na_value = a.na_value, g.label_fn = a.label_fn;
     g.guide = a.guide && !strcmp(a.guide, "coloursteps") ? NULL : a.guide;
     set_gradient_scale(k, 0, g, fn);
     if (cc_obj_failed(&p->obj) || !binned) return p;

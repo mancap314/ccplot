@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "layout/legend.h"
+#include "scale/labels.h"
 #include "scale/breaks.h"
 #include "scale/palettes.h"
 
@@ -89,6 +90,10 @@ static int cont_breaks(const cc_scale *s, double *pos, char (*lab)[CC_LABEL_MAX]
             snprintf(lab[i], CC_LABEL_MAX, "%s", o->nlabels > 0 && idx[i] < o->nlabels ? o->labels[idx[i]] : "");
         return m;
     }
+    if (o && o->label_fn.kind_) {
+        cc_format_labels(&o->label_fn, pos, m, lab);
+        return m;
+    }
     char txt[CC_MAX_BREAKS][CC_NUMBUF];
     cc_format_numbers(pos, m, 7, txt);
     for (int i = 0; i < m; i++) { /* truncating copy (labels are short numbers) */
@@ -148,6 +153,11 @@ int cc_legends_build(const cc_plot_impl *p, const cc_built *b, cc_legend *out, i
                 if (s->bins[i] > s->range[0] && s->bins[i] < s->range[1]) pos[m++] = s->bins[i];
             char txt[CC_MAX_BREAKS][CC_NUMBUF];
             cc_format_numbers(pos, m, 7, txt);
+            char fmt[CC_LEGEND_MAX_KEYS][CC_LABEL_MAX];
+            if (o->label_fn.kind_) {
+                cc_format_labels(&o->label_fn, pos, m, fmt);
+                for (int j = 0; j < m; j++) snprintf(txt[j], CC_NUMBUF, "%.*s", CC_NUMBUF - 1, fmt[j]);
+            }
             for (int j = 0; j < m; j++) {
                 const char *lab = o->nlabels > 0 ? (j < o->nlabels ? o->labels[j] : "") : o->nlabels < 0 ? "" : txt[j];
                 snprintf(lg->label[j], CC_LABEL_MAX, "%.*s", CC_LABEL_MAX - 1, lab);

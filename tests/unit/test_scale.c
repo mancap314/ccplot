@@ -2,6 +2,7 @@
 #include "scale/breaks.h"
 #include "scale/palettes.h"
 #include "scale/scale.h"
+#include "scale/labels.h"
 #include "test.h"
 
 #include <math.h>
@@ -323,7 +324,40 @@ static void test_size_shape_alpha_scales(void)
     CHECK_NEAR(cc_rescale(5, 5, 5), 0.5, 0); /* zero range */
 }
 
-TEST_MAIN(TEST_CASE(test_continuous_expansion),
+static void test_label_formatters(void)
+{
+    /* scales 1.4.0: label_*()(x) */
+    const struct {
+        CcLabelFn f;
+        int n;
+        double x[5];
+        const char *want[5];
+    } cases[] = {
+    { label_percent(), 5, { 0, 0.25, 0.5, 0.75, 1 }, { "0%", "25%", "50%", "75%", "100%" } },
+    { label_percent(), 3, { 0.001, 0.012500000000000001, 0.02 }, { "0.10%", "1.25%", "2.00%" } },
+    { label_percent(.accuracy = 1), 3, { 0.123, 0.45600000000000002, 1 }, { "12%", "46%", "100%" } },
+    { label_comma(), 4, { 1000, 25000, 1000000, 0 }, { "1,000", "25,000", "1,000,000", "0" } },
+    { label_comma(), 3, { 1500.5, 2000, 2500.25 }, { "1,500", "2,000", "2,500" } },
+    { label_dollar(), 3, { 0.5, 1.25, 3 }, { "$0.50", "$1.25", "$3.00" } },
+    { label_dollar(), 3, { -5, 10, 15 }, { "-$5", "$10", "$15" } },
+    { label_dollar(), 3, { 100000, 200000, 300000.5 }, { "$100,000", "$200,000", "$300,000" } },
+    { label_number(.accuracy = 0.1), 3, { 1.234, 10, 12.25 }, { "1.2", "10.0", "12.2" } },
+    { label_number(.scale = 0.001, .suffix = " k", .big_mark = ","), 4, { 0, 5000, 10000, 1500000 }, { "0 k", "5 k", "10 k", "1,500 k" } },
+    { label_number(), 3, { 0.0001, 0.00020000000000000001, 0.00029999999999999997 }, { "0.0001", "0.0002", "0.0003" } },
+    { label_number(), 4, { -2.5, 0, 2.5, 5 }, { "-2.5", "0.0", "2.5", "5.0" } },
+    { label_scientific(), 3, { 100000, 250000, 12345 }, { "1.00e+05", "2.50e+05", "1.23e+04" } },
+    { label_scientific(), 3, { 0.001, 0.002, 0 }, { "1e-03", "2e-03", "0e+00" } },
+    { label_scientific(.digits = 2), 2, { 123456, -0.034500000000000003 }, { "1.2e+05", "-3.4e-02" } },
+    };
+    for (size_t c = 0; c < sizeof cases / sizeof *cases; c++) {
+        char out[5][CC_LABEL_MAX];
+        cc_format_labels(&cases[c].f, cases[c].x, cases[c].n, out);
+        for (int i = 0; i < cases[c].n; i++) CHECK_STR_EQ(out[i], cases[c].want[i]);
+    }
+}
+
+TEST_MAIN(TEST_CASE(test_label_formatters),
+          TEST_CASE(test_continuous_expansion),
           TEST_CASE(test_size_shape_alpha_scales),
           TEST_CASE(test_colour_scales),
           TEST_CASE(test_extended_breaks),

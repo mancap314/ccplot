@@ -548,6 +548,18 @@ static void test_scale_viridis(void)
     ccplot_clear_error();
 }
 
+static void test_label_fn(void)
+{
+    ccplot_clear_error();
+    golden_plot("scale_label_fn",
+                ccplot(mpg, aes("displ", "hwy", .colour = "cty"))
+                    ->geom_point()
+                    ->scale_x_continuous(.label_fn = label_number(.accuracy = 0.1, .suffix = " L"))
+                    ->scale_y_continuous(.label_fn = label_dollar())
+                    ->scale_colour_gradient(.label_fn = label_percent(.scale = 1))
+                    ->render(460, 320));
+}
+
 static void test_geom_reference_lines(void)
 {
     ccplot_clear_error();
@@ -1231,6 +1243,7 @@ TEST_MAIN(TEST_CASE(test_geom_point),
           TEST_CASE(test_scale_gradients),
           TEST_CASE(test_scale_brewer),
           TEST_CASE(test_scale_viridis),
+          TEST_CASE(test_label_fn),
           TEST_CASE(test_geom_area),
           TEST_CASE(test_geom_histogram),
           TEST_CASE(test_geom_col_bar),

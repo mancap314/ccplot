@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "scale/scale.h"
+#include "scale/labels.h"
 #include "data/frame.h"
 #include "scale/breaks.h"
 #include "scale/palettes.h"
@@ -119,6 +120,8 @@ void cc_scale_opts_free(cc_scale_opts *o)
     free(o->name);
     free(o->gvalues);
     free(o->palette);
+    free((char *)o->label_fn.prefix), free((char *)o->label_fn.suffix);
+    free((char *)o->label_fn.big_mark), free((char *)o->label_fn.decimal_mark);
     memset(o, 0, sizeof *o);
     o->limits[0] = o->limits[1] = NAN;
 }
@@ -340,6 +343,8 @@ int cc_scale_breaks(const cc_scale *s, const double range[2], cc_breaks *b)
     if (o && o->nlabels != 0) {
         for (int i = 0; i < b->n; i++)
             snprintf(b->label[i], CC_LABEL_MAX, "%s", o->nlabels > 0 ? o->labels[idx[i]] : "");
+    } else if (o && o->label_fn.kind_) {
+        cc_format_labels(&o->label_fn, kept, b->n, b->label);
     } else {
         char (*txt)[CC_NUMBUF] = malloc((size_t)(b->n > 0 ? b->n : 1) * sizeof *txt);
         if (txt) { /* labels of the untransformed values */

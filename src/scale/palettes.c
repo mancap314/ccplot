@@ -65,6 +65,20 @@ cc_rgba cc_pal_gradient(cc_rgba low, cc_rgba high, double t)
     return lab_to_rgb(m, (float)(low.a + (high.a - low.a) * t));
 }
 
+cc_rgba cc_pal_ramp(const cc_rgba *cols, int n, double t, cc_rgba na)
+{
+    if (n <= 0 || !(t >= 0 && t <= 1)) return na;
+    if (n == 1) return cols[0];
+    double pos = t * (n - 1);
+    int i = (int)floor(pos);
+    if (i >= n - 1) i = n - 2;
+    double f = pos - i, a[3], b[3], m[3];
+    rgb_to_lab(cols[i], a);
+    rgb_to_lab(cols[i + 1], b);
+    for (int k = 0; k < 3; k++) m[k] = a[k] + (b[k] - a[k]) * f;
+    return lab_to_rgb(m, (float)(cols[i].a + (cols[i + 1].a - cols[i].a) * f));
+}
+
 cc_rgba cc_pal_gradient_default(double t)
 {
     return cc_pal_gradient(cc_rgba8(0x13, 0x2B, 0x43, 255), cc_rgba8(0x56, 0xB1, 0xF7, 255), t);

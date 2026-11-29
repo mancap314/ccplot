@@ -519,6 +519,33 @@ typedef struct {
 } CcScaleManualArgs;
 
 /*
+ * Continuous colour scales (ggplot2's scale_colour_gradient() & co):
+ *   ->scale_colour_gradient(.low = "white", .high = "darkred")
+ *   ->scale_fill_gradient2(.midpoint = 20)            (red - white - blue)
+ *   ->scale_fill_gradientn(.colours = cc_s("navy", "white", "orange"),
+ *                          .values = cc_c(0, 0.3, 1))
+ * Colours are interpolated in CIE Lab. .limits (CC_NA sides from the data;
+ * values outside become .na_value), .breaks / .labels for the colour bar,
+ * .guide: "colourbar" (default), "legend" or "none".
+ */
+typedef struct {
+    int _cc;
+    const char *name;
+    const char *low, *mid, *high;
+    double midpoint;
+    CcStrings colours, colors;
+    CcDoubles values;
+    double limits[2];
+    CcDoubles breaks;
+    CcStrings labels;
+    const char *na_value;
+    const char *guide;
+} CcScaleGradientArgs;
+
+#define CC_SCALE_GRADIENT_ARGS(...)                                            \
+    ((CcScaleGradientArgs){ ._cc = 0, .limits = { CC_NA, CC_NA }, __VA_ARGS__ })
+
+/*
  * Discrete position scales (scale_x_discrete()):
  *   ->scale_x_discrete(.limits = cc_s("r", "f", "4"), .labels = cc_s("rear", "front", "4wd"))
  * .limits: the levels shown, in order (others are dropped); .breaks: the
@@ -721,6 +748,14 @@ typedef struct {
     M(CcPlot *, scale_y_reverse_, (CcScaleContinuousArgs a), CC_PLOT_SINK)     \
     M(CcPlot *, scale_x_discrete_, (CcScaleDiscreteArgs a), CC_PLOT_SINK)      \
     M(CcPlot *, scale_y_discrete_, (CcScaleDiscreteArgs a), CC_PLOT_SINK)      \
+    M(CcPlot *, scale_colour_gradient_, (CcScaleGradientArgs a), CC_PLOT_SINK)         \
+    M(CcPlot *, scale_fill_gradient_, (CcScaleGradientArgs a), CC_PLOT_SINK)           \
+    M(CcPlot *, scale_colour_gradient2_, (CcScaleGradientArgs a), CC_PLOT_SINK)        \
+    M(CcPlot *, scale_fill_gradient2_, (CcScaleGradientArgs a), CC_PLOT_SINK)          \
+    M(CcPlot *, scale_colour_gradientn_, (CcScaleGradientArgs a), CC_PLOT_SINK)        \
+    M(CcPlot *, scale_fill_gradientn_, (CcScaleGradientArgs a), CC_PLOT_SINK)          \
+    M(CcPlot *, scale_colour_continuous_, (CcScaleGradientArgs a), CC_PLOT_SINK)       \
+    M(CcPlot *, scale_fill_continuous_, (CcScaleGradientArgs a), CC_PLOT_SINK)         \
     M(CcPlot *, scale_colour_manual_, (CcScaleManualArgs a), CC_PLOT_SINK)          \
     M(CcPlot *, scale_fill_manual_, (CcScaleManualArgs a), CC_PLOT_SINK)            \
     M(CcPlot *, scale_size_manual_, (CcScaleManualArgs a), CC_PLOT_SINK)            \
@@ -847,6 +882,18 @@ typedef CcPlot Plot;
 #define scale_x_discrete(...) scale_x_discrete_(CC_ARGS(CcScaleDiscreteArgs, __VA_ARGS__))
 #define scale_y_discrete(...) scale_y_discrete_(CC_ARGS(CcScaleDiscreteArgs, __VA_ARGS__))
 #define expansion(...) cc_expansion(__VA_ARGS__)
+#define scale_colour_gradient(...) scale_colour_gradient_(CC_SCALE_GRADIENT_ARGS(__VA_ARGS__))
+#define scale_fill_gradient(...) scale_fill_gradient_(CC_SCALE_GRADIENT_ARGS(__VA_ARGS__))
+#define scale_colour_gradient2(...) scale_colour_gradient2_(CC_SCALE_GRADIENT_ARGS(__VA_ARGS__))
+#define scale_fill_gradient2(...) scale_fill_gradient2_(CC_SCALE_GRADIENT_ARGS(__VA_ARGS__))
+#define scale_colour_gradientn(...) scale_colour_gradientn_(CC_SCALE_GRADIENT_ARGS(__VA_ARGS__))
+#define scale_fill_gradientn(...) scale_fill_gradientn_(CC_SCALE_GRADIENT_ARGS(__VA_ARGS__))
+#define scale_colour_continuous(...) scale_colour_continuous_(CC_SCALE_GRADIENT_ARGS(__VA_ARGS__))
+#define scale_fill_continuous(...) scale_fill_continuous_(CC_SCALE_GRADIENT_ARGS(__VA_ARGS__))
+#define scale_color_gradient(...) scale_colour_gradient(__VA_ARGS__)
+#define scale_color_gradient2(...) scale_colour_gradient2(__VA_ARGS__)
+#define scale_color_gradientn(...) scale_colour_gradientn(__VA_ARGS__)
+#define scale_color_continuous(...) scale_colour_continuous(__VA_ARGS__)
 #define scale_colour_manual(...) scale_colour_manual_(CC_ARGS(CcScaleManualArgs, __VA_ARGS__))
 #define scale_fill_manual(...) scale_fill_manual_(CC_ARGS(CcScaleManualArgs, __VA_ARGS__))
 #define scale_size_manual(...) scale_size_manual_(CC_ARGS(CcScaleManualArgs, __VA_ARGS__))

@@ -466,6 +466,36 @@ static void test_scale_manual_identity(void)
     ccplot_clear_error();
 }
 
+static void test_scale_gradients(void)
+{
+    ccplot_clear_error();
+    golden_plot("scale_colour_gradient",
+                ccplot(mtcars, aes("wt", "mpg", .colour = "hp"))
+                    ->geom_point(.size = 2.5)
+                    ->scale_colour_gradient(.low = "yellow", .high = "darkred", .name = "Horsepower")
+                    ->render(440, 320));
+    DataFrame *df = surface();
+    /* red - white - blue around 0 */
+    golden_plot("scale_fill_gradient2",
+                ccplot(df, aes("x", "y", .fill = "z"))->geom_raster()->scale_fill_gradient2()->render(460, 320));
+    /* colours at positions; limits (outside: na_value), breaks and labels */
+    golden_plot("scale_fill_gradientn",
+                ccplot(df, aes("x", "y", .fill = "z"))
+                    ->geom_raster()
+                    ->scale_fill_gradientn(.colours = cc_s("navy", "white", "orange", "darkred"),
+                                           .values = cc_c(0, 0.4, 0.8, 1), .limits = { -0.4, 1 },
+                                           .breaks = cc_c(0, 0.5, 1), .labels = cc_s("zero", "half", "one"),
+                                           .na_value = "black")
+                    ->render(460, 320));
+    df_free(df);
+    /* a continuous colour scale shown as keys */
+    golden_plot("scale_gradient_legend",
+                ccplot(mtcars, aes("wt", "mpg", .colour = "hp"))
+                    ->geom_point(.size = 2.5)
+                    ->scale_colour_gradient(.guide = "legend")
+                    ->render(440, 320));
+}
+
 static void test_geom_reference_lines(void)
 {
     ccplot_clear_error();
@@ -1146,6 +1176,7 @@ TEST_MAIN(TEST_CASE(test_geom_point),
           TEST_CASE(test_scale_transforms),
           TEST_CASE(test_scale_arguments),
           TEST_CASE(test_scale_manual_identity),
+          TEST_CASE(test_scale_gradients),
           TEST_CASE(test_geom_area),
           TEST_CASE(test_geom_histogram),
           TEST_CASE(test_geom_col_bar),

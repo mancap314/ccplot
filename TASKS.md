@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 116 / 140 tasks done. Current phase: Phase 7 (Phases 0–6 complete; v0.1.0 MVP tagged).
+**Status:** 117 / 140 tasks done. Current phase: Phase 7 (Phases 0–6 complete; v0.1.0 MVP tagged).
 
 ---
 
@@ -136,7 +136,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [x] Transforms: `log10`, `sqrt`, `reverse`
 - [x] `limits`, `breaks`, `labels`, `expand` arguments
 - [x] `scale_*_manual`, `scale_*_identity` (with `limits`, `breaks`, `labels` for non-position scales)
-- [ ] `scale_*_gradient`, `gradient2`, `gradientn` (with `limits`, `breaks`, `labels`)
+- [x] `scale_*_gradient`, `gradient2`, `gradientn` (with `limits`, `breaks`, `labels`)
 - [ ] `scale_*_brewer`, `distiller`, `fermenter` (palette tables)
 - [ ] `scale_*_viridis_d`, `_c`, `_b`
 - [ ] Date and datetime column types

@@ -117,6 +117,7 @@ void cc_scale_opts_free(cc_scale_opts *o)
     free(o->values);
     free(o->na_value);
     free(o->name);
+    free(o->gvalues);
     memset(o, 0, sizeof *o);
     o->limits[0] = o->limits[1] = NAN;
 }
@@ -457,15 +458,58 @@ cc_np_val cc_scale_value_cont(const cc_scale *s, double t)
     cc_np_val v;
     memset(&v, 0, sizeof v);
     v.num = NAN;
+    const cc_scale_opts *o = s->opts;
     switch (s->aes) {
     case CC_A_COLOUR:
-    case CC_A_FILL: v.col = cc_pal_gradient_default(t); break;
+    case CC_A_FILL:
+        if (o && o->np_kind == CC_NP_GRADIENT && o->nvalues > 0) {
+            /* gradient_n_pal(): positions first mapped to equal steps */
+            if (o->ngvalues > 1) {
+                double u = NAN;
+                for (int k = 0; k + 1 < o->ngvalues; k++) {
+                    double a = o->gvalues[k], b = o->gvalues[k + 1];
+                    if (t >= a && t <= b) {
+                        u = (k + (b > a ? (t - a) / (b - a) : 0)) / (o->ngvalues - 1);
+                        break;
+                    }
+                }
+                t = u;
+            }
+            cc_rgba cols[64];
+            int n = o->nvalues < 64 ? o->nvalues : 64;
+            for (int k = 0; k < n; k++) {
+                cc_np_val c;
+                cc_np_parse(s->aes, o->values[k], &c);
+                cols[k] = c.col;
+            }
+            v.col = cc_pal_ramp(cols, n, t, np_na(s).col);
+        } else {
+            v.col = cc_pal_gradient_default(t);
+        }
+        break;
     case CC_A_SIZE: v.num = cc_pal_area(t, 1, 6); break;          /* scale_size: area 1..6 */
     case CC_A_ALPHA: v.num = 0.1 + 0.9 * t; break;                /* rescale_pal(0.1, 1) */
     case CC_A_LINEWIDTH: v.num = 1 + 5 * t; break;                /* rescale_pal(1, 6) */
     default: break;
     }
     return v;
+}
+
+cc_np_val cc_scale_value_num(const cc_scale *s, double v)
+{
+    const cc_scale_opts *o = s->opts;
+    double lo = s->range[0], hi = s->range[1];
+    if (o && (v < lo || v > hi) && (o->limits[0] == o->limits[0] || o->limits[1] == o->limits[1]))
+        return np_na(s); /* oob = censor */
+    double t;
+    if (o && o->has_mid) { /* rescale_mid() */
+        double ext = 2 * fmax(fabs(lo - o->midpoint), fabs(hi - o->midpoint));
+        t = ext > 0 ? (v - o->midpoint) / ext + 0.5 : 0.5;
+        if (!(v == v)) t = NAN;
+    } else {
+        t = cc_rescale(v, lo, hi);
+    }
+    return cc_scale_value_cont(s, t);
 }
 
 int cc_scale_map(const cc_scale *s, cc_ldata *d, char *err, size_t errsz)
@@ -512,7 +556,7 @@ int cc_scale_map(const cc_scale *s, cc_ldata *d, char *err, size_t errsz)
         } else if (disc) {
             vals[i] = cc_scale_value_disc(s, cc_scale_level_index(s, cc_vec_label(v, i)));
         } else {
-            vals[i] = cc_scale_value_cont(s, cc_rescale(v->num[i], s->range[0], s->range[1]));
+            vals[i] = cc_scale_value_num(s, v->num[i]);
         }
     }
     switch (s->aes) {

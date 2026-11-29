@@ -587,6 +587,13 @@ int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
             if (v->kind == CC_VEC_DISC && cc_scale_train_disc(s, v)) goto oom;
             if (v->kind == CC_VEC_NUM && s->kind == CC_SCALE_CONT) cc_scale_train_num(s, v->num, v->n);
         }
+        /* continuous limits replace the range (NA sides keep it) */
+        if (s->kind == CC_SCALE_CONT)
+            for (int q = 0; q < 2; q++)
+                if (o->limits[q] == o->limits[q]) {
+                    if (!s->has_range) s->range[0] = s->range[1] = o->limits[q], s->has_range = 1;
+                    s->range[q] = o->limits[q];
+                }
         /* limits: exactly these levels, in this order */
         if (s->kind == CC_SCALE_DISC && o->ndlimits > 0 && cc_scale_set_levels(s, o->dlimits, o->ndlimits))
             goto oom;

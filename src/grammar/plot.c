@@ -155,6 +155,14 @@ static CcPlot *impl_scale_y_reverse_(CcScaleContinuousArgs a);
 
 static CcPlot *impl_scale_x_discrete_(CcScaleDiscreteArgs a);
 static CcPlot *impl_scale_y_discrete_(CcScaleDiscreteArgs a);
+static CcPlot *impl_scale_colour_gradient_(CcScaleGradientArgs a);
+static CcPlot *impl_scale_fill_gradient_(CcScaleGradientArgs a);
+static CcPlot *impl_scale_colour_gradient2_(CcScaleGradientArgs a);
+static CcPlot *impl_scale_fill_gradient2_(CcScaleGradientArgs a);
+static CcPlot *impl_scale_colour_gradientn_(CcScaleGradientArgs a);
+static CcPlot *impl_scale_fill_gradientn_(CcScaleGradientArgs a);
+static CcPlot *impl_scale_colour_continuous_(CcScaleGradientArgs a);
+static CcPlot *impl_scale_fill_continuous_(CcScaleGradientArgs a);
 static CcPlot *impl_scale_colour_manual_(CcScaleManualArgs a);
 static CcPlot *impl_scale_fill_manual_(CcScaleManualArgs a);
 static CcPlot *impl_scale_size_manual_(CcScaleManualArgs a);
@@ -622,6 +630,93 @@ static CcPlot *impl_scale_shape_identity_(CcScaleManualArgs a) { return set_np_s
 static CcPlot *impl_scale_linetype_identity_(CcScaleManualArgs a) { return set_np_scale(5, CC_NP_IDENTITY, a, "scale_linetype_identity"); }
 static CcPlot *impl_scale_alpha_identity_(CcScaleManualArgs a) { return set_np_scale(3, CC_NP_IDENTITY, a, "scale_alpha_identity"); }
 static CcPlot *impl_scale_linewidth_identity_(CcScaleManualArgs a) { return set_np_scale(6, CC_NP_IDENTITY, a, "scale_linewidth_identity"); }
+
+/* scale_*_gradient() & co on colour (k = 0) or fill (k = 1): variant 1
+ * (low/high), 2 (low/mid/high around midpoint) or n (colours at values). */
+static CcPlot *set_gradient_scale(int k, int variant, CcScaleGradientArgs a, const char *fn)
+{
+    CcPlot *p = cc_plot_self();
+    if (p == &plot_sink || cc_obj_failed(&p->obj)) return p;
+    const char *def1[2] = { "#132B43", "#56B1F7" }, *def2[3] = { "#832424", "white", "#3A3A98" };
+    const char *cols[64];
+    int ncol = 0;
+    CcStrings given = a.colours.n > 0 ? a.colours : a.colors;
+    if (variant == 1) {
+        cols[0] = a.low ? a.low : def1[0], cols[1] = a.high ? a.high : def1[1], ncol = 2;
+    } else if (variant == 2) {
+        cols[0] = a.low ? a.low : def2[0], cols[1] = a.mid ? a.mid : def2[1];
+        cols[2] = a.high ? a.high : def2[2], ncol = 3;
+    } else {
+        if (given.n <= 0) {
+            cc_obj_fail(&p->obj, "%s(): .colours is required", fn);
+            return p;
+        }
+        ncol = given.n < 64 ? given.n : 64;
+        for (int i = 0; i < ncol; i++) cols[i] = given.v[i];
+        if (a.values.n > 0 && a.values.n != ncol) {
+            cc_obj_fail(&p->obj, "%s(): values and colours have different lengths", fn);
+            return p;
+        }
+    }
+    for (int i = 0; i < ncol; i++) {
+        cc_np_val v;
+        if (cc_np_parse(CC_A_COLOUR, cols[i], &v)) {
+            cc_obj_fail(&p->obj, "%s(): unknown colour \"%s\"", fn, cols[i]);
+            return p;
+        }
+    }
+    int guide = 0;
+    if (a.guide) {
+        if (!strcmp(a.guide, "none")) guide = -1;
+        else if (!strcmp(a.guide, "legend")) guide = 1;
+        else if (strcmp(a.guide, "colourbar") && strcmp(a.guide, "colorbar")) {
+            cc_obj_fail(&p->obj, "%s(): guide must be \"colourbar\", \"legend\" or \"none\"", fn);
+            return p;
+        }
+    }
+    if (a.breaks.n > 0 && a.labels.n > 0 && a.breaks.n != a.labels.n) {
+        cc_obj_fail(&p->obj, "%s(): breaks and labels have different lengths (%d and %d)", fn, a.breaks.n,
+                    a.labels.n);
+        return p;
+    }
+    cc_scale_opts o;
+    memset(&o, 0, sizeof o);
+    o.np_kind = CC_NP_GRADIENT;
+    o.limits[0] = a.limits[0], o.limits[1] = a.limits[1];
+    o.guide = guide;
+    o.has_mid = variant == 2;
+    o.midpoint = a.midpoint;
+    if (dup_strings((CcStrings){ cols, ncol }, &o.values, &o.nvalues)) goto oom;
+    if (variant == 0 && a.values.n > 0) {
+        if (!(o.gvalues = malloc((size_t)a.values.n * sizeof *o.gvalues))) goto oom;
+        memcpy(o.gvalues, a.values.v, (size_t)a.values.n * sizeof *o.gvalues);
+        o.ngvalues = a.values.n;
+    }
+    o.nbreaks = a.breaks.n < 0 ? -1 : 0;
+    if (a.breaks.n > 0) {
+        if (!(o.breaks = malloc((size_t)a.breaks.n * sizeof *o.breaks))) goto oom;
+        memcpy(o.breaks, a.breaks.v, (size_t)a.breaks.n * sizeof *o.breaks);
+        o.nbreaks = a.breaks.n;
+    }
+    if (dup_strings(a.labels, &o.labels, &o.nlabels)) goto oom;
+    if ((a.na_value && !(o.na_value = dupstr(a.na_value))) || (a.name && !(o.name = dupstr(a.name)))) goto oom;
+    cc_scale_opts_free(&p->impl_->np[k]);
+    p->impl_->np[k] = o;
+    return p;
+oom:
+    cc_scale_opts_free(&o);
+    cc_obj_fail(&p->obj, "out of memory in %s()", fn);
+    return p;
+}
+
+static CcPlot *impl_scale_colour_gradient_(CcScaleGradientArgs a) { return set_gradient_scale(0, 1, a, "scale_colour_gradient"); }
+static CcPlot *impl_scale_fill_gradient_(CcScaleGradientArgs a) { return set_gradient_scale(1, 1, a, "scale_fill_gradient"); }
+static CcPlot *impl_scale_colour_gradient2_(CcScaleGradientArgs a) { return set_gradient_scale(0, 2, a, "scale_colour_gradient2"); }
+static CcPlot *impl_scale_fill_gradient2_(CcScaleGradientArgs a) { return set_gradient_scale(1, 2, a, "scale_fill_gradient2"); }
+static CcPlot *impl_scale_colour_gradientn_(CcScaleGradientArgs a) { return set_gradient_scale(0, 0, a, "scale_colour_gradientn"); }
+static CcPlot *impl_scale_fill_gradientn_(CcScaleGradientArgs a) { return set_gradient_scale(1, 0, a, "scale_fill_gradientn"); }
+static CcPlot *impl_scale_colour_continuous_(CcScaleGradientArgs a) { return set_gradient_scale(0, 1, a, "scale_colour_continuous"); }
+static CcPlot *impl_scale_fill_continuous_(CcScaleGradientArgs a) { return set_gradient_scale(1, 1, a, "scale_fill_continuous"); }
 
 static CcPlot *impl_scale_x_discrete_(CcScaleDiscreteArgs a) { return set_discrete_scale(0, a, "scale_x_discrete"); }
 static CcPlot *impl_scale_y_discrete_(CcScaleDiscreteArgs a) { return set_discrete_scale(1, a, "scale_y_discrete"); }

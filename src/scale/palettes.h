@@ -17,6 +17,10 @@ cc_rgba cc_pal_gradient(cc_rgba low, cc_rgba high, double t);
 /* ggplot2's default continuous colour scale: "#132B43" to "#56B1F7". */
 cc_rgba cc_pal_gradient_default(double t);
 
+/* scales::colour_ramp(): n colours at equal steps over [0, 1], linear in
+ * CIE Lab (alpha linear too). NaN or t outside [0, 1]: na. */
+cc_rgba cc_pal_ramp(const cc_rgba *cols, int n, double t, cc_rgba na);
+
 /* scales::area_pal(range): range[0] + sqrt(t) * (range[1] - range[0]). */
 double cc_pal_area(double t, double lo, double hi);
 

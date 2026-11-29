@@ -53,7 +53,7 @@ static void entry_value(cc_legend *lg, int k, cc_aes_id a, const cc_scale *s, in
         }
     } else {
         e = s->kind == CC_SCALE_DISC ? cc_scale_value_disc(s, idx)
-                                     : cc_scale_value_cont(s, cc_rescale(v, s->range[0], s->range[1]));
+                                     : cc_scale_value_num(s, v);
     }
     switch (a) {
     case CC_A_COLOUR: lg->colour[k] = e.col; break;
@@ -71,11 +71,24 @@ static void entry_value(cc_legend *lg, int k, cc_aes_id a, const cc_scale *s, in
  * censored to it, labelled like the axes. */
 static int cont_breaks(const cc_scale *s, double *pos, char (*lab)[CC_LABEL_MAX], int max)
 {
+    const cc_scale_opts *o = s->opts;
+    if (o && o->nbreaks < 0) return 0;
     double raw[CC_MAX_BREAKS];
-    int n = cc_extended_breaks(s->range[0], s->range[1], 5, raw, CC_MAX_BREAKS), m = 0;
+    int n, m = 0, idx[CC_MAX_BREAKS];
+    if (o && o->nbreaks > 0) {
+        n = o->nbreaks < CC_MAX_BREAKS ? o->nbreaks : CC_MAX_BREAKS;
+        memcpy(raw, o->breaks, (size_t)n * sizeof *raw);
+    } else {
+        n = cc_extended_breaks(s->range[0], s->range[1], 5, raw, CC_MAX_BREAKS);
+    }
     double eps = 1e-10 * (s->range[1] - s->range[0]);
     for (int i = 0; i < n && m < max; i++)
-        if (raw[i] >= s->range[0] - eps && raw[i] <= s->range[1] + eps) pos[m++] = raw[i];
+        if (raw[i] >= s->range[0] - eps && raw[i] <= s->range[1] + eps) idx[m] = i, pos[m++] = raw[i];
+    if (o && o->nlabels != 0) {
+        for (int i = 0; i < m; i++)
+            snprintf(lab[i], CC_LABEL_MAX, "%s", o->nlabels > 0 && idx[i] < o->nlabels ? o->labels[idx[i]] : "");
+        return m;
+    }
     char txt[CC_MAX_BREAKS][CC_NUMBUF];
     cc_format_numbers(pos, m, 7, txt);
     for (int i = 0; i < m; i++) { /* truncating copy (labels are short numbers) */
@@ -130,7 +143,7 @@ int cc_legends_build(const cc_plot_impl *p, const cc_built *b, cc_legend *out, i
             double pos[CC_MAX_BREAKS];
             int m = cont_breaks(s, pos, lg->label, CC_LEGEND_MAX_KEYS);
             lg->nkeys = m;
-            if (a == CC_A_COLOUR || a == CC_A_FILL) {
+            if ((a == CC_A_COLOUR || a == CC_A_FILL) && !(o && o->guide > 0)) {
                 lg->colourbar = 1;
                 lg->bar_np = k;
                 for (int j = 0; j < m; j++) lg->bar_frac[j] = cc_rescale(pos[j], s->range[0], s->range[1]);
@@ -300,7 +313,8 @@ static void draw_bar(const cc_draw_ctx *c, const cc_theme *t, const cc_built *b,
         int bin = (int)(f * nbin);
         if (bin > nbin - 1) bin = nbin - 1;
         if (bin < 0) bin = 0;
-        cc_rgba col = cc_pal_gradient_default((bin + 0.5) / nbin);
+        const cc_scale *s = &b->np[lg->bar_np];
+        cc_rgba col = cc_scale_value_num(s, s->range[0] + (bin + 0.5) / nbin * (s->range[1] - s->range[0])).col;
         cc_path_reset(&r);
         if (horizontal) cc_path_rect(&r, a, y0, z - a, h);
         else cc_path_rect(&r, x0, a, w, z - a);
@@ -322,7 +336,6 @@ static void draw_bar(const cc_draw_ctx *c, const cc_theme *t, const cc_built *b,
             cc_draw_line_el(c->cv, &tk, lw, x0 + w - l, y, x0 + w, y);
         }
     }
-    (void)b;
 }
 
 void cc_legend_draw(const cc_draw_ctx *c, const cc_theme *t, const cc_plot_impl *p,

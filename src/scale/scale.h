@@ -42,9 +42,15 @@ typedef struct {
     char *na_value;         /* NULL: the aesthetic's default */
     char *name;             /* legend title; NULL: labs() or the mapping */
     int guide;              /* 0 default, 1 legend, -1 none */
+    /* gradients: colours in values[], at positions gvalues[] (NULL: equal
+     * steps); gradient2 rescales around the midpoint */
+    int ngvalues;
+    double *gvalues;
+    int has_mid;
+    double midpoint;
 } cc_scale_opts;
 
-typedef enum { CC_NP_DEFAULT = 0, CC_NP_MANUAL, CC_NP_IDENTITY } cc_np_kind;
+typedef enum { CC_NP_DEFAULT = 0, CC_NP_MANUAL, CC_NP_IDENTITY, CC_NP_GRADIENT } cc_np_kind;
 
 /* A non-position visual value: colour, number (size, alpha, shape,
  * linewidth) or linetype, by aesthetic. */
@@ -78,6 +84,11 @@ typedef struct {
  * non-position scale, by its palette or manual values. */
 cc_np_val cc_scale_value_disc(const cc_scale *s, int idx);
 cc_np_val cc_scale_value_cont(const cc_scale *s, double t);
+
+/* The value of a data value v on a continuous non-position scale: rescaled
+ * from its range (around the midpoint for gradient2), NA outside its
+ * limits. */
+cc_np_val cc_scale_value_num(const cc_scale *s, double v);
 
 /* A value given as a string (manual values, identity data, na.value):
  * a colour, a number or a linetype. Returns -1 if a colour does not parse. */

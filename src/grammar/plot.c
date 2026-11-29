@@ -108,6 +108,8 @@ static CcPlot *impl_geom_errorbar_(CcLayerArgs a);
 static CcPlot *impl_geom_linerange_(CcLayerArgs a);
 static CcPlot *impl_geom_pointrange_(CcLayerArgs a);
 static CcPlot *impl_geom_crossbar_(CcLayerArgs a);
+static CcPlot *impl_geom_segment_(CcLayerArgs a);
+static CcPlot *impl_geom_rect_(CcLayerArgs a);
 static CcPlot *impl_labs_(CcLabsArgs a);
 static CcPlot *impl_xlab_(CcLabelArg a);
 static CcPlot *impl_ylab_(CcLabelArg a);
@@ -275,6 +277,8 @@ static CcPlot *impl_geom_errorbar_(CcLayerArgs a) { return add_geom(&CC_GEOM_ERR
 static CcPlot *impl_geom_linerange_(CcLayerArgs a) { return add_geom(&CC_GEOM_LINERANGE, a); }
 static CcPlot *impl_geom_pointrange_(CcLayerArgs a) { return add_geom(&CC_GEOM_POINTRANGE, a); }
 static CcPlot *impl_geom_crossbar_(CcLayerArgs a) { return add_geom(&CC_GEOM_CROSSBAR, a); }
+static CcPlot *impl_geom_segment_(CcLayerArgs a) { return add_geom(&CC_GEOM_SEGMENT, a); }
+static CcPlot *impl_geom_rect_(CcLayerArgs a) { return add_geom(&CC_GEOM_RECT, a); }
 
 /* ------------------------------------------------------------------------ */
 /* Rendering                                                                 */

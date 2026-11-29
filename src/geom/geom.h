@@ -151,5 +151,7 @@ extern const cc_geom CC_GEOM_ERRORBAR;
 extern const cc_geom CC_GEOM_LINERANGE;
 extern const cc_geom CC_GEOM_POINTRANGE;
 extern const cc_geom CC_GEOM_CROSSBAR;
+extern const cc_geom CC_GEOM_SEGMENT;
+extern const cc_geom CC_GEOM_RECT;
 
 #endif /* CC_GEOM_GEOM_H */

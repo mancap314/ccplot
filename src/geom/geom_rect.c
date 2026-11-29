@@ -108,3 +108,16 @@ const cc_geom CC_GEOM_BAR = {
     .draw_key = cc_draw_key_polygon,
     .def = BAR_DEFAULTS, .aes_used = CC_AES_USED_RECT,
 };
+
+/* geom_rect: rectangles given by xmin, xmax, ymin, ymax */
+const cc_geom CC_GEOM_RECT = {
+    .name = "rect",
+    .stat = &CC_STAT_IDENTITY,
+    .position = &CC_POS_IDENTITY,
+    .required = { CC_A_XMIN, CC_A_XMAX, CC_A_YMIN, CC_A_YMAX },
+    .nrequired = 4,
+    .draw = draw_rect,
+    .draw_key = cc_draw_key_polygon,
+    .def = BAR_DEFAULTS,
+    .aes_used = CC_AES_USED_RECT,
+};

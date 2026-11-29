@@ -10,7 +10,8 @@ const cc_geom *cc_geom_find(const char *name)
                              &CC_GEOM_TEXT, &CC_GEOM_HLINE, &CC_GEOM_VLINE, &CC_GEOM_ABLINE,
                              &CC_GEOM_BOXPLOT, &CC_GEOM_DENSITY, &CC_GEOM_VIOLIN,
                              &CC_GEOM_RIBBON, &CC_GEOM_SMOOTH, &CC_GEOM_ERRORBAR,
-                             &CC_GEOM_LINERANGE, &CC_GEOM_POINTRANGE, &CC_GEOM_CROSSBAR };
+                             &CC_GEOM_LINERANGE, &CC_GEOM_POINTRANGE, &CC_GEOM_CROSSBAR,
+                             &CC_GEOM_SEGMENT, &CC_GEOM_RECT };
     for (size_t i = 0; i < sizeof all / sizeof *all; i++)
         if (name && strcmp(name, all[i]->name) == 0) return all[i];
     return NULL;

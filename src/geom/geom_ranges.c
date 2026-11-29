@@ -1,6 +1,7 @@
 /*
  * Vertical intervals (ggplot2's GeomErrorbar, GeomLinerange,
- * GeomPointrange and GeomCrossbar) and their legend keys.
+ * GeomPointrange and GeomCrossbar) with their legend keys, and
+ * GeomSegment.
  * SPDX-License-Identifier: MIT
  */
 #include "geom/geom.h"
@@ -10,6 +11,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 static int set(double v) { return v == v; }
 
@@ -191,4 +193,41 @@ const cc_geom CC_GEOM_CROSSBAR = {
     .required = { CC_A_X, CC_A_Y, CC_A_YMIN, CC_A_YMAX }, .nrequired = 4,
     .setup_data = setup_width, .draw = draw_crossbar, .draw_key = draw_key_crossbar,
     .def = RANGE_DEFAULTS("NA", NAN, NAN), .aes_used = CC_AES_USED_RECT,
+};
+
+/* GeomSegment$setup_data: xend defaults to x, yend to y. */
+static int setup_segment(cc_ldata *d, const cc_layer *l, char *err, size_t errsz)
+{
+    cc_aes_id from[2] = { CC_A_X, CC_A_Y }, to[2] = { CC_A_XEND, CC_A_YEND };
+    for (int k = 0; k < 2; k++) {
+        if (cc_ldata_has(d, to[k]) || !cc_ldata_num(d, from[k])) continue;
+        double *e = cc_ldata_set_num(d, to[k]);
+        if (!e) {
+            snprintf(err, errsz, "out of memory in geom_segment");
+            return -1;
+        }
+        memcpy(e, cc_ldata_num(d, from[k]), (size_t)d->n * sizeof *e);
+        d->aes[to[k]].mapped_discrete = d->aes[from[k]].mapped_discrete;
+    }
+    return 0;
+}
+
+/* segments from (x, y) to (xend, yend): butt ends, alpha on the colour */
+static void draw_segment(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer *l)
+{
+    const double *x = cc_ldata_num(d, CC_A_X), *y = cc_ldata_num(d, CC_A_Y);
+    const double *xe = cc_ldata_num(d, CC_A_XEND), *ye = cc_ldata_num(d, CC_A_YEND);
+    if (!x || !y || !xe || !ye) return;
+    for (int i = 0; i < d->n; i++) {
+        cc_rgba col = cc_with_alpha(cc_geom_colour(d, l, i), cc_geom_alpha(d, l, i));
+        seg(c, x[i], y[i], xe[i], ye[i], col, cc_lwd_px(c, cc_geom_linewidth(d, l, i) * CC_PT),
+            cc_geom_linetype(d, l, i));
+    }
+}
+
+const cc_geom CC_GEOM_SEGMENT = {
+    .name = "segment", .stat = &CC_STAT_IDENTITY, .position = &CC_POS_IDENTITY,
+    .required = { CC_A_X, CC_A_Y }, .nrequired = 2,
+    .setup_data = setup_segment, .draw = draw_segment, .draw_key = cc_draw_key_path,
+    .def = RANGE_DEFAULTS("NA", NAN, NAN), .aes_used = CC_AES_USED_PATH,
 };

@@ -668,7 +668,42 @@ static void test_geom_ranges(void)
     df_free(df);
 }
 
+static void test_geom_segment_rect(void)
+{
+    ccplot_clear_error();
+    /* segments from point to point; xend / yend default to x / y */
+    DataFrame *df = df_new()
+        ->col_d("x1", (double[]){ 2.62, 3.57 }, 2)->col_d("x2", (double[]){ 3.0, 4.2 }, 2)
+        ->col_d("y1", (double[]){ 21.0, 15.0 }, 2)->col_d("y2", (double[]){ 15.0, 21.0 }, 2)
+        ->col_s("cat", (const char *[]){ "curve", "segment" }, 2)->$$;
+    golden_plot("geom_segment",
+                ccplot(mtcars, aes("wt", "mpg"))
+                    ->geom_point()
+                    ->geom_segment(aes(.x = "x1", .y = "y1", .xend = "x2", .yend = "y2", .colour = "cat"), df,
+                                   .linewidth = 1)
+                    ->geom_segment(aes(.x = "x1", .y = "y2", .xend = "x2"), df, .linetype = "dashed")
+                    ->render(420, 300));
+    df_free(df);
+    /* rectangles: shaded periods behind a line */
+    DataFrame *periods = df_new()
+        ->col_d("start", (double[]){ 1965, 1980 }, 2)->col_d("end", (double[]){ 1970, 1990 }, 2)
+        ->col_d("lo", (double[]){ -1, -1 }, 2)->col_d("hi", (double[]){ 1, 1 }, 2)
+        ->col_s("party", (const char *[]){ "A", "B" }, 2)->$$;
+    double yr[30], val[30];
+    for (int i = 0; i < 30; i++) yr[i] = 1962 + i, val[i] = sin(i / 3.0) * 0.8;
+    DataFrame *series = df_new()->col_d("year", yr, 30)->col_d("value", val, 30)->$$;
+    golden_plot("geom_rect",
+                ccplot(series, aes("year", "value"))
+                    ->geom_rect(aes(.xmin = "start", .xmax = "end", .ymin = "lo", .ymax = "hi", .fill = "party"),
+                                periods, .inherit_aes = 0, .alpha = 0.3)
+                    ->geom_line()
+                    ->render(420, 280));
+    df_free(periods);
+    df_free(series);
+}
+
 TEST_MAIN(TEST_CASE(test_geom_point),
+          TEST_CASE(test_geom_segment_rect),
           TEST_CASE(test_geom_ranges),
           TEST_CASE(test_geom_smooth),
           TEST_CASE(test_geom_ribbon),

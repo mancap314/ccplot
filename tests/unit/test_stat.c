@@ -47,7 +47,7 @@ static void test_stat_count(void)
 {
     char err[200];
     cc_ldata in, out;
-    cc_stat_ctx ctx = { { 0, 0 }, NULL, 0, 0, 0 };
+    cc_stat_ctx ctx = { .x_range = { 0, 0 } };
     cc_layer l = layer_with(CC_LAYER_ARGS());
 
     mpg_class_positions(&in, NULL); /* no fill: x is the only discrete aes */
@@ -92,7 +92,7 @@ static void test_stat_bin(void)
     double x[30];
     for (int i = 0; i < 30; i++) x[i] = i;
     make_x(&in, x, 30);
-    cc_stat_ctx ctx = { { 0, 29 }, NULL, 0, 0, 0 };
+    cc_stat_ctx ctx = { .x_range = { 0, 29 } };
     REQUIRE(CC_STAT_BIN.compute(&l, &in, &out, &ctx, err, sizeof err) == 0);
     CHECK_EQ_INT(out.n, 30);
     int ones = 1;
@@ -108,7 +108,7 @@ static void test_stat_bin(void)
      * are 1..10: [1,2] (2,3] ... (9,10] */
     double y[8] = { 1, 1.5, 2, 2, 3, 3, 3, 10 };
     make_x(&in, y, 8);
-    cc_stat_ctx c2 = { { 1, 10 }, NULL, 0, 0, 0 };
+    cc_stat_ctx c2 = { .x_range = { 1, 10 } };
     cc_layer lw = layer_with(CC_LAYER_ARGS(.binwidth = 1, .boundary = 0));
     REQUIRE(CC_STAT_BIN.compute(&lw, &in, &out, &c2, err, sizeof err) == 0);
     CHECK_EQ_INT(out.n, 9);
@@ -145,7 +145,7 @@ static void test_stat_identity_and_align(void)
     char err[200];
     cc_ldata in, out;
     cc_layer l = layer_with(CC_LAYER_ARGS());
-    cc_stat_ctx ctx = { { 0, 0 }, NULL, 0, 0, 0 };
+    cc_stat_ctx ctx = { .x_range = { 0, 0 } };
     double x[3] = { 3, 1, 2 };
     make_x(&in, x, 3);
     REQUIRE(CC_STAT_IDENTITY.compute(&l, &in, &out, &ctx, err, sizeof err) == 0);
@@ -203,7 +203,7 @@ static void test_stat_boxplot(void)
 {
     char err[200];
     cc_ldata in, out;
-    cc_stat_ctx ctx = { { 0, 0 }, NULL, 0, 0, 0 };
+    cc_stat_ctx ctx = { .x_range = { 0, 0 } };
     cc_layer l = layer_with(CC_LAYER_ARGS());
 
     /* R: quantile type 7 of c(1:10, 30) and Tukey's 1.5 IQR rule */
@@ -307,7 +307,7 @@ static void test_stat_density(void)
     /* the stat: 512 rows over the x scale, computed variables */
     char err[200];
     cc_ldata in, out;
-    cc_stat_ctx ctx = { { 10, 34 }, NULL, 0, 0, 0 };
+    cc_stat_ctx ctx = { .x_range = { 10, 34 } };
     make_x(&in, v, nm);
     cc_layer l = layer_with(CC_LAYER_ARGS());
     REQUIRE(CC_STAT_DENSITY.compute(&l, &in, &out, &ctx, err, sizeof err) == 0);
@@ -360,7 +360,7 @@ static void test_stat_ydensity(void)
 {
     char err[200];
     cc_ldata in, out;
-    cc_stat_ctx ctx = { { 0, 0 }, NULL, 0, 0, 0 };
+    cc_stat_ctx ctx = { .x_range = { 0, 0 } };
     /* group 0 at x = 1: 6 values; group 1 at x = 2: 3 values */
     double x[9] = { 1, 1, 1, 1, 1, 1, 2, 2, 2 }, y[9] = { 1, 2, 2, 3, 4, 6, 10, 11, 13 };
     int g[9] = { 0, 0, 0, 0, 0, 0, 1, 1, 1 };
@@ -428,7 +428,76 @@ static void test_stat_ydensity(void)
     CHECK(cc_stat_find("ydensity") == &CC_STAT_YDENSITY);
 }
 
+static void test_stat_smooth(void)
+{
+    /* R: qt() and pt() */
+    CHECK_NEAR(cc_qt_dist(0.975, 30), 2.042272456301238, 1e-10);
+    CHECK_NEAR(cc_qt_dist(0.975, 10), 2.228138851986274, 1e-10);
+    CHECK_NEAR(cc_qt_dist(0.995, 5), 4.032142983557536, 1e-10);
+    CHECK_NEAR(cc_qt_dist(0.9, 1), 3.077683537175253, 1e-10);
+    CHECK_NEAR(cc_qt_dist(0.025, 30), -2.042272456301238, 1e-10);
+    CHECK_NEAR(cc_pt_dist(0, 7), 0.5, 1e-15);
+
+    /* R: lm(mpg ~ wt, mtcars): 37.2851262 - 5.3444716 wt, sigma 3.045882 */
+    DataFrame *cars = mtcars->$$;
+    int n = cc_df_nrow(cars);
+    const double *wt = cc_df_num(cars, cc_df_find(cars, "wt"));
+    const double *v = cc_df_num(cars, cc_df_find(cars, "mpg"));
+    double w[32], xs[3] = { 0, 1, 3.21725 }, fit[3], se[3];
+    for (int i = 0; i < n; i++) w[i] = 1;
+    CHECK_EQ_INT(cc_lm_poly(wt, v, w, n, 1, xs, 3, fit, se), 30);
+    CHECK_NEAR(fit[0], 37.2851262, 1e-6);
+    CHECK_NEAR(fit[1] - fit[0], -5.3444716, 1e-6);
+    CHECK_NEAR(fit[2], 20.090625, 1e-9);        /* at mean(wt): mean(mpg) */
+    CHECK_NEAR(se[2], 3.045882 / sqrt(32.0), 1e-6);
+    /* R: lm(mpg ~ poly(wt, 2)) = 49.9308 - 13.3803 wt + 1.1711 wt^2 */
+    CHECK_EQ_INT(cc_lm_poly(wt, v, w, n, 2, xs, 3, fit, NULL), 29);
+    CHECK_NEAR(fit[0], 49.9308, 1e-3);
+    CHECK_NEAR(fit[1], 49.9308 - 13.3803 + 1.1711, 2e-3);
+    /* too few points for the degree */
+    CHECK(cc_lm_poly(wt, v, w, 2, 2, xs, 3, fit, NULL) == -1);
+
+    /* the stat: 80 points over the data range, band from qt */
+    char err[200];
+    cc_ldata in, out;
+    cc_stat_ctx ctx = { .x_range = { 1, 6 } };
+    memset(&in, 0, sizeof in);
+    in.n = n;
+    double *ix = cc_ldata_set_num(&in, CC_A_X), *iy = cc_ldata_set_num(&in, CC_A_Y);
+    for (int i = 0; i < n; i++) ix[i] = wt[i], iy[i] = v[i];
+    cc_ldata_add_group(&in);
+    cc_layer l = layer_with(CC_LAYER_ARGS(.method = "lm"));
+    REQUIRE(CC_STAT_SMOOTH.compute(&l, &in, &out, &ctx, err, sizeof err) == 0);
+    CHECK_EQ_INT(out.n, 80);
+    const double *ox = cc_ldata_num(&out, CC_A_X), *oy = cc_ldata_num(&out, CC_A_Y);
+    const double *lo = cc_ldata_num(&out, CC_A_YMIN), *hi = cc_ldata_num(&out, CC_A_YMAX);
+    const double *ose = cc_ldata_extra(&out, "se");
+    REQUIRE(ox && oy && lo && hi && ose);
+    CHECK_NEAR(ox[0], 1.513, 1e-12);
+    CHECK_NEAR(ox[79], 5.424, 1e-12);
+    CHECK_NEAR(hi[40] - oy[40], 2.042272456301238 * ose[40], 1e-9);
+    CHECK_NEAR(oy[0], 37.2851262 - 5.3444716 * 1.513, 1e-6);
+    cc_ldata_free(&out);
+    /* se = 0, fullrange, n */
+    l = layer_with(CC_LAYER_ARGS(.method = "lm", .se = 0, .fullrange = 1, .n = 11));
+    REQUIRE(CC_STAT_SMOOTH.compute(&l, &in, &out, &ctx, err, sizeof err) == 0);
+    CHECK_EQ_INT(out.n, 11);
+    CHECK(!cc_ldata_has(&out, CC_A_YMIN));
+    CHECK_NEAR(cc_ldata_num(&out, CC_A_X)[10], 6, 0);
+    cc_ldata_free(&out);
+    /* errors */
+    l = layer_with(CC_LAYER_ARGS(.method = "lm", .formula = "y ~ log(x)"));
+    CHECK(CC_STAT_SMOOTH.compute(&l, &in, &out, &ctx, err, sizeof err) == -1);
+    CHECK(strstr(err, "unsupported formula \"y ~ log(x)\"") != NULL);
+    l = layer_with(CC_LAYER_ARGS(.method = "glm"));
+    CHECK(CC_STAT_SMOOTH.compute(&l, &in, &out, &ctx, err, sizeof err) == -1);
+    CHECK(strstr(err, "method \"glm\" is not available") != NULL);
+    cc_ldata_free(&in);
+    df_free(cars);
+}
+
 TEST_MAIN(TEST_CASE(test_stat_count),
+          TEST_CASE(test_stat_smooth),
           TEST_CASE(test_stat_ydensity),
           TEST_CASE(test_stat_density),
           TEST_CASE(test_stat_boxplot),

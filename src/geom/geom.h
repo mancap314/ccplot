@@ -53,6 +53,7 @@ typedef struct {
     const char *linetype;
     const char *label;          /* draw_key_text */
     cc_font_face face;
+    int se;                     /* draw_key_smooth: the band is shown */
 } cc_key_data;
 
 typedef struct cc_geom {
@@ -145,5 +146,6 @@ extern const cc_geom CC_GEOM_BOXPLOT;
 extern const cc_geom CC_GEOM_DENSITY;
 extern const cc_geom CC_GEOM_VIOLIN;
 extern const cc_geom CC_GEOM_RIBBON;
+extern const cc_geom CC_GEOM_SMOOTH;
 
 #endif /* CC_GEOM_GEOM_H */

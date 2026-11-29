@@ -26,7 +26,7 @@ static char *dupstr(const char *s)
 #define LAYER_STRINGS(X) X(stat) X(position) X(colour) X(color) X(fill) X(linetype) \
                          X(label) X(fontface) X(closed) X(outlier_colour)         \
                          X(outlier_color) X(outlier_fill) X(kernel) X(bw_rule)    \
-                         X(scale) X(outline_type)
+                         X(scale) X(outline_type) X(method) X(formula)
 
 static void layer_params_own(CcLayerArgs *p)
 {
@@ -103,6 +103,7 @@ static CcPlot *impl_geom_boxplot_(CcLayerArgs a);
 static CcPlot *impl_geom_density_(CcLayerArgs a);
 static CcPlot *impl_geom_violin_(CcLayerArgs a);
 static CcPlot *impl_geom_ribbon_(CcLayerArgs a);
+static CcPlot *impl_geom_smooth_(CcLayerArgs a);
 static CcPlot *impl_labs_(CcLabsArgs a);
 static CcPlot *impl_xlab_(CcLabelArg a);
 static CcPlot *impl_ylab_(CcLabelArg a);
@@ -265,6 +266,7 @@ static CcPlot *impl_geom_boxplot_(CcLayerArgs a) { return add_geom(&CC_GEOM_BOXP
 static CcPlot *impl_geom_density_(CcLayerArgs a) { return add_geom(&CC_GEOM_DENSITY, a); }
 static CcPlot *impl_geom_violin_(CcLayerArgs a) { return add_geom(&CC_GEOM_VIOLIN, a); }
 static CcPlot *impl_geom_ribbon_(CcLayerArgs a) { return add_geom(&CC_GEOM_RIBBON, a); }
+static CcPlot *impl_geom_smooth_(CcLayerArgs a) { return add_geom(&CC_GEOM_SMOOTH, a); }
 
 /* ------------------------------------------------------------------------ */
 /* Rendering                                                                 */

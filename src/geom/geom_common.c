@@ -140,6 +140,7 @@ cc_key_data cc_geom_key_defaults(const cc_layer *l)
     k.linetype = cc_geom_linetype(&none, l, 0);
     k.label = "a";
     k.face = CC_FACE_PLAIN;
+    k.se = l->params.se;
     return k;
 }
 

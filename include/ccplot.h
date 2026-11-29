@@ -325,6 +325,9 @@ typedef struct {
     /* geom_violin: quantile lines, e.g. { 0.25, 0.5, 0.75 }; the list
      * ends at the first value that is NA or not in (0, 1] */
     double draw_quantiles[8];
+    /* stat_smooth (geom_smooth) */
+    double level;           /* confidence level of the band (0.95)     */
+    double span;            /* loess span (0.75)                       */
     int _cc;
     CcAes mapping;          /* layer mapping, combined with the plot's */
     CcDataFrame *data;      /* layer data (default: the plot's data)  */
@@ -343,6 +346,10 @@ typedef struct {
     const char *scale;      /* stat_ydensity: "area", "count", "width" */
     const char *outline_type; /* ribbon/area/density: "both", "upper",
                                * "lower" or "full"                     */
+    const char *method;     /* stat_smooth: "lm" or "loess"; NULL: auto */
+    const char *formula;    /* stat_smooth: "y ~ x", "y ~ poly(x, k)"   */
+    int se;                 /* stat_smooth: confidence band (default 1) */
+    int fullrange;          /* stat_smooth: predict over the x scale    */
     int inherit_aes;        /* default 1 */
     int na_rm;
     int show_legend;        /* -1 = default (NA) */
@@ -361,7 +368,7 @@ typedef struct {
                     .outlier_stroke = CC_NA, .outlier_alpha = CC_NA,           \
                     .bw = CC_NA, .adjust = CC_NA, .n = CC_NA,                  \
                     .bounds = { CC_NA, CC_NA }, .draw_quantiles = { CC_NA },   \
-                    .trim = -1,                                                \
+                    .trim = -1, .level = CC_NA, .span = CC_NA, .se = 1,        \
                     .inherit_aes = 1, .outliers = 1, .show_legend = -1,        \
                     ._cc = 0, __VA_ARGS__ })
 
@@ -562,6 +569,7 @@ typedef struct {
     M(CcPlot *, geom_density_, (CcLayerArgs a), CC_PLOT_SINK)                  \
     M(CcPlot *, geom_violin_, (CcLayerArgs a), CC_PLOT_SINK)                   \
     M(CcPlot *, geom_ribbon_, (CcLayerArgs a), CC_PLOT_SINK)                   \
+    M(CcPlot *, geom_smooth_, (CcLayerArgs a), CC_PLOT_SINK)                   \
     M(CcPlot *, labs_, (CcLabsArgs a), CC_PLOT_SINK)                           \
     M(CcPlot *, xlab_, (CcLabelArg a), CC_PLOT_SINK)                           \
     M(CcPlot *, ylab_, (CcLabelArg a), CC_PLOT_SINK)                           \
@@ -645,6 +653,7 @@ typedef CcPlot Plot;
 #define geom_density(...) geom_density_(CC_LAYER_ARGS(__VA_ARGS__))
 #define geom_violin(...) geom_violin_(CC_LAYER_ARGS(__VA_ARGS__))
 #define geom_ribbon(...) geom_ribbon_(CC_LAYER_ARGS(__VA_ARGS__))
+#define geom_smooth(...) geom_smooth_(CC_LAYER_ARGS(__VA_ARGS__))
 #define labs(...) labs_(CC_ARGS(CcLabsArgs, __VA_ARGS__))
 #define xlab(...) xlab_(CC_ARGS(CcLabelArg, __VA_ARGS__))
 #define ylab(...) ylab_(CC_ARGS(CcLabelArg, __VA_ARGS__))

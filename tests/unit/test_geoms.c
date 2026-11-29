@@ -600,7 +600,35 @@ static void test_geom_ribbon(void)
     ccplot_clear_error();
 }
 
+static void test_geom_smooth(void)
+{
+    ccplot_clear_error();
+    /* ggplot(mpg, aes(displ, hwy)) + geom_point() + geom_smooth(method = "lm") */
+    golden_plot("geom_smooth_lm",
+                ccplot(mpg, aes("displ", "hwy"))->geom_point()->geom_smooth(.method = "lm")->render(480, 340));
+    /* one fit per colour group; the legend key shows the band */
+    golden_plot("geom_smooth_groups",
+                ccplot(mtcars, aes("wt", "mpg", .colour = "factor(cyl)"))
+                    ->geom_point()
+                    ->geom_smooth(.method = "lm")
+                    ->render(480, 340));
+    /* polynomial formula, 99% band, fullrange; a second fit without band */
+    golden_plot("geom_smooth_poly",
+                ccplot(mpg, aes("displ", "hwy"))
+                    ->geom_point(.colour = "grey50")
+                    ->geom_smooth(.method = "lm", .formula = "y ~ poly(x, 2)", .level = 0.99,
+                                  .fill = "orange", .colour = "darkorange")
+                    ->geom_smooth(.method = "lm", .se = 0, .fullrange = 1, .linetype = "dashed",
+                                  .colour = "black", .linewidth = 0.5)
+                    ->render(480, 340));
+    /* ggplot2's default methods are loess (< 1000 points) and gam */
+    CHECK(ccplot(mpg, aes("displ", "hwy"))->geom_smooth()->render(100, 100) == NULL);
+    CHECK(strstr(ccplot_last_error(), "method \"loess\" is not available") != NULL);
+    ccplot_clear_error();
+}
+
 TEST_MAIN(TEST_CASE(test_geom_point),
+          TEST_CASE(test_geom_smooth),
           TEST_CASE(test_geom_ribbon),
           TEST_CASE(test_geom_violin),
           TEST_CASE(test_geom_density),

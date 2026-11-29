@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 97 / 141 tasks done. Current phase: Phase 6 (Phases 0–5 complete; v0.1.0 MVP tagged).
+**Status:** 98 / 141 tasks done. Current phase: Phase 6 (Phases 0–5 complete; v0.1.0 MVP tagged).
 
 ---
 
@@ -114,7 +114,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [x] `geom_boxplot` / `stat_boxplot`
 - [x] `geom_violin` / `stat_ydensity`
 - [x] `geom_density` / `stat_density` (KDE, `bw.nrd0`)
-- [ ] `geom_smooth` / `stat_smooth` (`lm`, with SE ribbon)
+- [x] `geom_smooth` / `stat_smooth` (`lm`, with SE ribbon)
 - [ ] `stat_smooth` `loess` method
 - [x] `geom_ribbon`
 - [ ] `geom_errorbar`, `geom_pointrange`, `geom_linerange`, `geom_crossbar`

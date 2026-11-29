@@ -16,6 +16,7 @@ typedef struct {
     int nloc;
     double adjust;
     double width; /* stat_boxplot: box width from setup_params */
+    int degree;   /* stat_smooth: polynomial degree of the formula */
 } cc_stat_ctx;
 
 typedef struct cc_stat {
@@ -34,6 +35,17 @@ extern const cc_stat CC_STAT_ALIGN;
 extern const cc_stat CC_STAT_BOXPLOT;
 extern const cc_stat CC_STAT_DENSITY;
 extern const cc_stat CC_STAT_YDENSITY;
+extern const cc_stat CC_STAT_SMOOTH;
+
+/* R's pt(t, df) and qt(p, df) (Student t). */
+double cc_pt_dist(double t, double df);
+double cc_qt_dist(double p, double df);
+
+/* Weighted least squares fit of y ~ poly(x, degree) with predictions (and
+ * their standard errors when se != NULL) at xs; returns the residual
+ * degrees of freedom, or -1 (rank deficient / out of memory). */
+int cc_lm_poly(const double *x, const double *y, const double *w, int n, int degree, const double *xs,
+               int nout, double *fit, double *se);
 
 /* Kernels of R's density(). */
 typedef enum {
@@ -62,7 +74,7 @@ int cc_density(const double *x, const double *w, int nx, double bw, cc_kernel ke
 double cc_quantile7(const double *x, int n, double p);
 
 /* Looks a stat up by name ("identity", "count", "bin", "align", "boxplot",
- * "density", "ydensity"). */
+ * "density", "ydensity", "smooth"). */
 const cc_stat *cc_stat_find(const char *name);
 
 /*

@@ -374,6 +374,10 @@ typedef struct {
     double label_r;         /* corner radius (0.15)                    */
     double label_size;      /* border width (0.25; 0 = no border)      */
     CcDoubles breaks;       /* stat_contour: levels (default: pretty)  */
+    CcDoubles h;            /* stat_density_2d: bandwidths (x, y); one
+                             * value for both. Default: bandwidth.nrd */
+    int contour;            /* stat_density_2d: contour lines (default 1) */
+    const char *contour_var; /* "density" (default), "ndensity", "count" */
     int pad;                /* stat_bin: empty bin at each end (default:
                              * on for geom_freqpoly only)              */
     int inherit_aes;        /* default 1 */
@@ -397,7 +401,7 @@ typedef struct {
                     .bounds = { CC_NA, CC_NA }, .draw_quantiles = { CC_NA },   \
                     .trim = -1, .level = CC_NA, .span = CC_NA, .se = 1,        \
                     .pad = -1, .label_padding = CC_NA, .label_r = CC_NA,       \
-                    .label_size = CC_NA,                                       \
+                    .label_size = CC_NA, .contour = 1,                                       \
                     .inherit_aes = 1, .outliers = 1, .show_legend = -1,        \
                     ._cc = 0, __VA_ARGS__ })
 
@@ -625,6 +629,7 @@ typedef struct {
     M(CcPlot *, geom_raster_, (CcLayerArgs a), CC_PLOT_SINK)                   \
     M(CcPlot *, geom_rug_, (CcLayerArgs a), CC_PLOT_SINK)                      \
     M(CcPlot *, geom_contour_, (CcLayerArgs a), CC_PLOT_SINK)                  \
+    M(CcPlot *, geom_density_2d_, (CcLayerArgs a), CC_PLOT_SINK)               \
     M(CcPlot *, labs_, (CcLabsArgs a), CC_PLOT_SINK)                           \
     M(CcPlot *, xlab_, (CcLabelArg a), CC_PLOT_SINK)                           \
     M(CcPlot *, ylab_, (CcLabelArg a), CC_PLOT_SINK)                           \
@@ -723,6 +728,7 @@ typedef CcPlot Plot;
 #define geom_raster(...) geom_raster_(CC_LAYER_ARGS(__VA_ARGS__))
 #define geom_rug(...) geom_rug_(CC_LAYER_ARGS(__VA_ARGS__))
 #define geom_contour(...) geom_contour_(CC_LAYER_ARGS(__VA_ARGS__))
+#define geom_density_2d(...) geom_density_2d_(CC_LAYER_ARGS(__VA_ARGS__))
 #define labs(...) labs_(CC_ARGS(CcLabsArgs, __VA_ARGS__))
 #define xlab(...) xlab_(CC_ARGS(CcLabelArg, __VA_ARGS__))
 #define ylab(...) ylab_(CC_ARGS(CcLabelArg, __VA_ARGS__))

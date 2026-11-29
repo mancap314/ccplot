@@ -27,7 +27,19 @@ static char *dupstr(const char *s)
                          X(label) X(fontface) X(closed) X(outlier_colour)         \
                          X(outlier_color) X(outlier_fill) X(kernel) X(bw_rule)    \
                          X(scale) X(outline_type) X(method) X(formula)            \
-                         X(direction) X(sides)
+                         X(direction) X(sides) X(contour_var)
+
+/* CcDoubles parameters, copied like the strings */
+#define LAYER_VECTORS(X) X(breaks) X(h)
+#define OWN_VECTOR(f) p->f = own_doubles(p->f);
+#define FREE_VECTOR(f) free((double *)p->f.v);
+
+static CcDoubles own_doubles(CcDoubles d)
+{
+    double *v = NULL;
+    if (d.v && d.n > 0 && (v = malloc((size_t)d.n * sizeof *v))) memcpy(v, d.v, (size_t)d.n * sizeof *v);
+    return (CcDoubles){ v, v ? d.n : 0 };
+}
 
 static void layer_params_own(CcLayerArgs *p)
 {
@@ -39,11 +51,7 @@ static void layer_params_own(CcLayerArgs *p)
     memset(&p->mapping, 0, sizeof p->mapping); /* held in cc_layer.mapping */
     p->data = NULL;                             /* held in cc_layer.data */
     /* vectors (cc_c compound literals live only as long as the caller's block) */
-    double *v = NULL;
-    if (p->breaks.v && p->breaks.n > 0 && (v = malloc((size_t)p->breaks.n * sizeof *v)))
-        memcpy(v, p->breaks.v, (size_t)p->breaks.n * sizeof *v);
-    p->breaks.v = v;
-    if (!v) p->breaks.n = 0;
+    LAYER_VECTORS(OWN_VECTOR)
 }
 
 static void layer_params_free(CcLayerArgs *p)
@@ -51,7 +59,7 @@ static void layer_params_free(CcLayerArgs *p)
 #define X(f) free((char *)p->f);
     LAYER_STRINGS(X)
 #undef X
-    free((double *)p->breaks.v);
+    LAYER_VECTORS(FREE_VECTOR)
 }
 
 void cc_layer_free(cc_layer *l);
@@ -126,6 +134,7 @@ static CcPlot *impl_geom_tile_(CcLayerArgs a);
 static CcPlot *impl_geom_raster_(CcLayerArgs a);
 static CcPlot *impl_geom_rug_(CcLayerArgs a);
 static CcPlot *impl_geom_contour_(CcLayerArgs a);
+static CcPlot *impl_geom_density_2d_(CcLayerArgs a);
 static CcPlot *impl_labs_(CcLabsArgs a);
 static CcPlot *impl_xlab_(CcLabelArg a);
 static CcPlot *impl_ylab_(CcLabelArg a);
@@ -301,6 +310,7 @@ static CcPlot *impl_geom_tile_(CcLayerArgs a) { return add_geom(&CC_GEOM_TILE, a
 static CcPlot *impl_geom_raster_(CcLayerArgs a) { return add_geom(&CC_GEOM_RASTER, a); }
 static CcPlot *impl_geom_rug_(CcLayerArgs a) { return add_geom(&CC_GEOM_RUG, a); }
 static CcPlot *impl_geom_contour_(CcLayerArgs a) { return add_geom(&CC_GEOM_CONTOUR, a); }
+static CcPlot *impl_geom_density_2d_(CcLayerArgs a) { return add_geom(&CC_GEOM_DENSITY_2D, a); }
 /* geom_jitter: points with position_jitter(width, height) */
 static CcPlot *impl_geom_jitter_(CcLayerArgs a)
 {

@@ -220,6 +220,21 @@ static void test_geom_contour(void)
     df_free(df);
 }
 
+static void test_geom_density_2d(void)
+{
+    ccplot_clear_error();
+    /* the ggplot2 example on mtcars: points and density contours */
+    golden_plot("geom_density_2d",
+                ccplot(mtcars, aes("wt", "mpg"))->geom_point()->geom_density_2d()->render(480, 360));
+    /* one density per group, contour levels shared across facets; h and bins */
+    golden_plot("geom_density_2d_groups",
+                ccplot(mtcars, aes("hp", "qsec", .colour = "factor(am)"))
+                    ->geom_point()
+                    ->geom_density_2d(.h = cc_c(80, 3), .bins = 6)
+                    ->facet_wrap("~ vs")
+                    ->render(560, 320));
+}
+
 static void test_geom_reference_lines(void)
 {
     ccplot_clear_error();
@@ -893,6 +908,7 @@ TEST_MAIN(TEST_CASE(test_geom_point),
           TEST_CASE(test_geom_text),
           TEST_CASE(test_geom_label),
           TEST_CASE(test_geom_contour),
+          TEST_CASE(test_geom_density_2d),
           TEST_CASE(test_geom_area),
           TEST_CASE(test_geom_histogram),
           TEST_CASE(test_geom_col_bar),

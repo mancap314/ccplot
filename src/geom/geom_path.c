@@ -135,6 +135,20 @@ const cc_geom CC_GEOM_CONTOUR = {
     .aes_used = CC_AES_USED_PATH,
 };
 
+/* GeomDensity2d: GeomPath drawing stat_density_2d's contours. */
+const cc_geom CC_GEOM_DENSITY_2D = {
+    .name = "density_2d",
+    .stat = &CC_STAT_DENSITY_2D,
+    .position = &CC_POS_IDENTITY,
+    .required = { CC_A_X, CC_A_Y },
+    .nrequired = 2,
+    .draw = draw_path,
+    .draw_key = cc_draw_key_path,
+    .def = { .colour = "#3366FF", .fill = "NA", .linetype = "solid", .size = NAN,
+             .linewidth = 0.5, .alpha = NAN, .shape = NAN, .stroke = NAN },
+    .aes_used = CC_AES_USED_PATH,
+};
+
 const cc_geom CC_GEOM_LINE = {
     .name = "line",
     .stat = &CC_STAT_IDENTITY,

@@ -201,8 +201,9 @@ int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
     if (map_discrete_positions(b, b->xs, b->xslot, cc_aes_is_x, err, errsz)) goto fail;
     if (map_discrete_positions(b, b->ys, b->yslot, cc_aes_is_y, err, errsz)) goto fail;
 
-    /* 3. stats per panel, with the slot's x dimension for binning */
+    /* 3. stats per panel, with the slot's x / y dimensions (binning, kde2d) */
     train_positions(b, b->xs, b->nxs, b->xslot, cc_aes_is_x);
+    train_positions(b, b->ys, b->nys, b->yslot, cc_aes_is_y);
     for (int i = 0; i < p->nlayers; i++) {
         const cc_layer *l = &p->layers[i];
         /* finite z range of the whole layer (StatContour$setup_params) */
@@ -215,11 +216,13 @@ int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
         }
         for (int q = 0; q < b->npanels; q++) {
             cc_ldata *d = cc_built_ld(b, i, q);
-            const cc_scale *xs = &b->xs[b->xslot[q]];
+            const cc_scale *xs = &b->xs[b->xslot[q]], *ys = &b->ys[b->yslot[q]];
             cc_stat_ctx ctx;
             memset(&ctx, 0, sizeof ctx);
             ctx.x_range[0] = xs->has_range ? xs->range[0] : 0;
             ctx.x_range[1] = xs->has_range ? xs->range[1] : 1;
+            ctx.y_range[0] = ys->has_range ? ys->range[0] : 0;
+            ctx.y_range[1] = ys->has_range ? ys->range[1] : 1;
             ctx.z_range[0] = zr[0];
             ctx.z_range[1] = zr[1];
             cc_ldata out;
@@ -229,6 +232,18 @@ int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
             }
             cc_ldata_free(d);
             *d = out;
+        }
+        /* layer-wide second step (stat_density_2d's contours) */
+        if (l->stat->finish) {
+            cc_ldata *panels[CC_FACET_MAX_PANELS];
+            for (int q = 0; q < b->npanels; q++) panels[q] = cc_built_ld(b, i, q);
+            if (l->stat->finish(l, panels, b->npanels, e, sizeof e)) {
+                snprintf(err, errsz, "layer %d (geom_%s): %s", i + 1, l->geom->name, e);
+                goto fail;
+            }
+        }
+        for (int q = 0; q < b->npanels; q++) {
+            cc_ldata *d = cc_built_ld(b, i, q);
             const char *dy = l->stat->default_y;
             if (dy && !cc_ldata_has(d, CC_A_Y) && cc_ldata_extra(d, dy)) {
                 double *y = cc_ldata_set_num(d, CC_A_Y);

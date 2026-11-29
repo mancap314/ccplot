@@ -636,7 +636,66 @@ static void test_stat_contour(void)
     cc_ldata_free(&in);
 }
 
+static double dnorm_ref(double u) { return exp(-0.5 * u * u) / sqrt(2 * 3.14159265358979323846); }
+
+static void test_stat_density_2d(void)
+{
+    /* kde2d against its formula: sum_k phi(.)phi(.) / (n hx hy), h / 4 */
+    double x[3] = { 1, 2, 3 }, y[3] = { 1, 3, 2 }, gx[3], gy[3], z[9];
+    REQUIRE(cc_kde2d(x, y, 3, (const double[]){ 1, 2 }, 3, 3, (const double[]){ 1, 3, 1, 3 }, gx, gy, z) == 0);
+    CHECK_NEAR(gx[1], 2, 0);
+    for (int j = 0; j < 3; j++)
+        for (int i = 0; i < 3; i++) {
+            double s = 0;
+            for (int k = 0; k < 3; k++) s += dnorm_ref((gx[i] - x[k]) / 0.25) * dnorm_ref((gy[j] - y[k]) / 0.5);
+            CHECK_NEAR(z[j * 3 + i], s / (3 * 0.25 * 0.5), 1e-15);
+        }
+
+    /* the stat on mtcars (wt, mpg) */
+    DataFrame *cars = mtcars->$$;
+    cc_ldata in, out;
+    make_xy(&in, cc_df_num(cars, cc_df_find(cars, "wt")), cc_df_num(cars, cc_df_find(cars, "mpg")), NULL, 32, 1);
+    in.aes[CC_A_X].mapped_discrete = 0;
+    /* MASS::bandwidth.nrd(mtcars$wt) = 4 * 1.06 * (IQR / 1.34) * 32^-0.2 */
+    CHECK_NEAR(4 * cc_bw_nrd(cc_df_num(cars, cc_df_find(cars, "wt")), 32), 4 * 1.06 * (3.61 - 2.58125) / 1.34 * 0.5, 1e-12);
+    char err[160];
+    /* contour = 0: the grid; wide limits hold (nearly) all the mass */
+    cc_stat_ctx ctx = { .x_range = { -5, 12 }, .y_range = { -20, 60 } };
+    cc_layer l = layer_with(CC_LAYER_ARGS(.contour = 0, .n = 120));
+    REQUIRE(CC_STAT_DENSITY_2D.compute(&l, &in, &out, &ctx, err, sizeof err) == 0);
+    REQUIRE(out.n == 120 * 120);
+    const double *d = cc_ldata_extra(&out, "density");
+    double mass = 0, dmax = 0;
+    for (int k = 0; k < out.n; k++) mass += d[k], dmax = fmax(dmax, d[k]);
+    mass *= (17.0 / 119) * (80.0 / 119);
+    CHECK_NEAR(mass, 1, 2e-3);
+    CHECK_NEAR(cc_ldata_num(&out, CC_A_X)[1] - cc_ldata_num(&out, CC_A_X)[0], 17.0 / 119, 1e-12);
+    CHECK_NEAR(cc_ldata_num(&out, CC_A_Y)[120], -20 + 80.0 / 119, 1e-12); /* x varies fastest */
+    CHECK_NEAR(cc_ldata_extra(&out, "count")[5000], 32 * d[5000], 1e-15);
+    CHECK_NEAR(cc_ldata_extra(&out, "ndensity")[5000], d[5000] / dmax, 1e-15);
+    /* finish: contours, one group per line, levels from pretty(range) */
+    cc_ldata *panels[1] = { &out };
+    l.params.contour = 1;
+    REQUIRE(CC_STAT_DENSITY_2D.finish(&l, panels, 1, err, sizeof err) == 0);
+    CHECK(out.n > 0 && out.ngroups >= 3);
+    CHECK(cc_ldata_extra(&out, "level") != NULL);
+    cc_ldata_free(&out);
+
+    /* errors: bad contour_var, zero bandwidth */
+    l = layer_with(CC_LAYER_ARGS(.contour_var = "level"));
+    CHECK(CC_STAT_DENSITY_2D.compute(&l, &in, &out, &ctx, err, sizeof err) == -1);
+    CHECK(strstr(err, "contour_var") != NULL);
+    cc_ldata_free(&in);
+    make_xy(&in, (const double[]){ 1, 1, 1 }, (const double[]){ 1, 2, 3 }, NULL, 3, 1);
+    l = layer_with(CC_LAYER_ARGS());
+    CHECK(CC_STAT_DENSITY_2D.compute(&l, &in, &out, &ctx, err, sizeof err) == -1);
+    CHECK(strstr(err, "bandwidth") != NULL);
+    cc_ldata_free(&in);
+    df_free(cars);
+}
+
 TEST_MAIN(TEST_CASE(test_stat_count),
+          TEST_CASE(test_stat_density_2d),
           TEST_CASE(test_stat_contour),
           TEST_CASE(test_stat_smooth),
           TEST_CASE(test_stat_ydensity),

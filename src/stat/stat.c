@@ -103,7 +103,7 @@ static int identity_compute(const cc_layer *l, const cc_ldata *in, cc_ldata *out
     return 0;
 }
 
-const cc_stat CC_STAT_IDENTITY = { "identity", identity_compute, NULL };
+const cc_stat CC_STAT_IDENTITY = { .name = "identity", .compute = identity_compute };
 
 /* ------------------------------------------------------------------------ */
 /* stat_count                                                                */
@@ -178,7 +178,7 @@ static int count_compute(const cc_layer *l, const cc_ldata *in, cc_ldata *out, c
     return cc_stat_by_group(l, in, out, ctx, count_group, err, errsz);
 }
 
-const cc_stat CC_STAT_COUNT = { "count", count_compute, "count" };
+const cc_stat CC_STAT_COUNT = { .name = "count", .compute = count_compute, .default_y = "count" };
 
 /* ------------------------------------------------------------------------ */
 /* stat_bin (ggplot2's bin_breaks_* / bin_vector)                           */
@@ -364,7 +364,7 @@ static int bin_compute(const cc_layer *l, const cc_ldata *in, cc_ldata *out, con
     return cc_stat_by_group(l, in, out, ctx, bin_group, err, errsz);
 }
 
-const cc_stat CC_STAT_BIN = { "bin", bin_compute, "count" };
+const cc_stat CC_STAT_BIN = { .name = "bin", .compute = bin_compute, .default_y = "count" };
 
 /* ------------------------------------------------------------------------ */
 /* Lookup                                                                    */
@@ -374,7 +374,7 @@ const cc_stat *cc_stat_find(const char *name)
 {
     const cc_stat *all[] = { &CC_STAT_IDENTITY, &CC_STAT_COUNT, &CC_STAT_BIN, &CC_STAT_ALIGN,
                              &CC_STAT_BOXPLOT, &CC_STAT_DENSITY,
-                             &CC_STAT_YDENSITY, &CC_STAT_SMOOTH, &CC_STAT_CONTOUR };
+                             &CC_STAT_YDENSITY, &CC_STAT_SMOOTH, &CC_STAT_CONTOUR, &CC_STAT_DENSITY_2D };
     for (size_t i = 0; i < sizeof all / sizeof *all; i++)
         if (name && strcmp(name, all[i]->name) == 0) return all[i];
     return NULL;

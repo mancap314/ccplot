@@ -11,6 +11,7 @@
 /* Information from the scales at compute time. */
 typedef struct {
     double x_range[2];  /* x scale dimension (all layers), for stat_bin */
+    double y_range[2];  /* y scale dimension, for stat_density_2d */
     /* panel-level helpers set by a stat's compute (stat_align) */
     const double *loc;
     int nloc;
@@ -26,6 +27,9 @@ typedef struct cc_stat {
     /* Computes `out` from `in` (all groups). 0, or -1 with `err` set. */
     int (*compute)(const cc_layer *l, const cc_ldata *in, cc_ldata *out, const cc_stat_ctx *ctx,
                    char *err, size_t errsz);
+    /* Optional second step over all panels of the layer, after compute
+     * (ggplot2's compute_layer work that needs every panel). */
+    int (*finish)(const cc_layer *l, cc_ldata *const *panels, int npanels, char *err, size_t errsz);
     /* Computed variable mapped to y by default (ggplot's after_stat()). */
     const char *default_y;
 } cc_stat;
@@ -39,6 +43,13 @@ extern const cc_stat CC_STAT_DENSITY;
 extern const cc_stat CC_STAT_YDENSITY;
 extern const cc_stat CC_STAT_SMOOTH;
 extern const cc_stat CC_STAT_CONTOUR;
+extern const cc_stat CC_STAT_DENSITY_2D;
+
+/* MASS::kde2d(x, y, h, n = c(nx, ny), lims = c(xlo, xhi, ylo, yhi)):
+ * grid gx (nx), gy (ny) and densities z[j * nx + i]. 0, or -1 when out of
+ * memory. */
+int cc_kde2d(const double *x, const double *y, int n, const double h[2], int nx, int ny,
+             const double lims[4], double *gx, double *gy, double *z);
 
 /* R's pretty(c(lo, hi), n): writes up to `max` equally spaced round values
  * covering [lo, hi]; returns their count. */

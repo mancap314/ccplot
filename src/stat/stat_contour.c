@@ -373,10 +373,11 @@ static int find_value(const double *s, int n, double v)
 
 #define MAX_BREAKS 1024
 
-static int contour_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, const cc_stat_ctx *ctx,
-                         char *err, size_t errsz)
+/* Isolines of the heights zv over one group's x/y grid (compute_group). */
+static int contour_xyz(const cc_layer *l, const cc_ldata *g, const double *zv, cc_ldata *res,
+                       const cc_stat_ctx *ctx, char *err, size_t errsz)
 {
-    const double *x = cc_ldata_num(g, CC_A_X), *y = cc_ldata_num(g, CC_A_Y), *zv = cc_ldata_num(g, CC_A_Z);
+    const double *x = cc_ldata_num(g, CC_A_X), *y = cc_ldata_num(g, CC_A_Y);
     if (!x || !y || !zv) return 0;
     double breaks[MAX_BREAKS];
     int nb;
@@ -453,15 +454,15 @@ done:
     return rc;
 }
 
-/* Each isoline becomes its own group (ggplot2: group-level-piece). */
-static int compute_contour(const cc_layer *l, const cc_ldata *in, cc_ldata *out, const cc_stat_ctx *ctx,
-                           char *err, size_t errsz)
+static int contour_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, const cc_stat_ctx *ctx,
+                         char *err, size_t errsz)
 {
-    if (in->n > 0 && !cc_ldata_has(in, CC_A_Z)) {
-        snprintf(err, errsz, "stat_contour() requires the z aesthetic");
-        return -1;
-    }
-    if (cc_stat_by_group(l, in, out, ctx, contour_group, err, errsz)) return -1;
+    return contour_xyz(l, g, cc_ldata_num(g, CC_A_Z), res, ctx, err, errsz);
+}
+
+/* Each isoline becomes its own group (ggplot2: group-level-piece). */
+static void group_by_piece(cc_ldata *out)
+{
     const double *piece = cc_ldata_extra(out, "piece");
     int ng = 0, prev = -1;
     for (int i = 0; i < out->n; i++) {
@@ -472,7 +473,178 @@ static int compute_contour(const cc_layer *l, const cc_ldata *in, cc_ldata *out,
     }
     out->ngroups = ng;
     out->no_group = 0;
+}
+
+static int compute_contour(const cc_layer *l, const cc_ldata *in, cc_ldata *out, const cc_stat_ctx *ctx,
+                           char *err, size_t errsz)
+{
+    if (in->n > 0 && !cc_ldata_has(in, CC_A_Z)) {
+        snprintf(err, errsz, "stat_contour() requires the z aesthetic");
+        return -1;
+    }
+    if (cc_stat_by_group(l, in, out, ctx, contour_group, err, errsz)) return -1;
+    group_by_piece(out);
     return 0;
 }
 
 const cc_stat CC_STAT_CONTOUR = { .name = "contour", .compute = compute_contour };
+
+/* ------------------------------------------------------------------------ */
+/* stat_density_2d                                                          */
+/* ------------------------------------------------------------------------ */
+
+static double dnorm0(double u) { return 0.3989422804014327 * exp(-0.5 * u * u); }
+
+/*
+ * MASS::kde2d(x, y, h, n, lims): a product Gaussian kernel with standard
+ * deviations h / 4 on an nx x ny grid over lims; z[j * nx + i] at
+ * (gx[i], gy[j]).
+ */
+int cc_kde2d(const double *x, const double *y, int n, const double h[2], int nx, int ny,
+             const double lims[4], double *gx, double *gy, double *z)
+{
+    for (int i = 0; i < nx; i++) gx[i] = nx > 1 ? lims[0] + i * ((lims[1] - lims[0]) / (nx - 1)) : lims[0];
+    for (int j = 0; j < ny; j++) gy[j] = ny > 1 ? lims[2] + j * ((lims[3] - lims[2]) / (ny - 1)) : lims[2];
+    if (nx > 1) gx[nx - 1] = lims[1];
+    if (ny > 1) gy[ny - 1] = lims[3];
+    double hx = h[0] / 4, hy = h[1] / 4;
+    size_t nn = (size_t)(n > 0 ? n : 1);
+    double *ax = malloc((size_t)nx * nn * sizeof *ax);
+    double *ay = malloc((size_t)ny * nn * sizeof *ay);
+    if (!ax || !ay) {
+        free(ax);
+        free(ay);
+        return -1;
+    }
+    for (int i = 0; i < nx; i++)
+        for (int k = 0; k < n; k++) ax[(size_t)i * nn + (size_t)k] = dnorm0((gx[i] - x[k]) / hx);
+    for (int j = 0; j < ny; j++)
+        for (int k = 0; k < n; k++) ay[(size_t)j * nn + (size_t)k] = dnorm0((gy[j] - y[k]) / hy);
+    double norm = n * hx * hy;
+    for (int j = 0; j < ny; j++)
+        for (int i = 0; i < nx; i++) {
+            double s = 0;
+            const double *a = ax + (size_t)i * nn, *b = ay + (size_t)j * nn;
+            for (int k = 0; k < n; k++) s += a[k] * b[k];
+            z[(size_t)j * (size_t)nx + (size_t)i] = s / norm;
+        }
+    free(ax);
+    free(ay);
+    return 0;
+}
+
+/* StatDensity2d$compute_group: the density grid of one group. */
+static int density2d_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, const cc_stat_ctx *ctx,
+                           char *err, size_t errsz)
+{
+    const double *x0 = cc_ldata_num(g, CC_A_X), *y0 = cc_ldata_num(g, CC_A_Y);
+    if (!x0 || !y0) return 0;
+    double *x = malloc((size_t)(g->n > 0 ? g->n : 1) * sizeof *x);
+    double *y = malloc((size_t)(g->n > 0 ? g->n : 1) * sizeof *y);
+    if (!x || !y) {
+        free(x);
+        free(y);
+        snprintf(err, errsz, "out of memory in stat_density_2d");
+        return -1;
+    }
+    int n = 0;
+    for (int i = 0; i < g->n; i++)
+        if (isfinite(x0[i]) && isfinite(y0[i])) x[n] = x0[i], y[n] = y0[i], n++;
+    /* precompute_2d_bw(): MASS::bandwidth.nrd = 4 * bw.nrd, times adjust */
+    double h[2];
+    const CcDoubles *hp = &l->params.h;
+    if (hp->n > 0) {
+        h[0] = hp->v[0];
+        h[1] = hp->v[hp->n > 1 ? 1 : 0];
+    } else {
+        double adj = l->params.adjust == l->params.adjust ? l->params.adjust : 1;
+        h[0] = n >= 2 ? 4 * cc_bw_nrd(x, n) * adj : NAN;
+        h[1] = n >= 2 ? 4 * cc_bw_nrd(y, n) * adj : NAN;
+    }
+    if (!(h[0] > 0) || !(h[1] > 0)) {
+        free(x);
+        free(y);
+        snprintf(err, errsz, "the bandwidth h must be positive (too few unique x or y values?)");
+        return -1;
+    }
+    int grid = l->params.n == l->params.n && l->params.n >= 2 ? (int)l->params.n : 100;
+    double lims[4] = { ctx->x_range[0], ctx->x_range[1], ctx->y_range[0], ctx->y_range[1] };
+    int m = grid * grid, rc = -1;
+    double *gx = malloc((size_t)grid * sizeof *gx), *gy = malloc((size_t)grid * sizeof *gy);
+    double *z = malloc((size_t)m * sizeof *z);
+    if (!gx || !gy || !z || cc_kde2d(x, y, n, h, grid, grid, lims, gx, gy, z)) goto done;
+    res->n = m;
+    double *ox = cc_ldata_set_num(res, CC_A_X), *oy = cc_ldata_set_num(res, CC_A_Y);
+    double *dens = cc_ldata_add_extra(res, "density"), *nd = cc_ldata_add_extra(res, "ndensity");
+    double *cnt = cc_ldata_add_extra(res, "count"), *nn = cc_ldata_add_extra(res, "n");
+    if (!ox || !oy || !dens || !nd || !cnt || !nn) goto done;
+    double zmax = 0;
+    for (int k = 0; k < m; k++) zmax = fmax(zmax, z[k]);
+    /* expand.grid(x, y): x varies fastest */
+    for (int k = 0; k < m; k++) {
+        ox[k] = gx[k % grid];
+        oy[k] = gy[k / grid];
+        dens[k] = z[k];
+        nd[k] = z[k] / zmax;
+        cnt[k] = n * z[k];
+        nn[k] = n;
+    }
+    rc = 0;
+done:
+    if (rc) snprintf(err, errsz, "out of memory in stat_density_2d");
+    free(gx);
+    free(gy);
+    free(z);
+    free(x);
+    free(y);
+    return rc;
+}
+
+static int density2d_compute(const cc_layer *l, const cc_ldata *in, cc_ldata *out, const cc_stat_ctx *ctx,
+                             char *err, size_t errsz)
+{
+    const char *cv = l->params.contour_var;
+    if (cv && strcmp(cv, "density") && strcmp(cv, "ndensity") && strcmp(cv, "count")) {
+        snprintf(err, errsz, "contour_var must be \"density\", \"ndensity\" or \"count\", not \"%s\"", cv);
+        return -1;
+    }
+    return cc_stat_by_group(l, in, out, ctx, density2d_group, err, errsz);
+}
+
+static int density2d_contour_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res,
+                                   const cc_stat_ctx *ctx, char *err, size_t errsz)
+{
+    const char *cv = l->params.contour_var ? l->params.contour_var : "density";
+    return contour_xyz(l, g, cc_ldata_extra(g, cv), res, ctx, err, errsz);
+}
+
+/* StatDensity2d$compute_layer: contours of the density, with breaks from
+ * its range over the whole layer. */
+static int density2d_finish(const cc_layer *l, cc_ldata *const *panels, int np, char *err, size_t errsz)
+{
+    if (!l->params.contour) return 0;
+    const char *cv = l->params.contour_var ? l->params.contour_var : "density";
+    cc_stat_ctx ctx;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.z_range[0] = INFINITY;
+    ctx.z_range[1] = -INFINITY;
+    for (int q = 0; q < np; q++) {
+        const double *z = cc_ldata_extra(panels[q], cv);
+        for (int i = 0; z && i < panels[q]->n; i++)
+            if (isfinite(z[i])) {
+                ctx.z_range[0] = fmin(ctx.z_range[0], z[i]);
+                ctx.z_range[1] = fmax(ctx.z_range[1], z[i]);
+            }
+    }
+    for (int q = 0; q < np; q++) {
+        cc_ldata out;
+        if (cc_stat_by_group(l, panels[q], &out, &ctx, density2d_contour_group, err, errsz)) return -1;
+        group_by_piece(&out);
+        cc_ldata_free(panels[q]);
+        *panels[q] = out;
+    }
+    return 0;
+}
+
+const cc_stat CC_STAT_DENSITY_2D = { .name = "density_2d", .compute = density2d_compute,
+                                     .finish = density2d_finish };

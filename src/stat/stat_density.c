@@ -363,7 +363,7 @@ static int density_compute(const cc_layer *l, const cc_ldata *in, cc_ldata *out,
     return cc_stat_by_group(l, in, out, ctx, density_group, err, errsz);
 }
 
-const cc_stat CC_STAT_DENSITY = { "density", density_compute, "density" };
+const cc_stat CC_STAT_DENSITY = { .name = "density", .compute = density_compute, .default_y = "density" };
 
 /* ------------------------------------------------------------------------ */
 /* stat_ydensity (ggplot2's StatYdensity, for geom_violin)                   */
@@ -460,4 +460,4 @@ static int ydensity_compute(const cc_layer *l, const cc_ldata *in, cc_ldata *out
     return 0;
 }
 
-const cc_stat CC_STAT_YDENSITY = { "ydensity", ydensity_compute, NULL };
+const cc_stat CC_STAT_YDENSITY = { .name = "ydensity", .compute = ydensity_compute };

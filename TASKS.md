@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 99 / 142 tasks done. Current phase: Phase 6 (Phases 0–5 complete; v0.1.0 MVP tagged).
+**Status:** 100 / 142 tasks done. Current phase: Phase 6 (Phases 0–5 complete; v0.1.0 MVP tagged).
 
 ---
 
@@ -118,7 +118,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [x] `stat_smooth` `loess` method
 - [ ] Match R's loess exactly: kd-tree `surface = "interpolate"`, approximate statistics, tie handling (verify against R output)
 - [x] `geom_ribbon`
-- [ ] `geom_errorbar`, `geom_pointrange`, `geom_linerange`, `geom_crossbar`
+- [x] `geom_errorbar`, `geom_pointrange`, `geom_linerange`, `geom_crossbar`
 - [ ] `geom_segment`, `geom_rect`
 - [ ] `geom_tile`, `geom_raster`
 - [ ] `geom_step`

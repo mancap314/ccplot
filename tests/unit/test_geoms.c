@@ -637,7 +637,39 @@ static void test_geom_smooth(void)
                     ->render(400, 300));
 }
 
+static void test_geom_ranges(void)
+{
+    ccplot_clear_error();
+    /* the data of ggplot2's geom_linerange() examples */
+    DataFrame *df = df_new()
+        ->col_s("trt", (const char *[]){ "1", "1", "2", "2" }, 4)
+        ->col_d("resp", (double[]){ 1, 5, 3, 4 }, 4)
+        ->col_s("group", (const char *[]){ "1", "2", "1", "2" }, 4)
+        ->col_d("upper", (double[]){ 1.1, 5.3, 3.3, 4.2 }, 4)
+        ->col_d("lower", (double[]){ 0.8, 4.6, 2.4, 3.6 }, 4)->$$;
+    golden_plot("geom_linerange",
+                ccplot(df, aes("trt", "resp", .colour = "group", .ymin = "lower", .ymax = "upper"))
+                    ->geom_linerange()->render(320, 260));
+    golden_plot("geom_pointrange",
+                ccplot(df, aes("trt", "resp", .colour = "group", .ymin = "lower", .ymax = "upper"))
+                    ->geom_pointrange()->render(320, 260));
+    golden_plot("geom_crossbar",
+                ccplot(df, aes("trt", "resp", .colour = "group", .ymin = "lower", .ymax = "upper"))
+                    ->geom_crossbar(.width = 0.2)->render(320, 260));
+    golden_plot("geom_errorbar",
+                ccplot(df, aes("trt", "resp", .colour = "group", .ymin = "lower", .ymax = "upper"))
+                    ->geom_errorbar(.width = 0.2)->render(320, 260));
+    /* dodged error bars with points (bars and points dodge alike) */
+    golden_plot("geom_errorbar_dodge",
+                ccplot(df, aes("trt", "resp", .fill = "group", .ymin = "lower", .ymax = "upper"))
+                    ->geom_col(.position = "dodge")
+                    ->geom_errorbar(.position = position_dodge(0.9), .width = 0.25)
+                    ->render(320, 260));
+    df_free(df);
+}
+
 TEST_MAIN(TEST_CASE(test_geom_point),
+          TEST_CASE(test_geom_ranges),
           TEST_CASE(test_geom_smooth),
           TEST_CASE(test_geom_ribbon),
           TEST_CASE(test_geom_violin),

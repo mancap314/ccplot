@@ -147,5 +147,9 @@ extern const cc_geom CC_GEOM_DENSITY;
 extern const cc_geom CC_GEOM_VIOLIN;
 extern const cc_geom CC_GEOM_RIBBON;
 extern const cc_geom CC_GEOM_SMOOTH;
+extern const cc_geom CC_GEOM_ERRORBAR;
+extern const cc_geom CC_GEOM_LINERANGE;
+extern const cc_geom CC_GEOM_POINTRANGE;
+extern const cc_geom CC_GEOM_CROSSBAR;
 
 #endif /* CC_GEOM_GEOM_H */

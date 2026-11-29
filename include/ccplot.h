@@ -570,6 +570,10 @@ typedef struct {
     M(CcPlot *, geom_violin_, (CcLayerArgs a), CC_PLOT_SINK)                   \
     M(CcPlot *, geom_ribbon_, (CcLayerArgs a), CC_PLOT_SINK)                   \
     M(CcPlot *, geom_smooth_, (CcLayerArgs a), CC_PLOT_SINK)                   \
+    M(CcPlot *, geom_errorbar_, (CcLayerArgs a), CC_PLOT_SINK)                 \
+    M(CcPlot *, geom_linerange_, (CcLayerArgs a), CC_PLOT_SINK)                \
+    M(CcPlot *, geom_pointrange_, (CcLayerArgs a), CC_PLOT_SINK)               \
+    M(CcPlot *, geom_crossbar_, (CcLayerArgs a), CC_PLOT_SINK)                 \
     M(CcPlot *, labs_, (CcLabsArgs a), CC_PLOT_SINK)                           \
     M(CcPlot *, xlab_, (CcLabelArg a), CC_PLOT_SINK)                           \
     M(CcPlot *, ylab_, (CcLabelArg a), CC_PLOT_SINK)                           \
@@ -654,6 +658,10 @@ typedef CcPlot Plot;
 #define geom_violin(...) geom_violin_(CC_LAYER_ARGS(__VA_ARGS__))
 #define geom_ribbon(...) geom_ribbon_(CC_LAYER_ARGS(__VA_ARGS__))
 #define geom_smooth(...) geom_smooth_(CC_LAYER_ARGS(__VA_ARGS__))
+#define geom_errorbar(...) geom_errorbar_(CC_LAYER_ARGS(__VA_ARGS__))
+#define geom_linerange(...) geom_linerange_(CC_LAYER_ARGS(__VA_ARGS__))
+#define geom_pointrange(...) geom_pointrange_(CC_LAYER_ARGS(__VA_ARGS__))
+#define geom_crossbar(...) geom_crossbar_(CC_LAYER_ARGS(__VA_ARGS__))
 #define labs(...) labs_(CC_ARGS(CcLabsArgs, __VA_ARGS__))
 #define xlab(...) xlab_(CC_ARGS(CcLabelArg, __VA_ARGS__))
 #define ylab(...) ylab_(CC_ARGS(CcLabelArg, __VA_ARGS__))

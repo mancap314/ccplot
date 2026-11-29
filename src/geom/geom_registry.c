@@ -11,7 +11,8 @@ const cc_geom *cc_geom_find(const char *name)
                              &CC_GEOM_BOXPLOT, &CC_GEOM_DENSITY, &CC_GEOM_VIOLIN,
                              &CC_GEOM_RIBBON, &CC_GEOM_SMOOTH, &CC_GEOM_ERRORBAR,
                              &CC_GEOM_LINERANGE, &CC_GEOM_POINTRANGE, &CC_GEOM_CROSSBAR,
-                             &CC_GEOM_SEGMENT, &CC_GEOM_RECT, &CC_GEOM_STEP, &CC_GEOM_FREQPOLY };
+                             &CC_GEOM_SEGMENT, &CC_GEOM_RECT, &CC_GEOM_STEP, &CC_GEOM_FREQPOLY,
+                             &CC_GEOM_TILE, &CC_GEOM_RASTER, &CC_GEOM_RUG };
     for (size_t i = 0; i < sizeof all / sizeof *all; i++)
         if (name && strcmp(name, all[i]->name) == 0) return all[i];
     return NULL;

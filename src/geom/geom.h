@@ -155,5 +155,8 @@ extern const cc_geom CC_GEOM_SEGMENT;
 extern const cc_geom CC_GEOM_RECT;
 extern const cc_geom CC_GEOM_STEP;
 extern const cc_geom CC_GEOM_FREQPOLY;
+extern const cc_geom CC_GEOM_TILE;
+extern const cc_geom CC_GEOM_RASTER;
+extern const cc_geom CC_GEOM_RUG;
 
 #endif /* CC_GEOM_GEOM_H */

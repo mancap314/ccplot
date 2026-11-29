@@ -121,3 +121,81 @@ const cc_geom CC_GEOM_RECT = {
     .def = BAR_DEFAULTS,
     .aes_used = CC_AES_USED_RECT,
 };
+
+/* ------------------------------------------------------------------------ */
+/* geom_tile and geom_raster                                                 */
+/* ------------------------------------------------------------------------ */
+
+/* GeomTile$setup_data: width / height from the data, the parameters or the
+ * resolution of x / y; then the corners. */
+static int setup_tile(cc_ldata *d, const cc_layer *l, char *err, size_t errsz)
+{
+    const double *x = cc_ldata_num(d, CC_A_X), *y = cc_ldata_num(d, CC_A_Y);
+    if (!x || !y) return 0;
+    double w = l->params.width == l->params.width ? l->params.width : cc_geom_resolution(&d->aes[CC_A_X]);
+    double h = l->params.height == l->params.height ? l->params.height : cc_geom_resolution(&d->aes[CC_A_Y]);
+    double *xmin = cc_ldata_set_num(d, CC_A_XMIN), *xmax = cc_ldata_set_num(d, CC_A_XMAX);
+    double *ymin = cc_ldata_set_num(d, CC_A_YMIN), *ymax = cc_ldata_set_num(d, CC_A_YMAX);
+    if (!xmin || !xmax || !ymin || !ymax) {
+        snprintf(err, errsz, "out of memory in geom_%s", l->geom->name);
+        return -1;
+    }
+    x = cc_ldata_num(d, CC_A_X);
+    y = cc_ldata_num(d, CC_A_Y);
+    for (int i = 0; i < d->n; i++) {
+        xmin[i] = x[i] - w / 2, xmax[i] = x[i] + w / 2;
+        ymin[i] = y[i] - h / 2, ymax[i] = y[i] + h / 2;
+    }
+    return 0;
+}
+
+const cc_geom CC_GEOM_TILE = {
+    .name = "tile",
+    .stat = &CC_STAT_IDENTITY,
+    .position = &CC_POS_IDENTITY,
+    .required = { CC_A_X, CC_A_Y },
+    .nrequired = 2,
+    .setup_data = setup_tile,
+    .draw = draw_rect,
+    .draw_key = cc_draw_key_polygon,
+    .def = { .colour = "NA", .fill = "grey20", .linetype = "solid", .size = NAN, .linewidth = 0.1,
+             .alpha = NAN, .shape = NAN, .stroke = NAN },
+    .aes_used = CC_AES_USED_RECT,
+};
+
+/* geom_raster: the cells as an image, edges on whole pixels so that
+ * neighbouring cells meet without anti-aliasing seams */
+static void draw_raster(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer *l)
+{
+    const double *xmin = cc_ldata_num(d, CC_A_XMIN), *xmax = cc_ldata_num(d, CC_A_XMAX);
+    const double *ymin = cc_ldata_num(d, CC_A_YMIN), *ymax = cc_ldata_num(d, CC_A_YMAX);
+    if (!xmin || !xmax || !ymin || !ymax) return;
+    CcPath p;
+    cc_path_init(&p);
+    for (int i = 0; i < d->n; i++) {
+        if (!isfinite(xmin[i]) || !isfinite(xmax[i]) || !isfinite(ymin[i]) || !isfinite(ymax[i])) continue;
+        double x0 = floor(cc_map_x(c, xmin[i]) + 0.5), x1 = floor(cc_map_x(c, xmax[i]) + 0.5);
+        double y0 = floor(cc_map_y(c, ymax[i]) + 0.5), y1 = floor(cc_map_y(c, ymin[i]) + 0.5);
+        if (x1 <= x0 || y1 <= y0) continue;
+        cc_rgba fill = cc_with_alpha(cc_geom_fill(d, l, i), cc_geom_alpha(d, l, i));
+        if (fill.a <= 0) continue;
+        cc_path_reset(&p);
+        cc_path_rect(&p, x0, y0, x1 - x0, y1 - y0);
+        cc_canvas_fill_path(c->cv, &p, CC_FILL_NONZERO, fill);
+    }
+    cc_path_free(&p);
+}
+
+const cc_geom CC_GEOM_RASTER = {
+    .name = "raster",
+    .stat = &CC_STAT_IDENTITY,
+    .position = &CC_POS_IDENTITY,
+    .required = { CC_A_X, CC_A_Y },
+    .nrequired = 2,
+    .setup_data = setup_tile,
+    .draw = draw_raster,
+    .draw_key = cc_draw_key_rect,
+    .def = { .colour = "NA", .fill = "grey35", .linetype = "solid", .size = NAN, .linewidth = 0.5,
+             .alpha = NAN, .shape = NAN, .stroke = NAN },
+    .aes_used = CC_AES_BIT(CC_A_FILL) | CC_AES_BIT(CC_A_ALPHA),
+};

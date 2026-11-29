@@ -352,6 +352,7 @@ typedef struct {
     int se;                 /* stat_smooth: confidence band (default 1) */
     int fullrange;          /* stat_smooth: predict over the x scale    */
     const char *direction;  /* geom_step: "hv" (default), "vh", "mid"  */
+    const char *sides;      /* geom_rug: any of "trbl" (default "bl")  */
     int pad;                /* stat_bin: empty bin at each end (default:
                              * on for geom_freqpoly only)              */
     int inherit_aes;        /* default 1 */
@@ -597,6 +598,9 @@ typedef struct {
     M(CcPlot *, geom_step_, (CcLayerArgs a), CC_PLOT_SINK)                     \
     M(CcPlot *, geom_freqpoly_, (CcLayerArgs a), CC_PLOT_SINK)                 \
     M(CcPlot *, geom_jitter_, (CcLayerArgs a), CC_PLOT_SINK)                   \
+    M(CcPlot *, geom_tile_, (CcLayerArgs a), CC_PLOT_SINK)                     \
+    M(CcPlot *, geom_raster_, (CcLayerArgs a), CC_PLOT_SINK)                   \
+    M(CcPlot *, geom_rug_, (CcLayerArgs a), CC_PLOT_SINK)                      \
     M(CcPlot *, labs_, (CcLabsArgs a), CC_PLOT_SINK)                           \
     M(CcPlot *, xlab_, (CcLabelArg a), CC_PLOT_SINK)                           \
     M(CcPlot *, ylab_, (CcLabelArg a), CC_PLOT_SINK)                           \
@@ -690,6 +694,9 @@ typedef CcPlot Plot;
 #define geom_step(...) geom_step_(CC_LAYER_ARGS(__VA_ARGS__))
 #define geom_freqpoly(...) geom_freqpoly_(CC_LAYER_ARGS(__VA_ARGS__))
 #define geom_jitter(...) geom_jitter_(CC_LAYER_ARGS(__VA_ARGS__))
+#define geom_tile(...) geom_tile_(CC_LAYER_ARGS(__VA_ARGS__))
+#define geom_raster(...) geom_raster_(CC_LAYER_ARGS(__VA_ARGS__))
+#define geom_rug(...) geom_rug_(CC_LAYER_ARGS(__VA_ARGS__))
 #define labs(...) labs_(CC_ARGS(CcLabsArgs, __VA_ARGS__))
 #define xlab(...) xlab_(CC_ARGS(CcLabelArg, __VA_ARGS__))
 #define ylab(...) ylab_(CC_ARGS(CcLabelArg, __VA_ARGS__))

@@ -231,3 +231,46 @@ const cc_geom CC_GEOM_SEGMENT = {
     .setup_data = setup_segment, .draw = draw_segment, .draw_key = cc_draw_key_path,
     .def = RANGE_DEFAULTS("NA", NAN, NAN), .aes_used = CC_AES_USED_PATH,
 };
+
+/* geom_rug: ticks 3% of the panel long on the sides in `sides` ("bl") */
+static void draw_rug(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer *l)
+{
+    const char *sides = l->params.sides ? l->params.sides : "bl";
+    const double *x = cc_ldata_num(d, CC_A_X), *y = cc_ldata_num(d, CC_A_Y);
+    double lx = 0.03 * (c->py1 - c->py0), ly = 0.03 * (c->px1 - c->px0);
+    for (int i = 0; i < d->n; i++) {
+        cc_rgba col = cc_with_alpha(cc_geom_colour(d, l, i), cc_geom_alpha(d, l, i));
+        double lw = cc_lwd_px(c, cc_geom_linewidth(d, l, i) * CC_PT);
+        const char *lt = cc_geom_linetype(d, l, i);
+        if (col.a <= 0 || lw <= 0) continue;
+        if (x && isfinite(x[i])) {
+            double px = cc_map_x(c, x[i]);
+            if (strchr(sides, 'b')) {
+                double xs[2] = { px, px }, ys[2] = { c->py1, c->py1 - lx };
+                cc_draw_polyline(c->cv, xs, ys, 2, col, lw, lt, 0);
+            }
+            if (strchr(sides, 't')) {
+                double xs[2] = { px, px }, ys[2] = { c->py0, c->py0 + lx };
+                cc_draw_polyline(c->cv, xs, ys, 2, col, lw, lt, 0);
+            }
+        }
+        if (y && isfinite(y[i])) {
+            double py = cc_map_y(c, y[i]);
+            if (strchr(sides, 'l')) {
+                double xs[2] = { c->px0, c->px0 + ly }, ys[2] = { py, py };
+                cc_draw_polyline(c->cv, xs, ys, 2, col, lw, lt, 0);
+            }
+            if (strchr(sides, 'r')) {
+                double xs[2] = { c->px1, c->px1 - ly }, ys[2] = { py, py };
+                cc_draw_polyline(c->cv, xs, ys, 2, col, lw, lt, 0);
+            }
+        }
+    }
+}
+
+const cc_geom CC_GEOM_RUG = {
+    .name = "rug", .stat = &CC_STAT_IDENTITY, .position = &CC_POS_IDENTITY,
+    .nrequired = 0,
+    .draw = draw_rug, .draw_key = cc_draw_key_path,
+    .def = RANGE_DEFAULTS("NA", NAN, NAN), .aes_used = CC_AES_USED_PATH,
+};

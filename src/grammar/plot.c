@@ -26,7 +26,8 @@ static char *dupstr(const char *s)
 #define LAYER_STRINGS(X) X(stat) X(position) X(colour) X(color) X(fill) X(linetype) \
                          X(label) X(fontface) X(closed) X(outlier_colour)         \
                          X(outlier_color) X(outlier_fill) X(kernel) X(bw_rule)    \
-                         X(scale) X(outline_type) X(method) X(formula) X(direction)
+                         X(scale) X(outline_type) X(method) X(formula)            \
+                         X(direction) X(sides)
 
 static void layer_params_own(CcLayerArgs *p)
 {
@@ -113,6 +114,9 @@ static CcPlot *impl_geom_rect_(CcLayerArgs a);
 static CcPlot *impl_geom_step_(CcLayerArgs a);
 static CcPlot *impl_geom_freqpoly_(CcLayerArgs a);
 static CcPlot *impl_geom_jitter_(CcLayerArgs a);
+static CcPlot *impl_geom_tile_(CcLayerArgs a);
+static CcPlot *impl_geom_raster_(CcLayerArgs a);
+static CcPlot *impl_geom_rug_(CcLayerArgs a);
 static CcPlot *impl_labs_(CcLabsArgs a);
 static CcPlot *impl_xlab_(CcLabelArg a);
 static CcPlot *impl_ylab_(CcLabelArg a);
@@ -283,6 +287,9 @@ static CcPlot *impl_geom_crossbar_(CcLayerArgs a) { return add_geom(&CC_GEOM_CRO
 static CcPlot *impl_geom_segment_(CcLayerArgs a) { return add_geom(&CC_GEOM_SEGMENT, a); }
 static CcPlot *impl_geom_rect_(CcLayerArgs a) { return add_geom(&CC_GEOM_RECT, a); }
 static CcPlot *impl_geom_step_(CcLayerArgs a) { return add_geom(&CC_GEOM_STEP, a); }
+static CcPlot *impl_geom_tile_(CcLayerArgs a) { return add_geom(&CC_GEOM_TILE, a); }
+static CcPlot *impl_geom_raster_(CcLayerArgs a) { return add_geom(&CC_GEOM_RASTER, a); }
+static CcPlot *impl_geom_rug_(CcLayerArgs a) { return add_geom(&CC_GEOM_RUG, a); }
 /* geom_jitter: points with position_jitter(width, height) */
 static CcPlot *impl_geom_jitter_(CcLayerArgs a)
 {

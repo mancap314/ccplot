@@ -753,7 +753,30 @@ static void test_position_fill_jitter_nudge(void)
     ccplot_clear_error();
 }
 
+static void test_geom_tile_raster_rug(void)
+{
+    ccplot_clear_error();
+    double gx[120], gy[120], gz[120];
+    for (int i = 0; i < 120; i++) {
+        gx[i] = i % 12;
+        gy[i] = i / 12;
+        gz[i] = sin(gx[i] / 2.5) * cos(gy[i] / 3.0);
+    }
+    DataFrame *df = df_new()->col_d("x", gx, 120)->col_d("y", gy, 120)->col_d("z", gz, 120)->$$;
+    golden_plot("geom_tile_heatmap",
+                ccplot(df, aes("x", "y", .fill = "z"))->geom_tile(.colour = "white")->render(420, 300));
+    golden_plot("geom_raster",
+                ccplot(df, aes("x", "y", .fill = "z"))->geom_raster()->render(420, 300));
+    df_free(df);
+    golden_plot("geom_rug",
+                ccplot(mtcars, aes("wt", "mpg"))
+                    ->geom_point()
+                    ->geom_rug(.sides = "trbl", .alpha = 0.6)
+                    ->render(400, 300));
+}
+
 TEST_MAIN(TEST_CASE(test_geom_point),
+          TEST_CASE(test_geom_tile_raster_rug),
           TEST_CASE(test_position_fill_jitter_nudge),
           TEST_CASE(test_geom_step_freqpoly),
           TEST_CASE(test_geom_segment_rect),

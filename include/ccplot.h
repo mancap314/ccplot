@@ -310,6 +310,7 @@ typedef struct {
     double hjust, vjust, angle, lineheight;
     /* geom / stat / position parameters */
     double width, bins, binwidth, boundary, center;
+    double height;          /* geom_jitter: vertical jitter            */
     double xintercept, yintercept, intercept, slope;
     double nudge_x, nudge_y;
     /* geom_boxplot / stat_boxplot */
@@ -363,6 +364,7 @@ typedef struct {
                     .stroke = CC_NA, .shape = CC_NA, .hjust = CC_NA,           \
                     .vjust = CC_NA, .angle = CC_NA, .lineheight = CC_NA,       \
                     .width = CC_NA, .bins = CC_NA, .binwidth = CC_NA,          \
+                    .height = CC_NA,                                           \
                     .boundary = CC_NA, .center = CC_NA, .xintercept = CC_NA,   \
                     .yintercept = CC_NA, .intercept = CC_NA, .slope = CC_NA,   \
                     .nudge_x = CC_NA, .nudge_y = CC_NA, .coef = CC_NA,         \
@@ -379,13 +381,20 @@ typedef struct {
 /*
  * Position adjustments with parameters (ggplot2's position_*() functions).
  * They return a spec string for a layer's .position, which also accepts
- * a plain name ("identity", "stack", "dodge", "dodge2"):
+ * a plain name ("identity", "stack", "fill", "dodge", "dodge2", "jitter",
+ * "nudge"):
  *   geom_bar(.position = "dodge")
  *   geom_bar(.position = position_dodge(.preserve = "single"))
  *   geom_point(.position = position_dodge(0.75))       width is positional
  *   geom_boxplot(.position = position_dodge2(.padding = 0.2, .reverse = 1))
+ *   geom_point(.position = position_jitter(0.2, 0, .seed = 42))
  * position_dodge(width, preserve = "total"|"single", reverse)
  * position_dodge2(width, preserve, padding = 0.1, reverse)
+ * position_stack(.vjust = 1, .reverse) and position_fill(.vjust, .reverse)
+ * position_jitter(width, height, seed): offsets from R's runif() after
+ *     set.seed(seed), as ggplot2; without a seed ccplot uses seed 1
+ *     (ggplot2 picks a random one)
+ * position_nudge(.x, .y)
  * The string stays valid for the rest of the expression that creates it.
  */
 typedef struct {
@@ -399,6 +408,11 @@ typedef struct {
 const char *cc_position_(const char *name, CcPositionArgs a);
 #define cc_position_dodge(...) cc_position_("dodge", CC_POSITION_ARGS(__VA_ARGS__))
 #define cc_position_dodge2(...) cc_position_("dodge2", CC_POSITION_ARGS(__VA_ARGS__))
+#define cc_position_identity() "identity"
+#define cc_position_stack(...) cc_position_("stack", CC_POSITION_ARGS(__VA_ARGS__))
+#define cc_position_fill(...) cc_position_("fill", CC_POSITION_ARGS(__VA_ARGS__))
+#define cc_position_jitter(...) cc_position_("jitter", CC_POSITION_ARGS(__VA_ARGS__))
+#define cc_position_nudge(...) cc_position_("nudge", CC_POSITION_ARGS(__VA_ARGS__))
 
 /*
  * Labels (ggplot2's labs(), xlab(), ylab(), ggtitle()). Fields left out keep
@@ -582,6 +596,7 @@ typedef struct {
     M(CcPlot *, geom_rect_, (CcLayerArgs a), CC_PLOT_SINK)                     \
     M(CcPlot *, geom_step_, (CcLayerArgs a), CC_PLOT_SINK)                     \
     M(CcPlot *, geom_freqpoly_, (CcLayerArgs a), CC_PLOT_SINK)                 \
+    M(CcPlot *, geom_jitter_, (CcLayerArgs a), CC_PLOT_SINK)                   \
     M(CcPlot *, labs_, (CcLabsArgs a), CC_PLOT_SINK)                           \
     M(CcPlot *, xlab_, (CcLabelArg a), CC_PLOT_SINK)                           \
     M(CcPlot *, ylab_, (CcLabelArg a), CC_PLOT_SINK)                           \
@@ -674,6 +689,7 @@ typedef CcPlot Plot;
 #define geom_rect(...) geom_rect_(CC_LAYER_ARGS(__VA_ARGS__))
 #define geom_step(...) geom_step_(CC_LAYER_ARGS(__VA_ARGS__))
 #define geom_freqpoly(...) geom_freqpoly_(CC_LAYER_ARGS(__VA_ARGS__))
+#define geom_jitter(...) geom_jitter_(CC_LAYER_ARGS(__VA_ARGS__))
 #define labs(...) labs_(CC_ARGS(CcLabsArgs, __VA_ARGS__))
 #define xlab(...) xlab_(CC_ARGS(CcLabelArg, __VA_ARGS__))
 #define ylab(...) ylab_(CC_ARGS(CcLabelArg, __VA_ARGS__))
@@ -681,6 +697,11 @@ typedef CcPlot Plot;
 #define coord_cartesian(...) coord_cartesian_(CC_COORD_ARGS(__VA_ARGS__))
 #define position_dodge(...) cc_position_dodge(__VA_ARGS__)
 #define position_dodge2(...) cc_position_dodge2(__VA_ARGS__)
+#define position_identity() cc_position_identity()
+#define position_stack(...) cc_position_stack(__VA_ARGS__)
+#define position_fill(...) cc_position_fill(__VA_ARGS__)
+#define position_jitter(...) cc_position_jitter(__VA_ARGS__)
+#define position_nudge(...) cc_position_nudge(__VA_ARGS__)
 #define guides(...) guides_(CC_ARGS(CcGuidesArgs, __VA_ARGS__))
 #define theme_grey(...) theme_grey_(CC_THEME_BASE_ARGS(__VA_ARGS__))
 #define theme_gray(...) theme_grey_(CC_THEME_BASE_ARGS(__VA_ARGS__))

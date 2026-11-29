@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "position/position.h"
+#include "runtime/rng.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -21,17 +22,29 @@ typedef struct {
     int group;
 } stack_rec;
 
+/* collide(): by xmin, then -group (legend order on top) ... */
 static int cmp_rec(const void *a, const void *b)
 {
     const stack_rec *p = a, *q = b;
     if (p->xmin != q->xmin) return p->xmin < q->xmin ? -1 : 1;
-    if (p->group != q->group) return p->group > q->group ? -1 : 1; /* -group */
+    if (p->group != q->group) return p->group > q->group ? -1 : 1;
     return p->row - q->row;
 }
 
-/* Stacks the rows listed in `rows` (all with the same sign). */
-static void stack_rows(const int *rows, int m, const double *xmin, const int *group,
-                       const double *h, double *ymin, double *ymax, double *y)
+/* ... or by group with reverse = TRUE */
+static int cmp_rec_rev(const void *a, const void *b)
+{
+    const stack_rec *p = a, *q = b;
+    if (p->xmin != q->xmin) return p->xmin < q->xmin ? -1 : 1;
+    if (p->group != q->group) return p->group < q->group ? -1 : 1;
+    return p->row - q->row;
+}
+
+/* pos_stack() on the rows listed in `rows` (all with the same sign), one
+ * stack per xmin: heights c(0, cumsum(y)), divided by the total with
+ * fill, and y = (1 - vjust) * ymin + vjust * ymax. */
+static void stack_rows(const int *rows, int m, const double *xmin, const int *group, const double *h,
+                       double *ymin, double *ymax, double *y, double vjust, int fill, int reverse)
 {
     stack_rec *r = malloc((size_t)(m > 0 ? m : 1) * sizeof *r);
     if (!r) return;
@@ -40,19 +53,24 @@ static void stack_rows(const int *rows, int m, const double *xmin, const int *gr
         r[i].xmin = xmin[rows[i]];
         r[i].group = group ? group[rows[i]] : 0;
     }
-    qsort(r, (size_t)m, sizeof *r, cmp_rec);
+    qsort(r, (size_t)m, sizeof *r, reverse ? cmp_rec_rev : cmp_rec);
     for (int i = 0; i < m;) {
         int j = i;
-        double total = 0; /* heights = c(0, cumsum(y)) per xmin */
+        double total = 0;
         while (j < m && r[j].xmin == r[i].xmin) {
-            int row = r[j].row;
-            double hh = h[row] == h[row] ? h[row] : 0; /* NA height -> 0 */
-            double a = total, b = total + hh;
+            double hh = h[r[j].row];
+            total += hh == hh ? hh : 0; /* NA height -> 0 */
+            j++;
+        }
+        double scale = fill ? 1 / fabs(total) : 1, run = 0;
+        for (int k = i; k < j; k++) {
+            int row = r[k].row;
+            double hh = h[row] == h[row] ? h[row] : 0;
+            double a = run * scale, b = (run + hh) * scale;
             ymin[row] = fmin(a, b);
             ymax[row] = fmax(a, b);
-            y[row] = ymax[row]; /* vjust = 1 */
-            total = b;
-            j++;
+            y[row] = (1 - vjust) * ymin[row] + vjust * ymax[row];
+            run += hh;
         }
         i = j;
     }
@@ -88,8 +106,10 @@ static int stack_compute(cc_ldata *d, const cc_pos_params *pp, char *err, size_t
     double *ymax = cc_ldata_set_num(d, CC_A_YMAX);
     double *y = y0 ? (double *)y0 : cc_ldata_set_num(d, CC_A_Y);
     if (!ymin || !ymax || !y) goto oom;
-    stack_rows(neg, nn, xm, d->group, h, ymin, ymax, y);
-    stack_rows(pos, np, xm, d->group, h, ymin, ymax, y);
+    double vjust = pp->vjust == pp->vjust ? pp->vjust : 1;
+    int fill = pp->fill;
+    stack_rows(neg, nn, xm, d->group, h, ymin, ymax, y, vjust, fill, pp->reverse);
+    stack_rows(pos, np, xm, d->group, h, ymin, ymax, y, vjust, fill, pp->reverse);
     free(h);
     free(xm);
     free(pos);
@@ -104,7 +124,98 @@ oom:
     return -1;
 }
 
+static void fill_setup(cc_ldata *const *panels, int np, cc_pos_params *pp) { pp->fill = 1; }
+
 const cc_position CC_POS_STACK = { "stack", NULL, stack_compute };
+const cc_position CC_POS_FILL = { "fill", fill_setup, stack_compute };
+
+/* ------------------------------------------------------------------------ */
+/* position_nudge and position_jitter                                        */
+/* ------------------------------------------------------------------------ */
+
+/* Adds dx to every x-like and dy to every y-like numeric aesthetic of row i
+ * (ggplot2's transform_position()). */
+static void shift_row(cc_ldata *d, int i, double dx, double dy)
+{
+    for (int a = 0; a < CC_A_COUNT; a++) {
+        double *v = cc_ldata_num(d, (cc_aes_id)a);
+        if (!v) continue;
+        if (dx != 0 && cc_aes_is_x((cc_aes_id)a)) v[i] += dx;
+        if (dy != 0 && cc_aes_is_y((cc_aes_id)a)) v[i] += dy;
+    }
+}
+
+static int nudge_compute(cc_ldata *d, const cc_pos_params *pp, char *err, size_t errsz)
+{
+    double dx = pp->x == pp->x ? pp->x : 0, dy = pp->y == pp->y ? pp->y : 0;
+    for (int i = 0; i < d->n; i++) shift_row(d, i, dx, dy);
+    return 0;
+}
+
+const cc_position CC_POS_NUDGE = { "nudge", NULL, nudge_compute };
+
+static int cmp_dpos(const void *a, const void *b)
+{
+    double x = *(const double *)a, y = *(const double *)b;
+    return x < y ? -1 : x > y ? 1 : 0;
+}
+
+/* resolution(v, zero = FALSE, discrete = TRUE) over the aesthetic in all panels */
+static double panels_resolution(cc_ldata *const *panels, int np, cc_aes_id a)
+{
+    int total = 0;
+    for (int p = 0; p < np; p++) {
+        if (panels[p]->aes[a].mapped_discrete) return 1;
+        if (cc_ldata_num(panels[p], a)) total += panels[p]->n;
+    }
+    if (total < 2) return 1;
+    double *u = malloc((size_t)total * sizeof *u);
+    if (!u) return 1;
+    int m = 0;
+    for (int p = 0; p < np; p++) {
+        const double *v = cc_ldata_num(panels[p], a);
+        for (int i = 0; v && i < panels[p]->n; i++)
+            if (isfinite(v[i])) u[m++] = v[i];
+    }
+    qsort(u, (size_t)m, sizeof *u, cmp_dpos);
+    double r = INFINITY;
+    for (int i = 1; i < m; i++)
+        if (u[i] > u[i - 1] && u[i] - u[i - 1] < r) r = u[i] - u[i - 1];
+    free(u);
+    return isfinite(r) ? r : 1;
+}
+
+/* All the work happens here, on every panel at once (ggplot2 jitters in
+ * compute_layer): width / height default to 0.4 * resolution; with the
+ * seed, x offsets are runif(n, -width, width) and then the y offsets,
+ * from R's Mersenne Twister. */
+static void jitter_setup(cc_ldata *const *panels, int np, cc_pos_params *pp)
+{
+    double w = pp->width == pp->width ? pp->width : 0.4 * panels_resolution(panels, np, CC_A_X);
+    double h = pp->height == pp->height ? pp->height : 0.4 * panels_resolution(panels, np, CC_A_Y);
+    int n = 0;
+    for (int p = 0; p < np; p++) n += panels[p]->n;
+    double *dx = calloc((size_t)(n > 0 ? n : 1), sizeof *dx), *dy = calloc((size_t)(n > 0 ? n : 1), sizeof *dy);
+    if (!dx || !dy) {
+        free(dx);
+        free(dy);
+        return;
+    }
+    cc_rng rng;
+    cc_rng_seed(&rng, pp->seed == pp->seed ? (unsigned)(long long)pp->seed : CC_DEFAULT_SEED);
+    if (w > 0)
+        for (int i = 0; i < n; i++) dx[i] = -w + 2 * w * cc_rng_unif(&rng);
+    if (h > 0)
+        for (int i = 0; i < n; i++) dy[i] = -h + 2 * h * cc_rng_unif(&rng);
+    for (int p = 0, k = 0; p < np; p++)
+        for (int i = 0; i < panels[p]->n; i++, k++) shift_row(panels[p], i, dx[k], dy[k]);
+    free(dx);
+    free(dy);
+}
+
+static int jitter_compute(cc_ldata *d, const cc_pos_params *pp, char *err, size_t errsz) { return 0; }
+
+const cc_position CC_POS_JITTER = { "jitter", jitter_setup, jitter_compute };
 
 
 /* ------------------------------------------------------------------------ */
@@ -354,7 +465,8 @@ const cc_position CC_POS_DODGE2 = { "dodge2", dodge2_setup_params, dodge2_comput
 
 const cc_position *cc_position_find(const char *name)
 {
-    const cc_position *all[] = { &CC_POS_IDENTITY, &CC_POS_STACK, &CC_POS_DODGE, &CC_POS_DODGE2 };
+    const cc_position *all[] = { &CC_POS_IDENTITY, &CC_POS_STACK, &CC_POS_DODGE, &CC_POS_DODGE2,
+                                  &CC_POS_FILL, &CC_POS_NUDGE, &CC_POS_JITTER };
     for (size_t i = 0; i < sizeof all / sizeof *all; i++)
         if (name && strcmp(name, all[i]->name) == 0) return all[i];
     return NULL;
@@ -373,6 +485,9 @@ static const char *accepted(const cc_position *pos)
 {
     if (pos == &CC_POS_DODGE) return ",width,preserve,reverse,";
     if (pos == &CC_POS_DODGE2) return ",width,preserve,padding,reverse,";
+    if (pos == &CC_POS_STACK || pos == &CC_POS_FILL) return ",vjust,reverse,";
+    if (pos == &CC_POS_NUDGE) return ",x,y,";
+    if (pos == &CC_POS_JITTER) return ",width,height,seed,";
     return ",";
 }
 

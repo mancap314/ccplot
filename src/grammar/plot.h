@@ -21,6 +21,7 @@ typedef struct {
     double width, height, padding, vjust, x, y, seed;
     int preserve_single; /* preserve = "single" */
     int reverse;
+    int fill; /* position_fill: stacks normalised to 1 */
     int n; /* set by the position's setup: elements per position (single) */
 } cc_pos_params;
 

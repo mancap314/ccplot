@@ -112,6 +112,7 @@ static CcPlot *impl_geom_segment_(CcLayerArgs a);
 static CcPlot *impl_geom_rect_(CcLayerArgs a);
 static CcPlot *impl_geom_step_(CcLayerArgs a);
 static CcPlot *impl_geom_freqpoly_(CcLayerArgs a);
+static CcPlot *impl_geom_jitter_(CcLayerArgs a);
 static CcPlot *impl_labs_(CcLabsArgs a);
 static CcPlot *impl_xlab_(CcLabelArg a);
 static CcPlot *impl_ylab_(CcLabelArg a);
@@ -282,6 +283,21 @@ static CcPlot *impl_geom_crossbar_(CcLayerArgs a) { return add_geom(&CC_GEOM_CRO
 static CcPlot *impl_geom_segment_(CcLayerArgs a) { return add_geom(&CC_GEOM_SEGMENT, a); }
 static CcPlot *impl_geom_rect_(CcLayerArgs a) { return add_geom(&CC_GEOM_RECT, a); }
 static CcPlot *impl_geom_step_(CcLayerArgs a) { return add_geom(&CC_GEOM_STEP, a); }
+/* geom_jitter: points with position_jitter(width, height) */
+static CcPlot *impl_geom_jitter_(CcLayerArgs a)
+{
+    int wh = a.width == a.width || a.height == a.height;
+    if (a.position && wh) {
+        CcPlot *p = cc_plot_self();
+        if (p != &plot_sink && !cc_obj_failed(&p->obj))
+            cc_obj_fail(&p->obj, "geom_jitter(): specify either .position or .width/.height");
+        return p;
+    }
+    if (!a.position)
+        a.position = cc_position_("jitter", CC_POSITION_ARGS(.width = a.width, .height = a.height));
+    return add_geom(&CC_GEOM_POINT, a);
+}
+
 static CcPlot *impl_geom_freqpoly_(CcLayerArgs a)
 {
     if (a.pad == -1 && (!a.stat || strcmp(a.stat, "bin") == 0)) a.pad = 1; /* ggplot2: pad = TRUE */

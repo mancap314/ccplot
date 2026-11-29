@@ -721,7 +721,40 @@ static void test_geom_step_freqpoly(void)
                 ccplot(mpg, aes("hwy", .colour = "drv"))->geom_freqpoly(.binwidth = 2)->render(480, 320));
 }
 
+static void test_position_fill_jitter_nudge(void)
+{
+    ccplot_clear_error();
+    /* geom_bar(position = "fill"): proportions */
+    golden_plot("position_fill",
+                ccplot(mpg, aes("class", .fill = "drv"))->geom_bar(.position = "fill")->render(520, 340));
+    /* labels in the middle of stacked segments */
+    DataFrame *df = df_new()
+        ->col_s("item", (const char *[]){ "A", "A", "B", "B" }, 4)
+        ->col_s("part", (const char *[]){ "x", "y", "x", "y" }, 4)
+        ->col_d("n", (double[]){ 3, 5, 6, 2 }, 4)->$$;
+    golden_plot("position_stack_vjust",
+                ccplot(df, aes("item", "n", .fill = "part", .label = "n"))
+                    ->geom_col()
+                    ->geom_text(.position = position_stack(.vjust = 0.5), .size = 5)
+                    ->render(320, 280));
+    df_free(df);
+    /* geom_jitter(width = 0.25, height = 0), seeded like R */
+    golden_plot("geom_jitter",
+                ccplot(mpg, aes("factor(cyl)", "hwy"))->geom_jitter(.width = 0.25, .height = 0)->render(420, 300));
+    /* position_nudge on labels */
+    golden_plot("position_nudge",
+                ccplot(mtcars, aes("wt", "mpg", .label = "cyl"))
+                    ->geom_point()
+                    ->geom_text(.position = position_nudge(.y = 1), .colour = "blue")
+                    ->render(400, 300));
+    /* errors */
+    CHECK(ccplot(mpg, aes("cty", "hwy"))->geom_jitter(.width = 1, .position = "identity")->render(10, 10) == NULL);
+    CHECK(strstr(ccplot_last_error(), "specify either .position or .width/.height") != NULL);
+    ccplot_clear_error();
+}
+
 TEST_MAIN(TEST_CASE(test_geom_point),
+          TEST_CASE(test_position_fill_jitter_nudge),
           TEST_CASE(test_geom_step_freqpoly),
           TEST_CASE(test_geom_segment_rect),
           TEST_CASE(test_geom_ranges),

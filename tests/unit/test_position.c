@@ -57,7 +57,7 @@ static void test_position_stack(void)
     CHECK_NEAR(cc_ldata_num(&d, CC_A_YMAX)[1], 2, 0);
     cc_ldata_free(&d);
     CHECK(cc_position_find("stack") == &CC_POS_STACK);
-    CHECK(cc_position_find("jitter") == NULL);
+    CHECK(cc_position_find("beeswarm") == NULL);
 }
 
 /* Bars as geom_bar has them before the position: xmin/xmax = x -+ w/2. */
@@ -183,8 +183,8 @@ static void test_position_specs(void)
     CHECK(pp.preserve_single && pp.reverse);
     CHECK(cc_position_parse("dodge(padding=1)", &pp, err, sizeof err) == NULL);
     CHECK_STR_EQ(err, "position_dodge() has no argument \"padding\"");
-    CHECK(cc_position_parse("jitter", &pp, err, sizeof err) == NULL);
-    CHECK_STR_EQ(err, "unknown position \"jitter\"");
+    CHECK(cc_position_parse("beeswarm", &pp, err, sizeof err) == NULL);
+    CHECK_STR_EQ(err, "unknown position \"beeswarm\"");
     CHECK(cc_position_parse("dodge(width=wide)", &pp, err, sizeof err) == NULL);
     CHECK_STR_EQ(err, "position_dodge(): width must be a number");
     CHECK(cc_position_parse("dodge(preserve=all)", &pp, err, sizeof err) == NULL);
@@ -200,7 +200,83 @@ static void test_position_specs(void)
     CHECK(pp.width == 1.0 / 3);
 }
 
+static void test_position_stack_fill_nudge_jitter(void)
+{
+    char err[100];
+    cc_ldata d;
+    double x[4] = { 1, 1, 2, 2 }, y[4] = { 1, 3, 2, 2 };
+    int g[4] = { 0, 1, 0, 1 };
+    /* vjust = 0.5: y in the middle of each segment */
+    cc_pos_params pp = cc_pos_params_default();
+    pp.vjust = 0.5;
+    bars(&d, x, y, g, 4);
+    REQUIRE(CC_POS_STACK.compute(&d, &pp, err, sizeof err) == 0);
+    CHECK_NEAR(cc_ldata_num(&d, CC_A_Y)[1], 1.5, 0); /* group 1 at the bottom: 0..3 */
+    CHECK_NEAR(cc_ldata_num(&d, CC_A_Y)[0], 3.5, 0); /* group 0 on top: 3..4 */
+    cc_ldata_free(&d);
+    /* reverse: group 0 at the bottom */
+    pp = cc_pos_params_default();
+    pp.reverse = 1;
+    bars(&d, x, y, g, 4);
+    REQUIRE(CC_POS_STACK.compute(&d, &pp, err, sizeof err) == 0);
+    CHECK_NEAR(cc_ldata_num(&d, CC_A_YMAX)[0], 1, 0);
+    CHECK_NEAR(cc_ldata_num(&d, CC_A_YMAX)[1], 4, 0);
+    cc_ldata_free(&d);
+    /* fill: every stack scaled to 1 */
+    pp = cc_pos_params_default();
+    bars(&d, x, y, g, 4);
+    cc_ldata *panels[1] = { &d };
+    CC_POS_FILL.setup(panels, 1, &pp);
+    REQUIRE(CC_POS_FILL.compute(&d, &pp, err, sizeof err) == 0);
+    CHECK_NEAR(cc_ldata_num(&d, CC_A_YMAX)[1], 0.75, 1e-15);
+    CHECK_NEAR(cc_ldata_num(&d, CC_A_YMAX)[0], 1, 1e-15);
+    CHECK_NEAR(cc_ldata_num(&d, CC_A_YMAX)[3], 0.5, 1e-15);
+    cc_ldata_free(&d);
+    /* nudge: every x-like and y-like aesthetic */
+    pp = cc_pos_params_default();
+    pp.x = 0.25;
+    pp.y = -1;
+    bars(&d, x, y, g, 4);
+    REQUIRE(CC_POS_NUDGE.compute(&d, &pp, err, sizeof err) == 0);
+    CHECK_NEAR(cc_ldata_num(&d, CC_A_X)[2], 2.25, 0);
+    CHECK_NEAR(cc_ldata_num(&d, CC_A_Y)[1], 2, 0);
+    CHECK_NEAR(cc_ldata_num(&d, CC_A_YMAX)[1], 2, 0);
+    cc_ldata_free(&d);
+    /* jitter with seed 1 = R: set.seed(1); runif(3, -0.2, 0.2) */
+    pp = cc_pos_params_default();
+    pp.width = 0.2;
+    pp.height = 0;
+    pp.seed = 1;
+    double jx[3] = { 1, 2, 3 }, jy[3] = { 5, 5, 5 };
+    int jg[3] = { 0, 0, 0 };
+    bars(&d, jx, jy, jg, 3);
+    panels[0] = &d;
+    CC_POS_JITTER.setup(panels, 1, &pp);
+    REQUIRE(CC_POS_JITTER.compute(&d, &pp, err, sizeof err) == 0);
+    const double u[3] = { 0.2655087, 0.3721239, 0.5728534 };
+    for (int i = 0; i < 3; i++) CHECK_NEAR(cc_ldata_num(&d, CC_A_X)[i], jx[i] - 0.2 + 0.4 * u[i], 1e-7);
+    CHECK_NEAR(cc_ldata_num(&d, CC_A_Y)[0], 5, 0); /* height 0: no vertical jitter */
+    cc_ldata_free(&d);
+    /* default width: 0.4 * resolution */
+    pp = cc_pos_params_default();
+    pp.height = 0;
+    bars(&d, jx, jy, jg, 3);
+    panels[0] = &d;
+    CC_POS_JITTER.setup(panels, 1, &pp);
+    CHECK_NEAR(cc_ldata_num(&d, CC_A_X)[0], 1 - 0.4 + 0.8 * u[0], 1e-7); /* seed 1 by default */
+    cc_ldata_free(&d);
+    /* specs */
+    CHECK(cc_position_parse(position_jitter(0.3, 0.1, .seed = 7), &pp, err, sizeof err) == &CC_POS_JITTER);
+    CHECK(pp.width == 0.3 && pp.height == 0.1 && pp.seed == 7);
+    CHECK(cc_position_parse(position_fill(.vjust = 0.5, .reverse = 1), &pp, err, sizeof err) == &CC_POS_FILL);
+    CHECK(pp.vjust == 0.5 && pp.reverse);
+    CHECK(cc_position_parse(position_nudge(.x = 1), &pp, err, sizeof err) == &CC_POS_NUDGE);
+    CHECK_STR_EQ(position_identity(), "identity");
+    CHECK(cc_position_parse("stack(width=1)", &pp, err, sizeof err) == NULL);
+}
+
 TEST_MAIN(TEST_CASE(test_position_stack),
+          TEST_CASE(test_position_stack_fill_nudge_jitter),
           TEST_CASE(test_position_dodge),
           TEST_CASE(test_position_dodge2),
           TEST_CASE(test_position_specs))

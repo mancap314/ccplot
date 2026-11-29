@@ -234,16 +234,24 @@ int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
                     goto fail;
                 }
             }
-            /* 4. geom setup and position adjustment */
+            /* 4. geom setup (position adjustment below, once per layer) */
             if (l->geom->setup_data && l->geom->setup_data(d, l, e, sizeof e)) {
                 snprintf(err, errsz, "layer %d (geom_%s): %s", i + 1, l->geom->name, e);
                 goto fail;
             }
-            if (l->position->compute(d, l, e, sizeof e)) {
+        }
+        /* position: parameters from all panels, then each panel */
+        cc_pos_params pp = l->pos;
+        if (l->position->setup) {
+            cc_ldata *panels[CC_FACET_MAX_PANELS];
+            for (int q = 0; q < b->npanels; q++) panels[q] = cc_built_ld(b, i, q);
+            l->position->setup(panels, b->npanels, &pp);
+        }
+        for (int q = 0; q < b->npanels; q++)
+            if (l->position->compute(cc_built_ld(b, i, q), &pp, e, sizeof e)) {
                 snprintf(err, errsz, "layer %d (position_%s): %s", i + 1, l->position->name, e);
                 goto fail;
             }
-        }
     }
 
     /* 5. position scales per slot; non-position scales across all panels */

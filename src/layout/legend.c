@@ -16,7 +16,10 @@ static int layer_shows(const cc_plot_impl *p, const cc_built *b, int i, cc_aes_i
 {
     int sl = p->layers[i].params.show_legend;
     if (sl == 0) return 0;
-    return cc_built_layer_has(b, i, a) || sl == 1;
+    if (sl == 1) return 1;
+    /* ggplot2's matched_aes(): mapped, and an aesthetic of the geom */
+    unsigned used = p->layers[i].geom->aes_used;
+    return cc_built_layer_has(b, i, a) && (used & CC_AES_BIT(a));
 }
 
 /* Visual value of one legend entry, as cc_scale_map() would map it. */

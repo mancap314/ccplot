@@ -435,7 +435,45 @@ static void test_facet_free_scales(void)
     ccplot_clear_error();
 }
 
+static void test_position_dodge(void)
+{
+    ccplot_clear_error();
+    /* geom_bar(position = "dodge"): groups side by side within 0.9 */
+    golden_plot("position_dodge_bar",
+                ccplot(mpg, aes("class", .fill = "drv"))->geom_bar(.position = "dodge")->render(560, 360));
+    /* preserve = "single": every bar has the width of one of three */
+    golden_plot("position_dodge_single",
+                ccplot(mpg, aes("class", .fill = "drv"))
+                    ->geom_bar(.position = position_dodge(.preserve = "single"))
+                    ->render(560, 360));
+    /* dodge2: bars split the width, then 10% padding between them */
+    golden_plot("position_dodge2_bar",
+                ccplot(mpg, aes("class", .fill = "drv"))->geom_bar(.position = "dodge2")->render(560, 360));
+    /* points need a width */
+    golden_plot("position_dodge_points",
+                ccplot(mtcars, aes("factor(cyl)", "mpg", .colour = "factor(am)"))
+                    ->geom_point(.position = position_dodge(0.5), .size = 2)
+                    ->render(420, 320));
+    /* labels dodged like their columns */
+    DataFrame *df = df_new()
+        ->col_s("item", (const char *[]){ "A", "A", "B", "B", "C", "C" }, 6)
+        ->col_s("year", (const char *[]){ "2025", "2026", "2025", "2026", "2025", "2026" }, 6)
+        ->col_d("sales", (double[]){ 12, 15, 9, 11, 14, 8 }, 6)->$$;
+    golden_plot("position_dodge_labels",
+                ccplot(df, aes("item", "sales", .fill = "year", .label = "sales"))
+                    ->geom_col(.position = "dodge")
+                    ->geom_text(.position = position_dodge(0.9), .vjust = -0.5)
+                    ->render(420, 320));
+    df_free(df);
+    /* errors */
+    Plot *p = ccplot(mpg, aes("class"))->geom_bar(.position = "dodge(padding=1)")->$$;
+    CHECK(strstr(ccplot_last_error(), "geom_bar(): position_dodge() has no argument \"padding\"") != NULL);
+    ccplot_free(p);
+    ccplot_clear_error();
+}
+
 TEST_MAIN(TEST_CASE(test_geom_point),
+          TEST_CASE(test_position_dodge),
           TEST_CASE(test_facet_free_scales),
           TEST_CASE(test_facet_strips),
           TEST_CASE(test_facet_grid),

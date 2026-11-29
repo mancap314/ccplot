@@ -199,6 +199,7 @@ cc_layer *cc_plot_add_layer(CcPlot *p, const struct cc_geom *geom, const struct 
     l->geom = geom;
     l->stat = stat;
     l->position = pos;
+    l->pos = cc_pos_params_default();
     l->params = *args;
     layer_params_own(&l->params);
     l->mapping = cc_aes_copy(&args->mapping);
@@ -223,17 +224,22 @@ static CcPlot *add_geom(const cc_geom *g, CcLayerArgs a)
         cc_obj_fail(&p->obj, "geom_%s(): unknown stat \"%s\"", g->name, a.stat);
         return p;
     }
-    const cc_position *pos = a.position ? cc_position_find(a.position) : g->position;
-    if (!pos) {
-        cc_obj_fail(&p->obj, "geom_%s(): unknown position \"%s\"", g->name, a.position);
-        return p;
+    cc_pos_params pp = cc_pos_params_default();
+    const cc_position *pos = g->position;
+    if (a.position) {
+        char e[160];
+        if (!(pos = cc_position_parse(a.position, &pp, e, sizeof e))) {
+            cc_obj_fail(&p->obj, "geom_%s(): %s", g->name, e);
+            return p;
+        }
     }
     if (a.data && (!cc_obj_is(&a.data->obj, &CC_DATAFRAME_TYPE) || ccplot_failed(a.data))) {
         cc_obj_fail(&p->obj, "geom_%s(): invalid or failed layer data", g->name);
         return p;
     }
     if (g->no_inherit) a.inherit_aes = 0; /* reference lines never inherit */
-    cc_plot_add_layer(p, g, stat, pos, &a);
+    cc_layer *l = cc_plot_add_layer(p, g, stat, pos, &a);
+    if (l) l->pos = pp;
     return p;
 }
 

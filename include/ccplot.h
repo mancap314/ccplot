@@ -315,7 +315,7 @@ typedef struct {
     CcAes mapping;          /* layer mapping, combined with the plot's */
     CcDataFrame *data;      /* layer data (default: the plot's data)  */
     const char *stat;       /* override the geom's default stat        */
-    const char *position;   /* override the geom's default position    */
+    const char *position;   /* "dodge" or position_dodge(...) etc.     */
     const char *colour, *color, *fill, *linetype, *label;
     const char *fontface;   /* "plain", "bold", "italic", "bold.italic" */
     const char *closed;     /* stat_bin: "right" (default) or "left"     */
@@ -333,6 +333,30 @@ typedef struct {
                     .yintercept = CC_NA, .intercept = CC_NA, .slope = CC_NA,   \
                     .nudge_x = CC_NA, .nudge_y = CC_NA, .inherit_aes = 1,      \
                     .show_legend = -1, ._cc = 0, __VA_ARGS__ })
+
+/*
+ * Position adjustments with parameters (ggplot2's position_*() functions).
+ * They return a spec string for a layer's .position, which also accepts
+ * a plain name ("identity", "stack", "dodge", "dodge2"):
+ *   geom_bar(.position = "dodge")
+ *   geom_bar(.position = position_dodge(.preserve = "single"))
+ *   geom_point(.position = position_dodge(0.75))       width is positional
+ *   geom_boxplot(.position = position_dodge2(.padding = 0.2, .reverse = 1))
+ * position_dodge(width, preserve = "total"|"single", reverse)
+ * position_dodge2(width, preserve, padding = 0.1, reverse)
+ * The string stays valid for the rest of the expression that creates it.
+ */
+typedef struct {
+    int _cc;
+    double width, height;
+    double padding, vjust, x, y, seed;
+    const char *preserve;
+    int reverse;
+} CcPositionArgs;
+#define CC_POSITION_ARGS(...)                                                      ((CcPositionArgs){ .width = CC_NA, .height = CC_NA, .padding = CC_NA,                             .vjust = CC_NA, .x = CC_NA, .y = CC_NA, .seed = CC_NA,                         ._cc = 0, __VA_ARGS__ })
+const char *cc_position_(const char *name, CcPositionArgs a);
+#define cc_position_dodge(...) cc_position_("dodge", CC_POSITION_ARGS(__VA_ARGS__))
+#define cc_position_dodge2(...) cc_position_("dodge2", CC_POSITION_ARGS(__VA_ARGS__))
 
 /*
  * Labels (ggplot2's labs(), xlab(), ylab(), ggtitle()). Fields left out keep
@@ -587,6 +611,8 @@ typedef CcPlot Plot;
 #define ylab(...) ylab_(CC_ARGS(CcLabelArg, __VA_ARGS__))
 #define ggtitle(...) ggtitle_(CC_ARGS(CcTitleArgs, __VA_ARGS__))
 #define coord_cartesian(...) coord_cartesian_(CC_COORD_ARGS(__VA_ARGS__))
+#define position_dodge(...) cc_position_dodge(__VA_ARGS__)
+#define position_dodge2(...) cc_position_dodge2(__VA_ARGS__)
 #define guides(...) guides_(CC_ARGS(CcGuidesArgs, __VA_ARGS__))
 #define theme_grey(...) theme_grey_(CC_THEME_BASE_ARGS(__VA_ARGS__))
 #define theme_gray(...) theme_grey_(CC_THEME_BASE_ARGS(__VA_ARGS__))

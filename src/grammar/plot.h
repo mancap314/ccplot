@@ -15,11 +15,21 @@ struct cc_geom;
 struct cc_stat;
 struct cc_position;
 
+/* Position parameters (position_dodge(width, preserve, ...) & co).
+ * Numbers are NaN when not given. */
+typedef struct {
+    double width, height, padding, vjust, x, y, seed;
+    int preserve_single; /* preserve = "single" */
+    int reverse;
+    int n; /* set by the position's setup: elements per position (single) */
+} cc_pos_params;
+
 /* One layer: geom + stat + position, its mapping, data and parameters. */
 typedef struct cc_layer {
     const struct cc_geom *geom;
     const struct cc_stat *stat;
     const struct cc_position *position;
+    cc_pos_params pos;      /* parameters parsed from params.position */
     CcAes mapping;          /* owned copy */
     CcDataFrame *data;      /* retained, or NULL to use the plot's data */
     CcLayerArgs params;     /* copy; string fields are owned duplicates */

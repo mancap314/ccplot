@@ -75,5 +75,5 @@ const cc_geom CC_GEOM_TEXT = {
     .draw = draw_text,
     .draw_key = cc_draw_key_text,
     .def = { .colour = "black", .fill = "NA", .linetype = "solid", .size = 3.88,
-             .linewidth = NAN, .alpha = NAN, .shape = NAN, .stroke = NAN },
+             .linewidth = NAN, .alpha = NAN, .shape = NAN, .stroke = NAN }, .aes_used = CC_AES_USED_TEXT,
 };

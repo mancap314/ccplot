@@ -105,7 +105,7 @@ const cc_geom CC_GEOM_COL = {
     .setup_data = setup_bar,
     .draw = draw_rect,
     .draw_key = cc_draw_key_polygon,
-    .def = BAR_DEFAULTS,
+    .def = BAR_DEFAULTS, .aes_used = CC_AES_USED_RECT,
 };
 
 /* geom_histogram: GeomBar with stat_bin (bar widths are the bin widths) */
@@ -118,7 +118,7 @@ const cc_geom CC_GEOM_HISTOGRAM = {
     .setup_data = setup_bar,
     .draw = draw_rect,
     .draw_key = cc_draw_key_polygon,
-    .def = BAR_DEFAULTS,
+    .def = BAR_DEFAULTS, .aes_used = CC_AES_USED_RECT,
 };
 
 const cc_geom CC_GEOM_BAR = {
@@ -130,5 +130,5 @@ const cc_geom CC_GEOM_BAR = {
     .setup_data = setup_bar,
     .draw = draw_rect,
     .draw_key = cc_draw_key_polygon,
-    .def = BAR_DEFAULTS,
+    .def = BAR_DEFAULTS, .aes_used = CC_AES_USED_RECT,
 };

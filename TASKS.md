@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 92 / 139 tasks done. Current phase: Phase 6 (Phases 0–5 complete; v0.1.0 MVP tagged).
+**Status:** 93 / 139 tasks done. Current phase: Phase 6 (Phases 0–5 complete; v0.1.0 MVP tagged).
 
 ---
 
@@ -128,7 +128,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [ ] `geom_contour` (marching squares)
 - [ ] `geom_density_2d`
 - [ ] `geom_hex`, `geom_bin_2d`
-- [ ] `position_dodge`, `position_dodge2`
+- [x] `position_dodge`, `position_dodge2`
 - [ ] `position_fill`, `position_jitter`, `position_nudge`
 - [ ] `after_stat()` and `after_scale()` mappings
 - [ ] Unit tests vs R values (KDE, loess, quantiles, binning)

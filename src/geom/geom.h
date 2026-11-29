@@ -71,7 +71,25 @@ typedef struct cc_geom {
     void (*draw_key)(const cc_draw_ctx *ctx, const cc_key_data *k, double x0, double y0, double x1,
                      double y1);
     cc_geom_defaults def;
+    /* Non-position aesthetics the geom understands (ggplot2's names of
+     * default_aes), as CC_AES_BIT() flags: a layer only joins a legend for
+     * an aesthetic its geom uses. */
+    unsigned aes_used;
 } cc_geom;
+
+#define CC_AES_BIT(a) (1u << (a))
+
+/* aes_used sets shared by several geoms */
+#define CC_AES_USED_POINT                                                       \
+    (CC_AES_BIT(CC_A_COLOUR) | CC_AES_BIT(CC_A_FILL) | CC_AES_BIT(CC_A_SIZE) | \
+     CC_AES_BIT(CC_A_SHAPE) | CC_AES_BIT(CC_A_ALPHA))
+#define CC_AES_USED_PATH                                                        \
+    (CC_AES_BIT(CC_A_COLOUR) | CC_AES_BIT(CC_A_LINEWIDTH) |                     \
+     CC_AES_BIT(CC_A_LINETYPE) | CC_AES_BIT(CC_A_ALPHA))
+#define CC_AES_USED_RECT                                                        \
+    (CC_AES_BIT(CC_A_COLOUR) | CC_AES_BIT(CC_A_FILL) |                          \
+     CC_AES_BIT(CC_A_LINEWIDTH) | CC_AES_BIT(CC_A_LINETYPE) | CC_AES_BIT(CC_A_ALPHA))
+#define CC_AES_USED_TEXT (CC_AES_BIT(CC_A_COLOUR) | CC_AES_BIT(CC_A_SIZE) | CC_AES_BIT(CC_A_ALPHA))
 
 /* Per-row aesthetic values in ggplot2's order: the scale-mapped value, else
  * the layer constant (geom_*(.colour = ...)), else the geom default. */

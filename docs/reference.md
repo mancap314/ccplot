@@ -123,8 +123,18 @@ message; later methods do nothing, and `render()` returns NULL (the
 
 **Threads.** The current object and the error message are per thread, and
 ccplot keeps no other global mutable state, so separate plots can be built
-and rendered on separate threads. (Do not share one plot between threads
-while it is being built.)
+and rendered on separate threads at once.
+
+- A kept data frame can be shared by plots on several threads (its
+  reference count changes atomically); nothing changes it while plots read
+  it.
+- Run the methods of one object (a chain, `$(obj)`) on one thread at a
+  time: chains are not locked.
+- A render may use threads of its own (`->threads(n)`); its output is the
+  same for every count.
+
+The test suite renders plots from eight threads at once, with a shared
+data frame, and runs under ThreadSanitizer in CI.
 
 ## 4. Data frames
 

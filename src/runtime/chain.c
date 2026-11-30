@@ -7,6 +7,23 @@
 /* Per-thread last error; the first error wins until cleared. */
 static CC_THREAD_LOCAL char last_error[512];
 
+/*
+ * Reference counts change atomically, so that a kept object (a data frame)
+ * can be shared by plots on several threads. Sinks are shared by every
+ * thread and never written: they are failed from the start and own no
+ * references.
+ */
+#if defined(_MSC_VER) && !defined(__clang__)
+#include <intrin.h>
+typedef char cc_long_is_int_[sizeof(long) == sizeof(int) ? 1 : -1];
+static int refs_add(int *r, int d) { return (int)_InterlockedExchangeAdd((volatile long *)r, d) + d; }
+static int refs_get(const int *r) { return (int)_InterlockedOr((volatile long *)(int *)r, 0); }
+#else
+static int refs_add(int *r, int d) { return __atomic_add_fetch(r, d, __ATOMIC_ACQ_REL); }
+static int refs_get(const int *r) { return __atomic_load_n(r, __ATOMIC_ACQUIRE); }
+#endif
+static int is_sink(const CcObj *o) { return o->type_ && o == o->type_->sink; }
+
 void cc_obj_init(CcObj *o, const cc_type *t)
 {
     o->magic_ = t->magic;
@@ -97,7 +114,7 @@ int cc_obj_stack_depth(const cc_type *t)
 
 void cc_obj_retain(CcObj *o)
 {
-    if (o) o->refs_++;
+    if (o && !is_sink(o)) refs_add(&o->refs_, 1);
 }
 
 void cc_obj_destroy(CcObj *o)
@@ -110,13 +127,13 @@ void cc_obj_destroy(CcObj *o)
 
 void cc_obj_release(CcObj *o)
 {
-    if (!o || o->magic_ == 0) return;
-    if (--o->refs_ <= 0) cc_obj_destroy(o);
+    if (!o || o->magic_ == 0 || is_sink(o)) return;
+    if (refs_add(&o->refs_, -1) <= 0) cc_obj_destroy(o);
 }
 
 void cc_obj_consume(CcObj *o)
 {
-    if (o && o->magic_ != 0 && o->refs_ <= 0) cc_obj_destroy(o);
+    if (o && o->magic_ != 0 && !is_sink(o) && refs_get(&o->refs_) <= 0) cc_obj_destroy(o);
 }
 
 int cc_obj_is(const CcObj *o, const cc_type *t)
@@ -148,7 +165,7 @@ static void verror(const char *prefix, const char *fmt, va_list ap)
 
 void cc_obj_fail(CcObj *o, const char *fmt, ...)
 {
-    if (o) o->failed_ = 1;
+    if (o && !is_sink(o)) o->failed_ = 1; /* (a sink is failed already) */
     va_list ap;
     va_start(ap, fmt);
     verror(o && o->type_ ? o->type_->name : NULL, fmt, ap);

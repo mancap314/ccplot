@@ -17,6 +17,7 @@ jobs:
           - { name: linux-gcc,     os: ubuntu-latest,  cc: gcc,   shell: bash }
           - { name: linux-clang,   os: ubuntu-latest,  cc: clang, shell: bash }
           - { name: linux-asan,    os: ubuntu-latest,  cc: gcc,   shell: bash, sanitize: "ON" }
+          - { name: linux-tsan,    os: ubuntu-latest,  cc: clang, shell: bash, tsan: "ON" }
           - { name: macos-clang,   os: macos-latest,   cc: clang, shell: bash }
           - { name: windows-msvc,  os: windows-latest, cc: cl,    shell: pwsh }
           - { name: windows-mingw, os: windows-latest, cc: gcc,   shell: "msys2 {0}" }
@@ -64,13 +65,22 @@ jobs:
           -DCCPLOT_WERROR=ON
           -DCMAKE_C_COMPILER=${{ matrix.cc }}
           -DCCPLOT_SANITIZE=${{ matrix.sanitize || 'OFF' }}
+          -DCCPLOT_TSAN=${{ matrix.tsan || 'OFF' }}
 
       - name: Build
         if: hashFiles('CMakeLists.txt') != ''
         run: cmake --build build
 
+      # ThreadSanitizer cannot map its shadow memory with the runners' full
+      # address-space randomisation
+      - name: Allow ThreadSanitizer's memory layout
+        if: matrix.tsan == 'ON'
+        run: sudo sysctl vm.mmap_rnd_bits=28
+
       - name: Test
         if: hashFiles('CMakeLists.txt') != ''
+        env:
+          TSAN_OPTIONS: halt_on_error=1 second_deadlock_stack=1
         run: ctest --test-dir build --output-on-failure
 
       # PDF output rasterised by MuPDF against ccplot's own PNG of each plot

@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 156 / 156 tasks done. All phases complete (0–11; v0.1.0 MVP tagged after Phase 10).
+**Status:** 156 / 170 tasks done. Phases 0–11 complete (v0.1.0 MVP tagged after Phase 10); Phase 12 (3D) is planned for a future version.
 
 ---
 
@@ -187,3 +187,24 @@ Baseline: [tools/bench_baseline.txt](tools/bench_baseline.txt). Every optimisati
 - [x] Threaded stats per group and per panel; parallel PNG compression
 - [x] Thread-safety audit (error state, font cache, chain sinks) and a stress test rendering plots from several threads (ThreadSanitizer in CI)
 - [x] Per-render scratch arena for the build/draw pipeline: save/restore marks to bound peak memory, chunked buffers instead of realloc, plain malloc under sanitizers; plots, data frames and images keep malloc
+
+## Phase 12 — 3D plots (beyond ggplot2; planned for a future version)
+ggplot2 has no 3D. ccplot adds static 3D views projected onto the 2D canvas,
+in the manner of R's `persp()` (viewing parameters `theta`, `phi`, `r`, `d`,
+`expand`; shading `ltheta`, `lphi`, `shade`), checked against R numerically.
+As everywhere, implemented from R's documentation and observed behaviour,
+never by translating R's (GPL) source. Every 2D plot stays unchanged.
+- [ ] Design in PLAN.md: API (`aes(x, y, z)`, `coord_3d()`, `geom_surface()`), the viewing transform, the box, axes and depth-ordering rules, what is out of scope (interactive rotation, transparency sorting across intersecting surfaces)
+- [ ] z as a position aesthetic: a trained z scale (continuous, with transforms, breaks, labels, limits), `scale_z_continuous()`, `zlim()`, `labs(.z = ...)`
+- [ ] `coord_3d(.theta, .phi, .r, .d, .expand, .scale)`: data → unit box → perspective projection into the panel, as `persp()`/`trans3d()`; projected points checked against R for several views
+- [ ] The 3D panel: the box with its back faces filled and gridded (`panel.background`, `panel.grid`), front edges optional; drawn under the data
+- [ ] 3D axes: x, y and z along the visible box edges chosen from the view, with ticks, tick labels and titles placed and justified in projected space; theme elements reused (`axis.text`, `axis.ticks`, `axis.title`)
+- [ ] Depth-sorted drawing: the layers' primitives (points, segments, polygons) collected with their depth and drawn far to near (painter's algorithm), deterministic for ties, the same in PNG, SVG and PDF
+- [ ] 3D scatter: `geom_point` under `coord_3d` (colour, size, shape, alpha legends as in 2D)
+- [ ] 3D lines: `geom_path` / `geom_line` under `coord_3d`, segments split for depth ordering
+- [ ] `geom_surface()`: a surface from gridded x, y, z (as `geom_raster` takes data), drawn as quads; fill by z through the fill scale or a constant; edges as a wireframe (`.colour`, `.linewidth`; `.fill = NA` for a wireframe alone)
+- [ ] Surface shading: Lambert shading from a light direction (`.ltheta`, `.lphi`, `.shade`), as `persp()`; checked against R's shaded colours
+- [ ] Facets, legends, titles and themes with `coord_3d` (one view per panel; legends from the z / fill scales)
+- [ ] Goldens and R references: projections and shading against R, golden images of scatter, lines, wireframe and shaded surfaces from several views
+- [ ] Gallery examples (3D scatter, surface, wireframe, faceted views) and an API reference section
+- [ ] Performance: a 200 x 200 surface (80k triangles) and a 100k-point 3D scatter in the benchmark; sorting and drawing within the times of the 2D equivalents

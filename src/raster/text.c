@@ -353,6 +353,22 @@ void cc_canvas_text(CcCanvas *cv, cc_fontset *fs, cc_font_face face, double size
     cc_font *f = get_font(fs, face);
     cc_text_metrics m = cc_text_measure(fs, face, size, lineheight, utf8);
     double step = lineheight * size;
+    double box = (m.nlines - 1) * step + cc_text_m_ascent(fs, face, size);
+    if (cv->band_y0 > 0 || cv->band_y1 < cv->height) {
+        /* a band canvas: skip text that misses the band, before making its
+         * glyphs. The block, grown by the size on every side, holds them. */
+        CcPath r;
+        cc_path_init(&r);
+        double x0 = -hjust * m.width - size, y0 = vjust * box - (m.nlines - 1) * step - 2 * size;
+        cc_path_rect(&r, x0, y0, m.width + 2 * size, (m.nlines - 1) * step + 4 * size);
+        cc_canvas_save(cv);
+        cc_canvas_translate(cv, x, y);
+        if (angle != 0) cc_canvas_rotate_deg(cv, angle);
+        int misses = cc_canvas_misses_band(cv, &r, 1.0);
+        cc_canvas_restore(cv);
+        cc_path_free(&r);
+        if (misses) return;
+    }
 
     /* Text-local coordinates: last baseline at y = 0, block from x = 0. */
     CcPath p;
@@ -368,9 +384,8 @@ void cc_canvas_text(CcCanvas *cv, cc_fontset *fs, cc_font_face face, double size
         s = *end == '\n' ? end + 1 : end;
     }
 
-    /* grid justifies vertically against a box from the last baseline up to
+    /* grid justifies vertically against `box`: from the last baseline up to
      * (nlines - 1) line steps plus the ascent of "M", whatever the string */
-    double box = (m.nlines - 1) * step + cc_text_m_ascent(fs, face, size);
     cc_canvas_save(cv);
     cc_canvas_translate(cv, x, y);
     if (angle != 0) cc_canvas_rotate_deg(cv, angle);

@@ -225,10 +225,19 @@ static void flatten_cubic(cc_polyset *out, cc_pt p0, cc_pt p1, cc_pt p2, cc_pt p
      * L = max |p_i - 2 p_{i+1} + p_{i+2}|. */
     double ax = p0.x - 2 * p1.x + p2.x, ay = p0.y - 2 * p1.y + p2.y;
     double bx = p1.x - 2 * p2.x + p3.x, by = p1.y - 2 * p2.y + p3.y;
-    double L = sqrt(fmax(ax * ax + ay * ay, bx * bx + by * by));
-    int n = (int)ceil(sqrt(0.75 * L / tol));
+    /* (fmax and ceil spelled out: they are library calls on x86-64 without
+     * SSE4.1; the same results) */
+    double la = ax * ax + ay * ay, lb = bx * bx + by * by;
+    double L = sqrt(la > lb || lb != lb ? la : lb);
+    double v = sqrt(0.75 * L / tol);
+    int n;
+    if (v > 512) {
+        n = 512;
+    } else {
+        n = (int)v;
+        n += v > n;
+    }
     if (n < 1) n = 1;
-    if (n > 512) n = 512;
     for (int i = 1; i <= n; i++) {
         double t = (double)i / n, u = 1 - t;
         double b0 = u * u * u, b1 = 3 * u * u * t, b2 = 3 * u * t * t, b3 = t * t * t;

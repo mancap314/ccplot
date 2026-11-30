@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 154 / 156 tasks done. Current phase: Phase 11 (Phases 0–10 complete; v0.1.0 MVP tagged).
+**Status:** 155 / 156 tasks done. Current phase: Phase 11 (Phases 0–10 complete; v0.1.0 MVP tagged).
 
 ---
 
@@ -178,7 +178,7 @@ Baseline: [tools/bench_baseline.txt](tools/bench_baseline.txt). Every optimisati
 - [x] No hidden mutable global state: rule in CLAUDE.md; fix the statics in `viridis.c` and `loess.c`
 - [x] Benchmark program `tools/ccplot_bench` and a recorded baseline
 - [x] Point sprites: shapes pre-rasterised at sub-pixel offsets and blended (target: 100k-point scatter at least 10x faster)
-- [ ] Glyph sprites: text glyphs pre-rasterised per (font, size, angle) at sub-pixel offsets, for plots with many labels
+- [x] Text speed for plots with many labels (glyph sprites measured and dropped: within the golden tolerance they need ~4,000 offsets per glyph, about one per glyph drawn): exact rasterizer savings and band culling of text instead
 - [x] Fast PNG encoder: faster deflate, compression level option (target: 5x)
 - [x] SIMD span compositing and coverage accumulation: plain C reference, SSE2/NEON paths, AVX2 chosen at run time; bit-identical results
 - [x] Heavy stat kernels: cache-blocked, vectorised `kde2d` (target: 100k-point `geom_density_2d` 10x faster); loess measured (linear: 34 ms with standard errors at n = 50,000), sparse operator rows tried and dropped (slower at the default span)

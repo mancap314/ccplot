@@ -46,6 +46,7 @@ int main(int argc, char **argv)
         g[i] = (double)(i % 4);
     }
     DataFrame *big = df_new()->col_d("x", x, N)->col_d("y", y, N)->col_d("g", g, N)->$$;
+    DataFrame *labels = df_new()->col_d("x", x, 10000)->col_d("y", y, 10000)->$$; /* the first 10k points */
     const char *tmp = "ccplot_bench_tmp.png";
     Image *img;
 
@@ -75,6 +76,10 @@ int main(int argc, char **argv)
     BENCH("100k points bin_2d", 3, img = ccplot(big, aes("x", "y"))->geom_bin_2d()->render(800, 600); image_free(img));
     BENCH("100k points density_2d", 1,
           img = ccplot(big, aes("x", "y"))->geom_density_2d()->render(800, 600); image_free(img));
+    BENCH("10k text labels 800x600", 1,
+          img = ccplot(labels, aes("x", "y", .label = "round(x * 1000)"))->geom_text(.size = 3)->render(800, 600);
+          image_free(img));
+    df_free(labels);
     df_free(big);
     remove(tmp);
     return 0;

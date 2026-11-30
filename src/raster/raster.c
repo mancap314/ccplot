@@ -15,6 +15,19 @@ void cc_mask_free(cc_mask *m)
     m->simd = simd, m->win_y0 = wy0, m->win_y1 = wy1;
 }
 
+/* floor() and ceil() of a finite value in int range, without the library
+ * call they are on x86-64 without SSE4.1; the same results. */
+static inline int ifloor(double v)
+{
+    int i = (int)v;
+    return i - (v < i);
+}
+static inline int iceil(double v)
+{
+    int i = (int)v;
+    return i + (v > i);
+}
+
 /*
  * Accumulates the signed area of edge (x0,y0)-(x1,y1), in mask-local
  * coordinates with 0 <= x <= w, into rows [r0, r1), stored from row r0.
@@ -32,8 +45,8 @@ static void acc_line(float *acc, int stride, int w, int r0, int r1, double x0, d
         dir = -1.0;
     }
     double dxdy = (x1 - x0) / (y1 - y0);
-    int ys = (int)floor(y0);
-    int ye = (int)ceil(y1);
+    int ys = ifloor(y0);
+    int ye = iceil(y1);
     if (ys < r0) ys = r0;
     if (ye > r1) ye = r1;
     for (int y = ys; y < ye; y++) {
@@ -49,8 +62,8 @@ static void acc_line(float *acc, int stride, int w, int r0, int r1, double x0, d
         double d = dy * dir;
         double xl = xa < xb ? xa : xb, xr = xa < xb ? xb : xa;
         float *row = acc + (size_t)(y - r0) * stride;
-        int xli = (int)floor(xl);
-        int xri = (int)ceil(xr);
+        int xli = ifloor(xl);
+        int xri = iceil(xr);
         if (xri <= xli + 1) {
             /* the edge stays within one pixel column */
             double xm = 0.5 * (xa + xb) - xli;
@@ -87,6 +100,15 @@ static void add_edge(float *acc, int stride, int w, int r0, int r1, double x0, d
     if (x0 >= w && x1 >= w) return;
     if (x0 <= 0 && x1 <= 0) {
         acc_line(acc, stride, w, r0, r1, 0, y0, 0, y1);
+        return;
+    }
+    if (x0 >= 0 && x0 <= w && x1 >= 0 && x1 <= w) {
+        /* inside [0, w]: no split point lies strictly between the ends, so
+         * this is the one-piece case below, without its divisions */
+        double xm = 0.5 * (x0 + x1);
+        if (xm >= w) return;
+        if (xm <= 0) x0 = x1 = 0;
+        acc_line(acc, stride, w, r0, r1, x0, y0, x1, y1);
         return;
     }
     /* split points at x = 0 and x = w, as parameters t in (0,1) */

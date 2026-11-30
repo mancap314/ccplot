@@ -456,6 +456,7 @@ matching greys and geom defaults.
 | `->save_svg(path, width, height, .dpi, .text_as_paths)` | An SVG file. |
 | `->save_pdf(path, width, height, .dpi)` | A one-page PDF 1.4 file (the page is the pixel size at dpi, in points). |
 | `->ggsave(filename, width, height, .units, .dpi, .device, .text_as_paths, .compression)` | A PNG, SVG or PDF at a physical size (see below). |
+| `->threads(n)` | Threads that render this plot: 0 (the default) is one per processor, 1 the calling thread only. The output is identical for every count. Each render starts its threads when it first needs them and stops them when done. |
 
 **ggsave()** follows ggplot2: the format comes from the file extension
 (`.png`, `.svg`, `.pdf`, or `.device`), `.units` is `"in"` (default),

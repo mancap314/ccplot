@@ -1035,6 +1035,7 @@ void cc_string_free(char *s);
  */
 #define CC_PLOT_METHODS(M)                                                     \
     M(CcPlot *, keep, (void), CC_PLOT_SINK)                                    \
+    M(CcPlot *, threads, (int n), CC_PLOT_SINK)                                \
     M(CcPlot *, geom_point_, (CcLayerArgs a), CC_PLOT_SINK)                    \
     M(CcPlot *, geom_line_, (CcLayerArgs a), CC_PLOT_SINK)                     \
     M(CcPlot *, geom_path_, (CcLayerArgs a), CC_PLOT_SINK)                     \

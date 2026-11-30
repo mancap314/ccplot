@@ -39,6 +39,7 @@ typedef struct cc_layer {
 
 typedef struct cc_plot_impl {
     CcDataFrame *data;      /* retained, or NULL */
+    int threads;            /* threads(): 0 one per processor (runtime/thread.h) */
     CcAes mapping;          /* owned copy */
     cc_layer *layers;
     int nlayers, cap;

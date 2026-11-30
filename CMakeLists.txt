@@ -101,6 +101,12 @@ if(MINGW AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
     set_source_files_properties(${PROJECT_SOURCE_DIR}/src/raster/simd_avx2.c
         ${PROJECT_SOURCE_DIR}/src/stat/kde_avx2.c PROPERTIES COMPILE_OPTIONS "-Wa,-muse-unaligned-vector-move")
 endif()
+if(NOT WIN32)
+    # the render thread pool (runtime/thread.c) uses POSIX threads
+    set(THREADS_PREFER_PTHREAD_FLAG ON)
+    find_package(Threads REQUIRED)
+    target_link_libraries(ccplot PUBLIC Threads::Threads)
+endif()
 if(NOT MSVC)
     find_library(CCPLOT_LIBM m)
     if(CCPLOT_LIBM)

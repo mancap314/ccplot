@@ -20,6 +20,7 @@ typedef struct {
     int degree;   /* stat_smooth: polynomial degree of the formula */
     int loess;    /* stat_smooth: method = "loess" */
     double z_range[2]; /* stat_contour: finite z range of the layer (all panels) */
+    struct cc_pool *pool; /* the render's threads (runtime/thread.h), or NULL */
 } cc_stat_ctx;
 
 /*
@@ -72,7 +73,11 @@ extern const cc_stat CC_STAT_BIN_HEX;
  * memory. */
 int cc_kde2d(const double *x, const double *y, int n, const double h[2], int nx, int ny,
              const double lims[4], double *gx, double *gy, double *z);
-/* As cc_kde2d() at SIMD level `level` (raster/simd.h): the same result. */
+/* As cc_kde2d() at SIMD level `level` (raster/simd.h), and on the threads
+ * of `pool` (NULL: the caller's only): the same result. */
+struct cc_pool;
+int cc_kde2d_pool(struct cc_pool *pool, int level, const double *x, const double *y, int n, const double h[2],
+                  int nx, int ny, const double lims[4], double *gx, double *gy, double *z);
 int cc_kde2d_level(int level, const double *x, const double *y, int n, const double h[2], int nx, int ny,
                    const double lims[4], double *gx, double *gy, double *z);
 

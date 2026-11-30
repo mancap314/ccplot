@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "layout/render.h"
+#include "runtime/thread.h"
 #include "draw/dlist.h"
 #include "geom/geom.h"
 #include "grammar/build.h"
@@ -483,7 +484,11 @@ int cc_plot_record(const cc_plot_impl *p, double dpi, cc_fontset *fs, cc_dlist *
     }
     if (!(dpi > 0)) dpi = 96;
     cc_built b;
-    if (cc_build(p, &b, err, errsz)) return -1;
+    /* the render's threads: started on first use, gone with the render */
+    cc_pool *pool = cc_pool_new(p->threads);
+    int built = cc_build_pool(p, pool, &b, err, errsz);
+    cc_pool_free(pool);
+    if (built) return -1;
     CcCanvas *cv = cc_canvas_new_recorder(dl);
     int rc = -1;
     if (!cv) {

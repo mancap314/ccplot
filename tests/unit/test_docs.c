@@ -71,7 +71,7 @@ static void test_reference_covers_header(void)
     /* object-like short names and methods without a macro */
     static const char *const more[] = { "mtcars", "iris", "mpg", "economics", "df_new", "df_free", "image_new",
                                         "image_free", "image_save_png", "image_convert", "render", "render_dpi",
-                                        "save_png", "keep", "ccplot_free", "ccplot_last_error",
+                                        "save_png", "keep", "threads", "ccplot_free", "ccplot_last_error",
                                         "ccplot_clear_error", "ccplot_failed", "cc_string_free",
                                         "cc_image_save_png_dpi", "cc_image_save_png_level", "CC_NA", "CC_NO_BREAKS", "CC_NO_LABELS" };
     for (size_t k = 0; k < sizeof more / sizeof *more; k++) {

@@ -45,6 +45,7 @@ ccplot_add_test(test_png unit/test_png.c)
 target_link_libraries(test_png PRIVATE ccplot_imgio)
 
 ccplot_add_test(test_simd unit/test_simd.c)
+ccplot_add_test(test_thread unit/test_thread.c)
 ccplot_add_test(test_canvas unit/test_canvas.c)
 ccplot_add_test(test_dlist unit/test_dlist.c)
 ccplot_add_test(test_svg unit/test_svg.c)

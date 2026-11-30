@@ -430,6 +430,11 @@ static int coord_trans_view(const cc_scale *s, const double lim[2], int expand, 
 
 int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
 {
+    return cc_build_pool(p, NULL, b, err, errsz);
+}
+
+int cc_build_pool(const cc_plot_impl *p, struct cc_pool *pool, cc_built *b, char *err, size_t errsz)
+{
     memset(b, 0, sizeof *b);
     for (int s = 0; s < CC_FACET_MAX_PANELS; s++) {
         cc_scale_init(&b->xs[s], CC_A_X);
@@ -575,6 +580,7 @@ int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
             }
             ctx.z_range[0] = zr[0];
             ctx.z_range[1] = zr[1];
+            ctx.pool = pool;
             cc_ldata out;
             if (l->stat->compute(l, d, &out, &ctx, e, sizeof e)) {
                 snprintf(err, errsz, "layer %d (geom_%s): %s", i + 1, l->geom->name, e);

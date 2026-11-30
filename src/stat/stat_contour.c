@@ -6,6 +6,7 @@
 #include "stat/stat.h"
 #include "raster/simd.h"
 #include "stat/kde.h"
+#include "runtime/thread.h"
 
 #include <float.h>
 #include <math.h>
@@ -497,33 +498,69 @@ const cc_stat CC_STAT_CONTOUR = { .name = "contour", .compute = compute_contour 
  */
 #define KDE_TILE 128
 
-int cc_kde2d_level(int level, const double *x, const double *y, int n, const double h[2], int nx, int ny,
-                   const double lims[4], double *gx, double *gy, double *z)
+typedef struct {
+    int level;
+    const double *x, *y;
+    int n, nx, ny, nrows; /* nrows: grid rows per job */
+    double hx, hy;
+    const double *gx, *gy;
+    double *z;
+    unsigned char failed[CC_POOL_MAX_THREADS]; /* per job */
+} kde_job;
+
+/* Grid rows j0 .. j1 - 1: z there, from all the points. */
+static void kde_rows(void *ctx, int job)
+{
+    kde_job *k = ctx;
+    int j0 = job * k->nrows, j1 = j0 + k->nrows < k->ny ? j0 + k->nrows : k->ny;
+    if (j1 <= j0) return;
+    int nx = k->nx, ny = j1 - j0;
+    double *bx = malloc((size_t)KDE_TILE * nx * sizeof *bx); /* [kk][i]: x kernels of the tile */
+    double *ay = malloc((size_t)ny * KDE_TILE * sizeof *ay); /* [j][kk]: y kernels of the tile */
+    double *z = k->z + (size_t)j0 * nx;
+    if (!bx || !ay) {
+        free(bx);
+        free(ay);
+        k->failed[job] = 1;
+        return;
+    }
+    for (size_t m = 0; m < (size_t)nx * ny; m++) z[m] = 0;
+    for (int k0 = 0; k0 < k->n; k0 += KDE_TILE) {
+        int kt = k->n - k0 < KDE_TILE ? k->n - k0 : KDE_TILE;
+        for (int kk = 0; kk < kt; kk++) cc_kde_span_gq(k->level, k->gx, nx, k->x[k0 + kk], k->hx, bx + (size_t)kk * nx);
+        for (int j = 0; j < ny; j++)
+            cc_kde_span_qx(k->level, k->gy[j0 + j], k->y + k0, kt, k->hy, ay + (size_t)j * KDE_TILE);
+        cc_kde_gram(k->level, z, ay, KDE_TILE, bx, ny, nx, kt);
+    }
+    double norm = k->n * k->hx * k->hy;
+    for (size_t m = 0; m < (size_t)nx * ny; m++) z[m] = z[m] / norm;
+    free(bx);
+    free(ay);
+}
+
+int cc_kde2d_pool(struct cc_pool *pool, int level, const double *x, const double *y, int n, const double h[2],
+                  int nx, int ny, const double lims[4], double *gx, double *gy, double *z)
 {
     for (int i = 0; i < nx; i++) gx[i] = nx > 1 ? lims[0] + i * ((lims[1] - lims[0]) / (nx - 1)) : lims[0];
     for (int j = 0; j < ny; j++) gy[j] = ny > 1 ? lims[2] + j * ((lims[3] - lims[2]) / (ny - 1)) : lims[2];
     if (nx > 1) gx[nx - 1] = lims[1];
     if (ny > 1) gy[ny - 1] = lims[3];
-    double hx = h[0] / 4, hy = h[1] / 4;
-    double *bx = malloc((size_t)KDE_TILE * nx * sizeof *bx); /* [kk][i]: x kernels of the tile */
-    double *ay = malloc((size_t)ny * KDE_TILE * sizeof *ay); /* [j][kk]: y kernels of the tile */
-    if (!bx || !ay) {
-        free(bx);
-        free(ay);
-        return -1;
-    }
-    for (size_t m = 0; m < (size_t)nx * ny; m++) z[m] = 0;
-    for (int k0 = 0; k0 < n; k0 += KDE_TILE) {
-        int kt = n - k0 < KDE_TILE ? n - k0 : KDE_TILE;
-        for (int kk = 0; kk < kt; kk++) cc_kde_span_gq(level, gx, nx, x[k0 + kk], hx, bx + (size_t)kk * nx);
-        for (int j = 0; j < ny; j++) cc_kde_span_qx(level, gy[j], y + k0, kt, hy, ay + (size_t)j * KDE_TILE);
-        cc_kde_gram(level, z, ay, KDE_TILE, bx, ny, nx, kt);
-    }
-    double norm = n * hx * hy;
-    for (size_t m = 0; m < (size_t)nx * ny; m++) z[m] = z[m] / norm;
-    free(bx);
-    free(ay);
+    /* bands of grid rows, one per thread when the work is large enough
+     * (each band recomputes the x kernels, about 1/ny of its cost) */
+    int threads = (double)n * nx * ny >= 4e6 ? cc_pool_threads(pool) : 1;
+    int nrows = (ny + threads - 1) / threads;
+    int njobs = (ny + nrows - 1) / nrows; /* at most `threads` */
+    kde_job k = { level, x, y, n, nx, ny, nrows, h[0] / 4, h[1] / 4, gx, gy, z, { 0 } };
+    cc_pool_run(threads > 1 ? pool : NULL, njobs, kde_rows, &k);
+    for (int j = 0; j < njobs; j++)
+        if (k.failed[j]) return -1;
     return 0;
+}
+
+int cc_kde2d_level(int level, const double *x, const double *y, int n, const double h[2], int nx, int ny,
+                   const double lims[4], double *gx, double *gy, double *z)
+{
+    return cc_kde2d_pool(NULL, level, x, y, n, h, nx, ny, lims, gx, gy, z);
 }
 
 int cc_kde2d(const double *x, const double *y, int n, const double h[2], int nx, int ny, const double lims[4],
@@ -571,7 +608,7 @@ static int density2d_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, 
     int m = grid * grid, rc = -1;
     double *gx = malloc((size_t)grid * sizeof *gx), *gy = malloc((size_t)grid * sizeof *gy);
     double *z = malloc((size_t)m * sizeof *z);
-    if (!gx || !gy || !z || cc_kde2d(x, y, n, h, grid, grid, lims, gx, gy, z)) goto done;
+    if (!gx || !gy || !z || cc_kde2d_pool(ctx->pool, cc_simd_best(), x, y, n, h, grid, grid, lims, gx, gy, z)) goto done;
     res->n = m;
     double *ox = cc_ldata_set_num(res, CC_A_X), *oy = cc_ldata_set_num(res, CC_A_Y);
     double *dens = cc_ldata_add_extra(res, "density"), *nd = cc_ldata_add_extra(res, "ndensity");

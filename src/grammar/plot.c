@@ -124,6 +124,7 @@ CC_PLOT_METHODS(M)
 #undef M
 
 static CcPlot *impl_keep(void);
+static CcPlot *impl_threads(int n);
 static CcPlot *impl_geom_point_(CcLayerArgs a);
 static CcPlot *impl_geom_line_(CcLayerArgs a);
 static CcPlot *impl_geom_path_(CcLayerArgs a);
@@ -257,6 +258,21 @@ CcPlot *cc_plot_self(void);
 CcPlot *cc_plot_self(void) { return (CcPlot *)cc_obj_self(&CC_PLOT_TYPE); }
 
 static CcPlot *impl_keep(void) { return (CcPlot *)cc_obj_keep_current(&CC_PLOT_TYPE); }
+
+/* threads(n): threads for rendering this plot; 0 (the default) is one per
+ * processor, 1 renders on the calling thread only. The output is the same
+ * for every count. */
+static CcPlot *impl_threads(int n)
+{
+    CcPlot *p = cc_plot_self();
+    if (p == &plot_sink || cc_obj_failed(&p->obj)) return p;
+    if (n < 0) {
+        cc_obj_fail(&p->obj, "threads(): n must be 0 (one per processor) or more");
+        return p;
+    }
+    p->impl_->threads = n;
+    return p;
+}
 
 /* ------------------------------------------------------------------------ */
 /* Construction                                                              */

@@ -50,6 +50,9 @@ int cc_built_layer_has(const cc_built *b, int layer, cc_aes_id a);
  * Returns 0, or -1 with `err` set.
  */
 int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz);
+/* As cc_build(), running parallel work on `pool` (NULL: none). */
+struct cc_pool;
+int cc_build_pool(const cc_plot_impl *p, struct cc_pool *pool, cc_built *b, char *err, size_t errsz);
 void cc_built_free(cc_built *b);
 
 #endif /* CC_GRAMMAR_BUILD_H */

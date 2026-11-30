@@ -49,6 +49,27 @@ static double ib_fraction(double a, double b, double x)
     return f;
 }
 
+/*
+ * log Gamma(x) for x > 0. libm's lgamma is not thread-safe (it sets the
+ * global signgam), so: Stirling's series for x >= 15, where its next term
+ * is below 1e-19, after the recurrence Gamma(x + 1) = x Gamma(x) moves
+ * smaller x up there. The same on every platform.
+ */
+static double log_gamma(double x)
+{
+    double shift = 0;
+    if (x < 15) {
+        double prod = 1;
+        while (x < 15) prod *= x, x += 1;
+        shift = log(prod);
+    }
+    double z = 1 / (x * x);
+    /* B_2k / (2k (2k - 1) x^(2k - 1)), k = 1..8 */
+    double series = (1.0 / 12 + z * (-1.0 / 360 + z * (1.0 / 1260 + z * (-1.0 / 1680 + z * (1.0 / 1188 +
+                     z * (-691.0 / 360360 + z * (1.0 / 156 + z * (-3617.0 / 122400)))))))) / x;
+    return (x - 0.5) * log(x) - x + 0.91893853320467274178 /* log sqrt(2 pi) */ + series - shift;
+}
+
 /* I_x(a, b) = x^a (1 - x)^b / (a B(a, b)) times the fraction, which
  * converges fast for x below the mean-like point (a + 1) / (a + b + 2);
  * above it the symmetry I_x(a, b) = 1 - I_(1-x)(b, a) is used. */
@@ -57,7 +78,7 @@ static double ibeta(double a, double b, double x)
     if (x <= 0) return 0;
     if (x >= 1) return 1;
     if (x > (a + 1) / (a + b + 2)) return 1 - ibeta(b, a, 1 - x);
-    double log_front = a * log(x) + b * log1p(-x) - (lgamma(a) + lgamma(b) - lgamma(a + b));
+    double log_front = a * log(x) + b * log1p(-x) - (log_gamma(a) + log_gamma(b) - log_gamma(a + b));
     return exp(log_front) / a * ib_fraction(a, b, x);
 }
 

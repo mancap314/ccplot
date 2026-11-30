@@ -95,6 +95,12 @@ if(NOT MSVC)
     # compilers/CPUs so golden images match (clang contracts by default).
     target_compile_options(ccplot PRIVATE -ffp-contract=off)
 endif()
+if(MINGW AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
+    # MinGW gcc keeps the stack 16-byte aligned but spills AVX registers with
+    # aligned moves (gcc bug 54412): have the assembler use unaligned ones.
+    set_source_files_properties(${PROJECT_SOURCE_DIR}/src/raster/simd_avx2.c
+        PROPERTIES COMPILE_OPTIONS "-Wa,-muse-unaligned-vector-move")
+endif()
 if(NOT MSVC)
     find_library(CCPLOT_LIBM m)
     if(CCPLOT_LIBM)

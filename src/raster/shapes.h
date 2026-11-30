@@ -39,5 +39,6 @@ int cc_canvas_point(CcCanvas *cv, int pch, double x, double y, double size, doub
 #define CC_SPRITE_STEPS 64
 
 void cc_sprites_free(struct cc_sprites *s);
+void cc_sprites_set_simd(struct cc_sprites *s, int level);
 
 #endif /* CC_RASTER_SHAPES_H */

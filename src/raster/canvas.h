@@ -43,6 +43,7 @@ typedef struct CcCanvas {
      * (raster/shapes.c), built lazily, owned by the canvas */
     struct cc_sprites *sprites;
     int exact_points;   /* raster: draw symbols from their paths, no sprites */
+    int simd;           /* raster/simd.h level of the pixel loops */
 } CcCanvas;
 
 CcCanvas *cc_canvas_new(int width, int height);
@@ -51,6 +52,9 @@ CcCanvas *cc_canvas_new(int width, int height);
  * calls still track transforms and clips. */
 CcCanvas *cc_canvas_new_recorder(struct cc_dlist *dl);
 void cc_canvas_free(CcCanvas *cv);
+/* Uses SIMD level `level` (raster/simd.h; it must be available) for the
+ * pixel loops; canvases start with the fastest. The pixels are the same. */
+void cc_canvas_set_simd(CcCanvas *cv, int level);
 
 /* Sets every pixel to `c`, ignoring clip and transform. */
 void cc_canvas_clear(CcCanvas *cv, cc_rgba c);

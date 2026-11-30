@@ -23,6 +23,7 @@ typedef struct {
     int stride;    /* floats per row (w + 2) */
     float *cov;    /* coverage in [0,1], row-major with `stride` */
     size_t cap;    /* allocated floats; the buffer is reused between calls */
+    int simd;      /* the raster/simd.h level used for it (0: the reference) */
 } cc_mask;
 
 void cc_mask_init(cc_mask *m);

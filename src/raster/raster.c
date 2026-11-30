@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "raster/raster.h"
+#include "raster/simd.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -8,8 +9,10 @@ void cc_mask_init(cc_mask *m) { memset(m, 0, sizeof *m); }
 
 void cc_mask_free(cc_mask *m)
 {
+    int simd = m->simd;
     free(m->cov);
     cc_mask_init(m);
+    m->simd = simd;
 }
 
 /*
@@ -160,7 +163,15 @@ int cc_raster_coverage(const cc_polyset *s, cc_rect clip, cc_fill_rule rule, cc_
         }
     }
 
-    /* Prefix sums -> coverage, then fractional clip edges. */
+    /* Prefix sums -> coverage, then fractional clip edges (only the first
+     * and last rows and columns can be cut: the box lies inside the clip) */
+    if (rule == CC_FILL_NONZERO) {
+        float fxa = span_frac(X0, clip.x0, clip.x1), fxb = span_frac(X0 + w - 1, clip.x0, clip.x1);
+        float fya = span_frac(Y0, clip.y0, clip.y1), fyb = span_frac(Y0 + h - 1, clip.y0, clip.y1);
+        cc_simd_coverage_nonzero(m->simd, m->cov, stride, w, h, fxa, fxb, fya, fyb);
+        for (int y = 0; y < h; y++) m->cov[(size_t)y * stride + w] = m->cov[(size_t)y * stride + w + 1] = 0.0f;
+        return 1;
+    }
     for (int y = 0; y < h; y++) {
         float *row = m->cov + (size_t)y * stride;
         float fy = span_frac(Y0 + y, clip.y0, clip.y1);

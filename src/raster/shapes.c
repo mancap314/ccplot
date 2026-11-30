@@ -304,12 +304,18 @@ static const uint16_t *slot_get(struct cc_sprites *s, sprite_key *k, int i, int 
     return *slot = c;
 }
 
+void cc_sprites_set_simd(struct cc_sprites *s, int level)
+{
+    if (s) s->tmp.simd = level;
+}
+
 static sprite_key *find_key(CcCanvas *cv, int pch, double size, double lwd)
 {
     if (!cv->sprites) {
         if (!(cv->sprites = calloc(1, sizeof *cv->sprites))) return NULL;
         cc_polyset_init(&cv->sprites->moved);
         cc_mask_init(&cv->sprites->tmp);
+        cv->sprites->tmp.simd = cv->simd;
     }
     struct cc_sprites *s = cv->sprites;
     for (int i = 0; i < s->nkeys; i++)

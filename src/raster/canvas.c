@@ -2,6 +2,7 @@
 #include "raster/canvas.h"
 #include "draw/dlist.h"
 #include "raster/shapes.h"
+#include "raster/simd.h"
 
 #include <stdlib.h>
 
@@ -29,7 +30,16 @@ CcCanvas *cc_canvas_new(int width, int height)
     cv->expand_points = 0;
     cv->sprites = NULL;
     cv->exact_points = 0;
+    cc_canvas_set_simd(cv, cc_simd_best());
     return cv;
+}
+
+void cc_canvas_set_simd(CcCanvas *cv, int level)
+{
+    if (!cc_simd_available(level)) level = CC_SIMD_SCALAR;
+    cv->simd = level;
+    cv->scratch_mask.simd = level;
+    cc_sprites_set_simd(cv->sprites, level);
 }
 
 CcCanvas *cc_canvas_new_recorder(struct cc_dlist *dl)
@@ -128,57 +138,28 @@ void cc_canvas_clip_rect(CcCanvas *cv, double x0, double y0, double x1, double y
     s->clip = cc_rect_intersect(s->clip, r);
 }
 
-static uint8_t to_u8(float v)
-{
-    if (!(v > 0.0f)) return 0; /* also maps NaN to 0 */
-    if (v >= 1.0f) return 255;
-    return (uint8_t)(v * 255.0f + 0.5f);
-}
-
 CcImage *cc_canvas_to_image(const CcCanvas *cv)
 {
     CcImage *img = cc_image_new(cv->width, cv->height);
     if (!img) return NULL;
-    for (int y = 0; y < cv->height; y++) {
-        const float *s = cv->px + (size_t)y * cv->width * 4;
-        uint8_t *d = img->pixels + (size_t)y * img->stride;
-        for (int x = 0; x < cv->width; x++, s += 4, d += 4) {
-            float a = s[3];
-            uint8_t a8 = to_u8(a);
-            if (a8 == 0) {
-                d[0] = d[1] = d[2] = d[3] = 0;
-                continue;
-            }
-            float inv = 1.0f / a;
-            d[0] = to_u8(s[0] * inv);
-            d[1] = to_u8(s[1] * inv);
-            d[2] = to_u8(s[2] * inv);
-            d[3] = a8;
-        }
-    }
+    for (int y = 0; y < cv->height; y++)
+        cc_simd_to_rgba8(cv->simd, cv->px + (size_t)y * cv->width * 4, img->pixels + (size_t)y * img->stride,
+                         cv->width);
     return img;
 }
 
 void cc_canvas_paint_mask(CcCanvas *cv, const cc_mask *m, cc_rgba c)
 {
     if (c.a <= 0.0f || m->w <= 0) return;
-    const float sr = c.r * c.a, sg = c.g * c.a, sb = c.b * c.a, sa = c.a;
+    const float src[4] = { c.r * c.a, c.g * c.a, c.b * c.a, c.a };
+    /* the columns inside the canvas */
+    int xs = m->x0 < 0 ? -m->x0 : 0, xe = m->x0 + m->w > cv->width ? cv->width - m->x0 : m->w;
+    if (xe <= xs) return;
     for (int y = 0; y < m->h; y++) {
         int py = m->y0 + y;
         if (py < 0 || py >= cv->height) continue;
-        const float *cov = m->cov + (size_t)y * m->stride;
-        for (int x = 0; x < m->w; x++) {
-            float k = cov[x];
-            if (k <= 0.0f) continue;
-            int px = m->x0 + x;
-            if (px < 0 || px >= cv->width) continue;
-            float *d = cv->px + ((size_t)py * cv->width + px) * 4;
-            float a = sa * k, inv = 1.0f - a;
-            d[0] = sr * k + d[0] * inv;
-            d[1] = sg * k + d[1] * inv;
-            d[2] = sb * k + d[2] * inv;
-            d[3] = a + d[3] * inv;
-        }
+        float *d = cv->px + ((size_t)py * cv->width + (m->x0 + xs)) * 4;
+        cc_simd_paint_span(cv->simd, d, m->cov + (size_t)y * m->stride + xs, xe - xs, src);
     }
 }
 

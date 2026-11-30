@@ -73,7 +73,7 @@ static void test_reference_covers_header(void)
                                         "image_free", "image_save_png", "image_convert", "render", "render_dpi",
                                         "save_png", "keep", "ccplot_free", "ccplot_last_error",
                                         "ccplot_clear_error", "ccplot_failed", "cc_string_free",
-                                        "cc_image_save_png_dpi", "CC_NA", "CC_NO_BREAKS", "CC_NO_LABELS" };
+                                        "cc_image_save_png_dpi", "cc_image_save_png_level", "CC_NA", "CC_NO_BREAKS", "CC_NO_LABELS" };
     for (size_t k = 0; k < sizeof more / sizeof *more; k++) {
         checked++;
         if (!has_word(doc, more[k])) {

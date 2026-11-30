@@ -22,7 +22,7 @@
 <path d="M271.403 7.333L271.403 258.759" fill="none" stroke="#FFFFFF" stroke-width="1.423" stroke-linejoin="round"/>
 <clipPath id="c1"><rect x="47.045" y="7.333" width="279.389" height="251.425"/></clipPath>
 <g clip-path="url(#c1)">
-<image transform="matrix(1 0 0 1 0 0)" x="60" y="19" width="254" height="228" preserveAspectRatio="none" style="image-rendering:pixelated" xlink:href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAYAAACddGYaAAAAIklEQVR4XmO0qlj1n09GjYFPVp2BUVjb+T+PhCIDr5QSAwBScAUOrpSC1QAAAABJRU5ErkJggg=="/>
+<image transform="matrix(1 0 0 1 0 0)" x="60" y="19" width="254" height="228" preserveAspectRatio="none" style="image-rendering:pixelated" xlink:href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAYAAACddGYaAAAAIklEQVR4nGO0qlj1n09GjYFPVp2BUVjb+T+PhCIDr5QSAwBScAUOalKjrAAAAABJRU5ErkJggg=="/>
 </g>
 <path d="M102.076 258.759L102.076 262.425" fill="none" stroke="#333333" stroke-width="1.423" stroke-linejoin="round"/>
 <text transform="matrix(1 0 0 1 98.814 273.431)" font-family="Liberation Sans, Arial, Helvetica, sans-serif" font-size="11.733" fill="#4D4D4D" xml:space="preserve"><tspan x="0" y="0">1</tspan></text>

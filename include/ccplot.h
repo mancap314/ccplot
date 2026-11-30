@@ -139,6 +139,10 @@ int cc_image_save_png(const CcImage *img, const char *path);
 /* As cc_image_save_png(), recording `dpi` in the file (pHYs) so that it
  * prints at its physical size. */
 int cc_image_save_png_dpi(const CcImage *img, const char *path, double dpi);
+/* As cc_image_save_png_dpi() (dpi <= 0: none recorded), at zlib
+ * compression `level`: 0 stores, 1 is the fastest, 9 the smallest; -1 is
+ * the default, 6. */
+int cc_image_save_png_level(const CcImage *img, const char *path, double dpi, int level);
 
 /*
  * Pixel layouts for renderers that do not take RGBA directly. Combine one
@@ -1016,10 +1020,11 @@ typedef struct {
     double dpi;
     const char *device; /* "png", "svg", "pdf"; NULL: the extension */
     int text_as_paths;  /* SVG only */
+    int compression;    /* PNG only: zlib level 0..9; -1 (default): 6 */
 } CcGgsaveArgs;
 #define CC_GGSAVE_ARGS(...)                                                    \
-    ((CcGgsaveArgs){ .width = CC_NA, .height = CC_NA, .dpi = 300, ._cc = 0,    \
-                     __VA_ARGS__ })
+    ((CcGgsaveArgs){ .width = CC_NA, .height = CC_NA, .dpi = 300,              \
+                     .compression = -1, ._cc = 0, __VA_ARGS__ })
 
 /* Frees a string returned by ccplot (render_svg()). NULL is ignored. */
 void cc_string_free(char *s);

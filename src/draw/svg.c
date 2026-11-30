@@ -368,8 +368,8 @@ static void write_raster(writer *w, const cc_dl_op *op)
             q[0] = (unsigned char)u8(col.r), q[1] = (unsigned char)u8(col.g);
             q[2] = (unsigned char)u8(col.b), q[3] = (unsigned char)u8(col.a);
         }
-    int len = 0;
-    unsigned char *png = cc_png_encode(px, nx, ny, &len);
+    size_t len = 0;
+    unsigned char *png = cc_png_encode(px, nx, ny, nx * 4, 0, -1, &len);
     free(px);
     if (!png) {
         w->out.oom = 1;
@@ -384,7 +384,7 @@ static void write_raster(writer *w, const cc_dl_op *op)
     attr_num(b, "width", x1 - x0);
     attr_num(b, "height", y1 - y0);
     put(b, " preserveAspectRatio=\"none\" style=\"image-rendering:pixelated\" xlink:href=\"data:image/png;base64,");
-    base64(b, png, len);
+    base64(b, png, (int)len);
     put(b, "\"/>\n");
     free(png);
 }

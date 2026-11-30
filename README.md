@@ -17,8 +17,8 @@ Image *img = ccplot(mpg, aes("displ", "hwy", .colour = "class"))
   `theme()` elements. Defaults follow ggplot2 4.0: palettes, scale expansion,
   breaks, number formatting, theme sizes and colours, and layout.
 - **Self-contained.** Pure C11 with no dependencies. It has its own
-  anti-aliased rasterizer and stroker, and Liberation Sans is embedded. PNG
-  output uses stb, which is vendored.
+  anti-aliased rasterizer and stroker, its own PNG encoder, and Liberation
+  Sans is embedded. Font loading uses stb_truetype, which is vendored.
 - **A "no `this`" fluent interface.** Methods are function pointers, so you
   chain with `->` and never pass `self`. Optional arguments are designated
   initializers: `geom_point(.size = 3, .alpha = 0.5)`.

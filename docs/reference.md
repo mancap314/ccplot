@@ -455,7 +455,7 @@ matching greys and geom defaults.
 | `->render_svg(width, height, .dpi, .text_as_paths)` | The plot as an SVG 1.1 string; free it with `cc_string_free()`. |
 | `->save_svg(path, width, height, .dpi, .text_as_paths)` | An SVG file. |
 | `->save_pdf(path, width, height, .dpi)` | A one-page PDF 1.4 file (the page is the pixel size at dpi, in points). |
-| `->ggsave(filename, width, height, .units, .dpi, .device, .text_as_paths)` | A PNG, SVG or PDF at a physical size (see below). |
+| `->ggsave(filename, width, height, .units, .dpi, .device, .text_as_paths, .compression)` | A PNG, SVG or PDF at a physical size (see below). |
 
 **ggsave()** follows ggplot2: the format comes from the file extension
 (`.png`, `.svg`, `.pdf`, or `.device`), `.units` is `"in"` (default),
@@ -467,14 +467,16 @@ the physical size.
 All three formats draw from the same recorded drawing, so they share the
 layout exactly. SVG and PDF keep text as text in Liberation Sans (embedded
 in PDF as a subset, so it is selectable and searchable); SVG can write glyph
-outlines instead with `.text_as_paths = 1`.
+outlines instead with `.text_as_paths = 1`. `.compression` sets the PNG's
+zlib level: 0 stores, 1 is the fastest, 9 the smallest, and the default
+(-1) is 6.
 
 **Images.** `Image` is RGBA8, sRGB, straight alpha, `stride` bytes per row.
 
 | Function | Meaning |
 |---|---|
 | `image_new(w, h)`, `image_free(img)` | Create (transparent) or free an image. |
-| `image_save_png(img, path)`, `cc_image_save_png_dpi(img, path, dpi)` | Write a PNG (with a resolution). |
+| `image_save_png(img, path)`, `cc_image_save_png_dpi(img, path, dpi)`, `cc_image_save_png_level(img, path, dpi, level)` | Write a PNG (with a resolution; at a zlib level 0..9, -1 for the default 6). |
 | `image_convert(img, format)` | Another pixel layout: `CC_FMT_BGRA`, `CC_FMT_ARGB`, `CC_FMT_ABGR`, combined with `CC_PREMULTIPLIED` (for Cairo, Win32 DIBs, ...). SDL3 `SDL_PIXELFORMAT_RGBA32` and OpenGL `GL_RGBA` take the native layout. |
 
 ## 16. Differences from ggplot2

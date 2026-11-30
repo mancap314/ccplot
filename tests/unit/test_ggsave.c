@@ -93,6 +93,20 @@ static void test_units_png(void)
     png_info(out("gg_px.PNG"), &w, &h, &ppm);
     CHECK_EQ_INT(w, 640);
     CHECK_EQ_INT(h, 480);
+    /* .compression: level 0 stores the filtered rows */
+    size_t n0 = 0, n9 = 0, n6 = 0;
+    CHECK(PLOT->ggsave(out("gg_level0.png"), 200, 150, .units = "px", .dpi = 72, .compression = 0) == 0);
+    CHECK(PLOT->ggsave(out("gg_level9.png"), 200, 150, .units = "px", .dpi = 72, .compression = 9) == 0);
+    CHECK(PLOT->ggsave(out("gg_level6.png"), 200, 150, .units = "px", .dpi = 72) == 0);
+    free(read_file(out("gg_level0.png"), &n0));
+    free(read_file(out("gg_level9.png"), &n9));
+    free(read_file(out("gg_level6.png"), &n6));
+    CHECK(n0 > 200 * 150 * 4);
+    CHECK(n9 > 0 && n9 * 5 < n0);
+    CHECK(n6 > 0 && n6 * 5 < n0);
+    png_info(out("gg_level0.png"), &w, &h, &ppm);
+    CHECK_EQ_INT(w, 200);
+    CHECK_EQ_INT((long long)ppm, 2835); /* 72 dpi */
     /* the default: 7 x 7 in at 300 dpi */
     CHECK(PLOT->ggsave(out("gg_default.png")) == 0);
     png_info(out("gg_default.png"), &w, &h, &ppm);

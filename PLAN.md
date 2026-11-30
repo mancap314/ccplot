@@ -27,8 +27,9 @@ image_save_png(img, "plot.png");
 - Match ggplot2's feature set and naming as closely as C allows: the same
   function names, argument names, defaults and visual defaults (`theme_grey`,
   the hue palette, the expansion rules, tick placement).
-- Pure C11. The only dependencies are vendored `stb_truetype.h` and
-  `stb_image_write.h`. No other runtime dependencies.
+- Pure C11. The only dependency is the vendored `stb_truetype.h` (the PNG
+  encoder is ccplot's own; tools and tests also use `stb_image.h` and
+  `stb_image_write.h`). No other runtime dependencies.
 - Build with both MinGW gcc and MSVC. Linux and macOS should come for free.
 - Output looks visually close to ggplot2. Pixel-identical output is not a goal.
 - The renderer is behind a small backend interface. PNG, SVG and PDF output

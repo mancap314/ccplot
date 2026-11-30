@@ -5,7 +5,7 @@ third-party components:
 
 | Component | Location | License |
 |---|---|---|
-| stb (`stb_truetype.h`, `stb_image_write.h`, `stb_image.h`) by Sean Barrett | [third_party/stb/](third_party/stb/) | MIT or public domain ([text](third_party/stb/LICENSE)) |
+| stb (`stb_truetype.h` in libccplot; `stb_image_write.h`, `stb_image.h` in tools and tests) by Sean Barrett | [third_party/stb/](third_party/stb/) | MIT or public domain ([text](third_party/stb/LICENSE)) |
 | Liberation Sans 2.1.5 (Regular, Bold, Italic, Bold Italic), © Google / Red Hat | [assets/fonts/](assets/fonts/) (embedded into libccplot) | SIL Open Font License 1.1 ([text](assets/fonts/LICENSE)) |
 | ggplot2 algorithms (e.g. `cut_width()`, `coord_munch()` and the polar/radial coordinate set-up, guide placement, statistics' parameter rules), © 2020 ggplot2 core developers, translated to C | [src/](src/) (noted at each place) | MIT |
 | dloess (loess k-d tree, vertex fits, interpolation, statistics approximation) by Cleveland, Grosse and Shyu, © 1989, 1992 AT&T, translated to C | [src/stat/loess.c](src/stat/loess.c) | AT&T permissive notice, reproduced in that file |

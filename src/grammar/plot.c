@@ -1506,7 +1506,7 @@ static int impl_ggsave_(CcGgsaveArgs a)
         } else if (!strcmp(dev, "png")) {
             CcImage *img = cc_plot_render(p->impl_, (int)pw, (int)ph, a.dpi, err, sizeof err);
             if (img) {
-                rc = cc_image_save_png_dpi(img, a.filename, a.dpi);
+                rc = cc_image_save_png_level(img, a.filename, a.dpi, a.compression);
                 if (rc) snprintf(err, sizeof err, "cannot write \"%s\"", a.filename);
                 cc_image_free(img);
             }

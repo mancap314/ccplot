@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 156 / 156 tasks done. Current phase: Phase 11 (Phases 0–10 complete; v0.1.0 MVP tagged).
+**Status:** 156 / 156 tasks done. All phases complete (0–11; v0.1.0 MVP tagged after Phase 10).
 
 ---
 

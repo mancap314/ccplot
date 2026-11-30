@@ -26,9 +26,9 @@ Image *img = ccplot(mpg, aes("displ", "hwy", .colour = "class"))
   macOS and Windows. CI checks the rendered output against golden images.
 - **Fast.** Making and saving a plot takes 3 to 22 times less time than
   with ggplot2 in R (with ragg): 12 ms instead of 170 ms for a coloured
-  scatter, 0.2 s instead of 4.2 s for a 2D density of 100,000 points. Rendering uses several threads, with
-  the same output for any count. See the
-  **[benchmarks](docs/benchmarks.md)**.
+  scatter, 0.2 s instead of 4.2 s for a 2D density of 100,000 points.
+  Rendering uses several threads, with the same output for any count. See
+  the **[benchmarks](docs/benchmarks.md)**.
 
 See the **[gallery](docs/gallery/README.md)** for 41 examples, each shown next to
 its code and the equivalent ggplot2 call.
@@ -115,7 +115,8 @@ the layout of Cairo `ARGB32` and Windows DIBs. The formats `CC_FMT_ARGB` and
 | `+ facet_wrap(~ class, nrow = 2)` | `->facet_wrap("~ class", .nrow = 2)` |
 | `+ theme(legend.position = "bottom")` | `->theme(.legend_position = "bottom")` |
 | `element_text(face = "bold", size = rel(1.2))` | `element_text(.face = "bold", .size = rel(1.2))` |
-| `ggsave("p.png", width, height)` | `->save_png("p.png", w, h)` or `->render(w, h)` |
+| `ggsave("p.png", width = 6, height = 4)` | `->ggsave("p.png", 6, 4)` (PNG, SVG or PDF from the extension) |
+| `print(p)` | `->render(w, h)` (pixels in memory), `->save_png("p.png", w, h)` |
 
 - **Arguments.** Aesthetics are column names given as strings. The first
   arguments of a call can be positional, as in `aes("x", "y")`. All other
@@ -135,40 +136,47 @@ the layout of Cairo `ARGB32` and Windows DIBs. The formats `CC_FMT_ARGB` and
   `ccplot_last_error()` returns the first message, `ccplot_clear_error()`
   resets it, and `ccplot_failed(obj)` tells whether an object has failed.
 - **Data.**
-  - The built-in datasets `mtcars`, `iris` and `mpg` match R's.
+  - The built-in datasets `mtcars`, `iris`, `mpg` and `economics` match R's.
   - `read_csv("file.csv")` loads a CSV file.
   - You can also build a data frame in code:
     `df_new()->col_d("x", xs, n)->col_s("g", names, n)->$$`.
-  - `aes()` accepts `factor(var)`.
+- **Expressions.** Aesthetics can be R expressions over the columns:
+  `aes(.y = "hwy / cty")`, `aes(.colour = "factor(cyl)")`,
+  `aes(.y = "after_stat(density)")`. A subset of R is supported; see the
+  [reference](docs/reference.md).
+- **Threads.** A render uses one thread per processor by default, and
+  `->threads(n)` sets the count. The output is identical for every count.
+  Separate plots can be built and rendered on separate threads, and plots on
+  several threads can share a kept data frame.
 - **Names.** The short ggplot2 names are macros over `cc_`-prefixed
   functions and types, such as `cc_ccplot`, `cc_read_csv`, `CcPlot` and
   `cc_dataset("mtcars")`. If the short names clash with your code, define
   `CCPLOT_NO_SHORT_NAMES` (or `CCPLOT_NO_DATASET_NAMES` for the datasets
   only).
 
-## What is supported (v0.1)
+## What is supported
 
 | | |
 |---|---|
-| Geoms | `geom_point`, `geom_line`, `geom_path`, `geom_col`, `geom_bar`, `geom_histogram`, `geom_area`, `geom_text`, `geom_hline`, `geom_vline`, `geom_abline` |
-| Stats, positions | identity, count, bin (bins / binwidth / boundary / center / closed), align; identity, stack |
-| Scales (defaults) | continuous and discrete position; hue and gradient colour/fill; size, alpha, shape, linetype |
-| Guides | legends (merged when possible), colour bars, legend positions, including inside; `guides(.x = guide_axis(.angle, .n_dodge, .check_overlap))` |
+| Geoms | `geom_point`, `geom_line`, `geom_path`, `geom_step`, `geom_col`, `geom_bar`, `geom_histogram`, `geom_freqpoly`, `geom_area`, `geom_ribbon`, `geom_density`, `geom_violin`, `geom_boxplot`, `geom_smooth`, `geom_text`, `geom_label`, `geom_hline`, `geom_vline`, `geom_abline`, `geom_segment`, `geom_rect`, `geom_tile`, `geom_raster`, `geom_errorbar`, `geom_linerange`, `geom_pointrange`, `geom_crossbar`, `geom_jitter`, `geom_rug`, `geom_contour`, `geom_density_2d`, `geom_bin_2d`, `geom_hex`; `annotate()` |
+| Stats | identity, count, bin, align, density, ydensity (violins), boxplot, smooth (`lm`, `loess`, polynomial formulas, confidence bands), contour, density_2d, bin_2d, binhex; `after_stat()` |
+| Positions | `position_identity`, `position_stack`, `position_fill`, `position_dodge`, `position_jitter`, `position_nudge` |
+| Scales | continuous, discrete, log10, sqrt, reverse, date and date-time positions; hue, gradient, gradient2, gradientn, viridis (discrete, continuous, binned), brewer, distiller, fermenter, manual and identity scales for colour, fill, size, shape, linetype, alpha and linewidth; limits, breaks, labels, expansion |
+| Guides | legends (merged when possible), colour bars and colour steps, legend positions including inside the panel; `guide_axis(.angle, .n_dodge, .check_overlap)`, `guide_none()` |
 | Facets | `facet_wrap`, `facet_grid`, with `scales = "free" / "free_x" / "free_y"` |
-| Coordinates | `coord_cartesian(.xlim, .ylim, .expand)` |
-| Themes | `theme_grey`, `theme_bw`, `theme_minimal`, `theme_classic`, `theme_light`, `theme_dark`, `theme_void`; `theme()` with ggplot2's element tree; `element_text/line/rect/blank`, `rel()` |
+| Coordinates | `coord_cartesian`, `coord_flip`, `coord_fixed`, `coord_trans`, `coord_polar`, `coord_radial` |
+| Themes | `theme_grey`, `theme_bw`, `theme_minimal`, `theme_classic`, `theme_light`, `theme_dark`, `theme_void`, with ggplot2 4.0's `ink`, `paper` and `accent`; `theme()` with ggplot2's element tree; `element_text/line/rect/blank`, `rel()` |
 | Labels | `labs`, `xlab`, `ylab`, `ggtitle` (title, subtitle, caption, axis and legend titles) |
-| Output | `render(w, h)`, `render_dpi(w, h, dpi)`, `save_png`, `image_convert` |
+| Output | `render(w, h)` and `render_dpi(w, h, dpi)` to pixels; PNG (`save_png`, `ggsave` with units, dpi and compression level); SVG (`render_svg`, `save_svg`, text as text or as outlines); PDF (`save_pdf`, fonts embedded as subsets); `image_convert` for other pixel layouts |
 
-Planned next, tracked in [TASKS.md](TASKS.md):
-- more geoms: boxplot, violin, density, smooth, ribbon, error bars, tile and
-  others;
-- `position_dodge`, `position_fill` and `position_jitter`;
-- scale functions and transforms (`scale_*_manual`, brewer, viridis, log10,
-  dates);
-- `coord_flip`, `coord_fixed` and `coord_polar`;
-- full aesthetic expressions such as `aes(.y = "hwy / cty")`;
-- `annotate()` and an SVG backend.
+Statistics are checked against R: smooths, densities, bins, contours, breaks
+and labels match R's numbers within tight tolerances.
+
+Not implemented yet (see the [reference](docs/reference.md#16-differences-from-ggplot2)):
+secondary axes, `stage()`, `geom_polygon`, arrows, facet labellers and plot
+tags. Fonts are Liberation Sans only, and date-times are UTC. 3D plots,
+which ggplot2 does not have, are planned for a future version
+([TASKS.md](TASKS.md), Phase 12).
 
 The design is described in [PLAN.md](PLAN.md).
 

@@ -11,6 +11,7 @@
 #ifndef CC_RASTER_SIMD_H
 #define CC_RASTER_SIMD_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 enum {

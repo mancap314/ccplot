@@ -27,10 +27,10 @@ static void inner_job(void *ctx, int job)
 static void outer_job(void *ctx, int job)
 {
     job_ctx *c = ctx;
-    c->count[job]++;
-    /* some work, so that jobs overlap */
-    volatile double s = 0;
-    for (int i = 0; i < 2000; i++) s += i * 0.5;
+    /* some work, so that jobs overlap; its result (1999000) is checked */
+    double s = 0;
+    for (int i = 0; i < 2000; i++) s += i;
+    c->count[job] += s == 1999000.0;
     if (c->inner) cc_pool_run(c->pool, c->inner, inner_job, c->nested + (size_t)job * c->inner);
 }
 

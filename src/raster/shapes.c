@@ -159,7 +159,10 @@ static void paint_paths(CcCanvas *cv, int mode, const CcPath *o, const CcPath *l
 #define SPRITE_KEYS 256
 #define SIDE (CC_SPRITE_STEPS + 1) /* offsets 0, 1/Q, ..., 1 on each axis */
 #define MAX_AREA (40 * 40)         /* larger symbols are drawn exactly */
-#define MAX_CELLS ((size_t)24 << 20) /* coverage cells of one canvas (2 bytes each) */
+/* coverage cells (2 bytes each) one canvas may reserve: a key takes its
+ * worst case (every slot) when it is made, so whether a key gets sprites
+ * depends only on the keys before it, the same in every band of a canvas */
+#define MAX_CELLS ((size_t)32 << 20)
 #define COV_ONE 65535.0f
 
 /* One (pch, size, lwd): the symbol's geometry around (0, 0) and its coverage
@@ -182,7 +185,7 @@ typedef struct {
 struct cc_sprites {
     sprite_key key[SPRITE_KEYS];
     int nkeys;
-    size_t cells;        /* coverage allocated so far */
+    size_t cells;        /* coverage reserved by the keys */
     cc_polyset moved;    /* scratch */
     cc_mask tmp;
 };
@@ -256,13 +259,13 @@ static int key_init(sprite_key *k, int pch, double size, double lwd)
     return k->slot ? 0 : -1;
 }
 
-/* The key's coverage with the centre at offset (i, j) / Q. */
-static const uint16_t *slot_get(struct cc_sprites *s, sprite_key *k, int i, int j)
+/* The key's coverage with the centre at offset (i, j) / Q; built on first
+ * use unless the cache is shared (read only). */
+static const uint16_t *slot_get(struct cc_sprites *s, sprite_key *k, int i, int j, int shared)
 {
     uint16_t **slot = &k->slot[j * SIDE + i];
-    if (*slot) return *slot;
+    if (*slot || shared) return *slot;
     size_t n = (size_t)k->bw * k->bh, total = (size_t)k->nmask * n;
-    if (s->cells + total > MAX_CELLS) return NULL;
     uint16_t *c = calloc(total ? total : 1, sizeof *c);
     if (!c) return NULL;
     double fx = (double)i / CC_SPRITE_STEPS, fy = (double)j / CC_SPRITE_STEPS;
@@ -300,7 +303,6 @@ static const uint16_t *slot_get(struct cc_sprites *s, sprite_key *k, int i, int 
         }
         dst += n;
     }
-    s->cells += total;
     return *slot = c;
 }
 
@@ -311,6 +313,7 @@ void cc_sprites_set_simd(struct cc_sprites *s, int level)
 
 static sprite_key *find_key(CcCanvas *cv, int pch, double size, double lwd)
 {
+    if (!cv->sprites && cv->sprite_mode == 2) return NULL;
     if (!cv->sprites) {
         if (!(cv->sprites = calloc(1, sizeof *cv->sprites))) return NULL;
         cc_polyset_init(&cv->sprites->moved);
@@ -321,13 +324,16 @@ static sprite_key *find_key(CcCanvas *cv, int pch, double size, double lwd)
     for (int i = 0; i < s->nkeys; i++)
         if (s->key[i].pch == pch && s->key[i].size == size && s->key[i].lwd == lwd)
             return s->key[i].slot ? &s->key[i] : NULL;
-    if (s->nkeys == SPRITE_KEYS) return NULL;
+    if (s->nkeys == SPRITE_KEYS || cv->sprite_mode == 2) return NULL;
     sprite_key *k = &s->key[s->nkeys++];
-    if (key_init(k, pch, size, lwd) < 0) {
+    size_t worst = 0;
+    if (key_init(k, pch, size, lwd) == 0) worst = (size_t)SIDE * SIDE * k->nmask * k->bw * k->bh;
+    if (!k->slot || s->cells + worst > MAX_CELLS) {
         free(k->slot);
         k->slot = NULL; /* remembered: drawn exactly */
         return NULL;
     }
+    s->cells += worst;
     return k;
 }
 
@@ -354,9 +360,17 @@ static int paint_sprite(CcCanvas *cv, int pch, double dx, double dy, double size
     cc_rect canvas = { 0, 0, cv->width, cv->height };
     cc_rect clip = cc_rect_intersect(cc_canvas_state(cv)->clip, canvas);
     if (X < clip.x0 || Y < clip.y0 || X + k->bw > clip.x1 || Y + k->bh > clip.y1) return 1;
-    const uint16_t *c00 = slot_get(s, k, i, j), *c10 = c00 ? slot_get(s, k, i + 1, j) : NULL;
-    const uint16_t *c01 = c10 ? slot_get(s, k, i, j + 1) : NULL, *c11 = c01 ? slot_get(s, k, i + 1, j + 1) : NULL;
+    /* a band canvas draws its own rows only */
+    int ya = cv->band_y0 - Y, yb = cv->band_y1 - Y;
+    if (ya < 0) ya = 0;
+    if (yb > k->bh) yb = k->bh;
+    if (yb <= ya) return 0;
+    const int shared = cv->sprite_mode == 2;
+    const uint16_t *c00 = slot_get(s, k, i, j, shared), *c10 = c00 ? slot_get(s, k, i + 1, j, shared) : NULL;
+    const uint16_t *c01 = c10 ? slot_get(s, k, i, j + 1, shared) : NULL;
+    const uint16_t *c11 = c01 ? slot_get(s, k, i + 1, j + 1, shared) : NULL;
     if (!c11) return 1;
+    if (cv->sprite_mode == 1) return 0; /* prepared */
     const size_t n = (size_t)k->bw * k->bh;
     const float w00 = (1 - a) * (1 - b) / COV_ONE, w10 = a * (1 - b) / COV_ONE, w01 = (1 - a) * b / COV_ONE,
                 w11 = a * b / COV_ONE;
@@ -368,7 +382,7 @@ static int paint_sprite(CcCanvas *cv, int pch, double dx, double dy, double size
         if (c.a > 0) {
             /* the blended mask composited as cc_canvas_paint_mask() does */
             const float sr = c.r * c.a, sg = c.g * c.a, sb = c.b * c.a, sa = c.a;
-            for (int y = 0; y < k->bh; y++) {
+            for (int y = ya; y < yb; y++) {
                 size_t r = o + (size_t)y * k->bw;
                 float *d = cv->px + ((size_t)(Y + y) * cv->width + X) * 4;
                 for (int x = 0; x < k->bw; x++, d += 4) {
@@ -397,6 +411,11 @@ int cc_canvas_point(CcCanvas *cv, int pch, double x, double y, double size, doub
         return 0;
     }
     const cc_affine *m = &cc_canvas_state(cv)->m;
+    if (cv->sprite_mode == 1) { /* prepare: the sprites this point needs, no drawing */
+        if (!cv->exact_points && m->a == 1 && m->d == 1 && m->b == 0 && m->c == 0 && isfinite(x) && isfinite(y))
+            paint_sprite(cv, pch, x + m->e, y + m->f, size, lwd, col, fill);
+        return 0;
+    }
     if (!cv->rec && !cv->exact_points && m->a == 1 && m->d == 1 && m->b == 0 && m->c == 0 && isfinite(x) && isfinite(y) &&
         paint_sprite(cv, pch, x + m->e, y + m->f, size, lwd, col, fill) == 0)
         return 0;

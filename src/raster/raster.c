@@ -9,19 +9,19 @@ void cc_mask_init(cc_mask *m) { memset(m, 0, sizeof *m); }
 
 void cc_mask_free(cc_mask *m)
 {
-    int simd = m->simd;
+    int simd = m->simd, wy0 = m->win_y0, wy1 = m->win_y1;
     free(m->cov);
     cc_mask_init(m);
-    m->simd = simd;
+    m->simd = simd, m->win_y0 = wy0, m->win_y1 = wy1;
 }
 
 /*
  * Accumulates the signed area of edge (x0,y0)-(x1,y1), in mask-local
- * coordinates with 0 <= x <= w, into rows [0, h). This is the
- * coverage-accumulation scheme popularised by font-rs (R. Levien).
+ * coordinates with 0 <= x <= w, into rows [r0, r1), stored from row r0.
+ * This is the coverage-accumulation scheme popularised by font-rs
+ * (R. Levien).
  */
-static void acc_line(float *acc, int stride, int w, int h, double x0, double y0,
-                     double x1, double y1)
+static void acc_line(float *acc, int stride, int w, int r0, int r1, double x0, double y0, double x1, double y1)
 {
     if (y0 == y1) return;
     double dir = 1.0;
@@ -34,8 +34,8 @@ static void acc_line(float *acc, int stride, int w, int h, double x0, double y0,
     double dxdy = (x1 - x0) / (y1 - y0);
     int ys = (int)floor(y0);
     int ye = (int)ceil(y1);
-    if (ys < 0) ys = 0;
-    if (ye > h) ye = h;
+    if (ys < r0) ys = r0;
+    if (ye > r1) ye = r1;
     for (int y = ys; y < ye; y++) {
         double ya = y > y0 ? y : y0;
         double yb = y + 1 < y1 ? y + 1 : y1;
@@ -48,7 +48,7 @@ static void acc_line(float *acc, int stride, int w, int h, double x0, double y0,
         if (xb < 0) xb = 0; else if (xb > w) xb = w;
         double d = dy * dir;
         double xl = xa < xb ? xa : xb, xr = xa < xb ? xb : xa;
-        float *row = acc + (size_t)y * stride;
+        float *row = acc + (size_t)(y - r0) * stride;
         int xli = (int)floor(xl);
         int xri = (int)ceil(xr);
         if (xri <= xli + 1) {
@@ -81,13 +81,12 @@ static void acc_line(float *acc, int stride, int w, int h, double x0, double y0,
  * vertical edges at x = 0, which is exact for the accumulation: they would
  * only have added to cells left of the mask. Parts right of w are dropped,
  * since they never affect pixels < w. */
-static void add_edge(float *acc, int stride, int w, int h, double x0, double y0,
-                     double x1, double y1)
+static void add_edge(float *acc, int stride, int w, int r0, int r1, double x0, double y0, double x1, double y1)
 {
     if (y0 == y1) return;
     if (x0 >= w && x1 >= w) return;
     if (x0 <= 0 && x1 <= 0) {
-        acc_line(acc, stride, w, h, 0, y0, 0, y1);
+        acc_line(acc, stride, w, r0, r1, 0, y0, 0, y1);
         return;
     }
     /* split points at x = 0 and x = w, as parameters t in (0,1) */
@@ -111,7 +110,7 @@ static void add_edge(float *acc, int stride, int w, int h, double x0, double y0,
         double xm = 0.5 * (xa + xb);
         if (xm >= w) continue;
         if (xm <= 0) { xa = 0; xb = 0; }
-        acc_line(acc, stride, w, h, xa, ya, xb, yb);
+        acc_line(acc, stride, w, r0, r1, xa, ya, xb, yb);
     }
 }
 
@@ -144,7 +143,15 @@ int cc_raster_coverage(const cc_polyset *s, cc_rect clip, cc_fill_rule rule, cc_
     int w = X1 - X0, h = Y1 - Y0;
     if (w <= 0 || h <= 0) return 0;
     int stride = w + 2;
-    size_t need = (size_t)stride * h;
+    /* a band: only its rows, in the full mask's coordinates */
+    int r0 = 0, r1 = h;
+    if (m->win_y1 > m->win_y0) {
+        if (m->win_y0 > Y0) r0 = m->win_y0 - Y0;
+        if (m->win_y1 < Y0 + h) r1 = m->win_y1 - Y0;
+        if (r1 <= r0) return 0;
+    }
+    int nh = r1 - r0;
+    size_t need = (size_t)stride * nh;
     if (need > m->cap) {
         float *nb = realloc(m->cov, need * sizeof(float));
         if (!nb) return -1;
@@ -152,14 +159,14 @@ int cc_raster_coverage(const cc_polyset *s, cc_rect clip, cc_fill_rule rule, cc_
         m->cap = need;
     }
     memset(m->cov, 0, need * sizeof(float));
-    m->x0 = X0; m->y0 = Y0; m->w = w; m->h = h; m->stride = stride;
+    m->x0 = X0; m->y0 = Y0 + r0; m->w = w; m->h = nh; m->stride = stride;
 
     for (int c = 0; c < s->ncont; c++) {
         int st = s->starts[c], n = cc_polyset_contour_len(s, c);
         if (n < 3) continue; /* no area */
         for (int i = 0; i < n; i++) {
             cc_pt a = s->pts[st + i], b = s->pts[st + (i + 1) % n];
-            add_edge(m->cov, stride, w, h, a.x - X0, a.y - Y0, b.x - X0, b.y - Y0);
+            add_edge(m->cov, stride, w, r0, r1, a.x - X0, a.y - Y0, b.x - X0, b.y - Y0);
         }
     }
 
@@ -167,14 +174,14 @@ int cc_raster_coverage(const cc_polyset *s, cc_rect clip, cc_fill_rule rule, cc_
      * and last rows and columns can be cut: the box lies inside the clip) */
     if (rule == CC_FILL_NONZERO) {
         float fxa = span_frac(X0, clip.x0, clip.x1), fxb = span_frac(X0 + w - 1, clip.x0, clip.x1);
-        float fya = span_frac(Y0, clip.y0, clip.y1), fyb = span_frac(Y0 + h - 1, clip.y0, clip.y1);
-        cc_simd_coverage_nonzero(m->simd, m->cov, stride, w, h, fxa, fxb, fya, fyb);
-        for (int y = 0; y < h; y++) m->cov[(size_t)y * stride + w] = m->cov[(size_t)y * stride + w + 1] = 0.0f;
+        float fya = span_frac(m->y0, clip.y0, clip.y1), fyb = span_frac(m->y0 + nh - 1, clip.y0, clip.y1);
+        cc_simd_coverage_nonzero(m->simd, m->cov, stride, w, nh, fxa, fxb, fya, fyb);
+        for (int y = 0; y < nh; y++) m->cov[(size_t)y * stride + w] = m->cov[(size_t)y * stride + w + 1] = 0.0f;
         return 1;
     }
-    for (int y = 0; y < h; y++) {
+    for (int y = 0; y < nh; y++) {
         float *row = m->cov + (size_t)y * stride;
-        float fy = span_frac(Y0 + y, clip.y0, clip.y1);
+        float fy = span_frac(m->y0 + y, clip.y0, clip.y1);
         float run = 0.0f;
         for (int x = 0; x < w; x++) {
             run += row[x];

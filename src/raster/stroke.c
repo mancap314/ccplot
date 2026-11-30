@@ -397,6 +397,10 @@ void cc_canvas_stroke_path(CcCanvas *cv, const CcPath *p, const cc_stroke_style 
     }
     const cc_gstate *gs = cc_canvas_state(cv);
     double scale = cc_affine_scale_factor(gs->m);
+    /* how far the outline reaches from the path: half the width, times the
+     * miter limit for miter joins (square caps reach sqrt 2) */
+    double reach = 0.5 * st->width * scale * (st->miter_limit > 1.5 ? st->miter_limit : 1.5) + 2;
+    if (cc_canvas_misses_band(cv, p, reach)) return;
     cc_polyset *flat = &cv->scratch_poly;
     cc_polyset *outline = &cv->scratch_poly2;
     cc_polyset_reset(flat);

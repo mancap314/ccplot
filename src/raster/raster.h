@@ -24,6 +24,10 @@ typedef struct {
     float *cov;    /* coverage in [0,1], row-major with `stride` */
     size_t cap;    /* allocated floats; the buffer is reused between calls */
     int simd;      /* the raster/simd.h level used for it (0: the reference) */
+    /* device rows [win_y0, win_y1) to compute, when win_y1 > win_y0 (a
+     * band of a canvas); other rows are left out. The rows computed are
+     * the same as without the window. */
+    int win_y0, win_y1;
 } cc_mask;
 
 void cc_mask_init(cc_mask *m);

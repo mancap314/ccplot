@@ -44,6 +44,13 @@ typedef struct CcCanvas {
     struct cc_sprites *sprites;
     int exact_points;   /* raster: draw symbols from their paths, no sprites */
     int simd;           /* raster/simd.h level of the pixel loops */
+    /* the rows this canvas draws, [band_y0, band_y1): all of them, or one
+     * band of a canvas whose pixels it shares (px not owned) */
+    int band_y0, band_y1;
+    int owns_px;
+    /* sprites: 0 normal; 1 prepare (build the sprites points need, draw
+     * nothing); 2 shared (another canvas's cache, read only: bands) */
+    int sprite_mode;
 } CcCanvas;
 
 CcCanvas *cc_canvas_new(int width, int height);
@@ -52,6 +59,11 @@ CcCanvas *cc_canvas_new(int width, int height);
  * calls still track transforms and clips. */
 CcCanvas *cc_canvas_new_recorder(struct cc_dlist *dl);
 void cc_canvas_free(CcCanvas *cv);
+
+/* A canvas drawing rows [y0, y1) of `full`'s pixels (shared), starting from
+ * its state. Every pixel of the band comes out as `full` would draw it;
+ * bands of one canvas can be drawn on different threads. */
+CcCanvas *cc_canvas_new_band(const CcCanvas *full, int y0, int y1);
 /* Uses SIMD level `level` (raster/simd.h; it must be available) for the
  * pixel loops; canvases start with the fastest. The pixels are the same. */
 void cc_canvas_set_simd(CcCanvas *cv, int level);
@@ -82,6 +94,10 @@ void cc_canvas_paint_mask(CcCanvas *cv, const cc_mask *m, cc_rgba c);
  * current clip. */
 void cc_canvas_fill_polyset(CcCanvas *cv, const cc_polyset *s, cc_fill_rule rule, cc_rgba c);
 
+/* Whether path p (current transform), grown by `margin` device pixels,
+ * misses the rows of a band canvas (0 for a full canvas). */
+int cc_canvas_misses_band(const CcCanvas *cv, const CcPath *p, double margin);
+
 /* Fills a user-space path with the current transform and clip. */
 void cc_canvas_fill_path(CcCanvas *cv, const CcPath *p, cc_fill_rule rule, cc_rgba c);
 
@@ -94,5 +110,8 @@ void cc_canvas_raster(CcCanvas *cv, int nx, int ny, const double *xs, const doub
 
 /* Converts to a new RGBA8 straight-alpha image. */
 CcImage *cc_canvas_to_image(const CcCanvas *cv);
+/* The same, with rows converted on the threads of `pool` (or NULL). */
+struct cc_pool;
+CcImage *cc_canvas_to_image_pool(const CcCanvas *cv, struct cc_pool *pool);
 
 #endif /* CC_RASTER_CANVAS_H */

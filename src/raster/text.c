@@ -331,6 +331,16 @@ double cc_text_path(cc_fontset *fs, cc_font_face face, double size, const char *
     return line_path(get_font(fs, face), size, utf8 ? utf8 : "", NULL, 0, 0, p);
 }
 
+void cc_fontset_preload(cc_fontset *fs, cc_font_face face, const char *utf8)
+{
+    if (!fs || !utf8) return;
+    cc_font *f = get_font(fs, face);
+    for (const char *s = utf8; *s;) font_glyph(f, cc_utf8_next(&s));
+    /* and the strings that drawing measures (cc_text_m_ascent,
+     * cc_text_g_descent) */
+    for (const char *s = "MgjpqyQ"; *s;) font_glyph(f, cc_utf8_next(&s));
+}
+
 void cc_canvas_text(CcCanvas *cv, cc_fontset *fs, cc_font_face face, double size,
                     double lineheight, const char *utf8, double x, double y, double hjust,
                     double vjust, double angle, cc_rgba col)

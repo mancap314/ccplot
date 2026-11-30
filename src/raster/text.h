@@ -60,6 +60,11 @@ double cc_text_width(cc_fontset *fs, cc_font_face face, double size, const char 
  * apply), rotated by `angle` degrees counter-clockwise. Each line is
  * justified by `hjust` within its own width, as in grid.
  */
+/* Loads the glyphs of utf8 into fs's cache now. Drawing text loads glyphs
+ * on first use; after this, drawing utf8 only reads the cache, so several
+ * threads may draw it at once. */
+void cc_fontset_preload(cc_fontset *fs, cc_font_face face, const char *utf8);
+
 void cc_canvas_text(CcCanvas *cv, cc_fontset *fs, cc_font_face face, double size,
                     double lineheight, const char *utf8, double x, double y, double hjust,
                     double vjust, double angle, cc_rgba col);

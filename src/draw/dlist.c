@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: MIT */
 #include "draw/dlist.h"
 #include "raster/shapes.h"
+#include "raster/text.h"
+#include "runtime/thread.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -244,4 +246,76 @@ void cc_dlist_replay(const cc_dlist *dl, CcCanvas *cv, cc_fontset *fs)
         }
         }
     }
+}
+
+typedef struct {
+    const cc_dlist *dl;
+    const CcCanvas *cv;
+    cc_fontset *fs;
+    int rows; /* per band */
+    unsigned char failed[CC_POOL_MAX_THREADS * 2];
+} band_job;
+
+static void replay_band(void *ctx, int job)
+{
+    band_job *b = ctx;
+    int y0 = job * b->rows;
+    CcCanvas *band = cc_canvas_new_band(b->cv, y0, y0 + b->rows);
+    if (!band) {
+        b->failed[job] = 1;
+        return;
+    }
+    band->sprites = b->cv->sprites; /* prepared, read only */
+    band->sprite_mode = 2;
+    cc_dlist_replay(b->dl, band, b->fs);
+    cc_canvas_free(band);
+}
+
+void cc_dlist_replay_pool(const cc_dlist *dl, CcCanvas *cv, cc_fontset *fs, struct cc_pool *pool)
+{
+    int threads = cc_pool_threads(pool);
+    /* two bands per thread even out their work; small images go in one */
+    int nb = threads * 2;
+    if (threads <= 1 || (size_t)cv->width * cv->height < 200000 || cv->band_y0 != 0 || cv->band_y1 != cv->height)
+        nb = 1;
+    if (nb > cv->height / 16) nb = cv->height / 16;
+    if (nb <= 1) {
+        cc_dlist_replay(dl, cv, fs);
+        return;
+    }
+    /* what the bands only read: glyphs, and the sprites of every point
+     * (built on the full canvas, which makes the same choices) */
+    int points = 0;
+    for (int i = 0; i < dl->nops; i++) {
+        if (dl->ops[i].kind == CC_DL_TEXT) cc_fontset_preload(fs, dl->ops[i].face, cc_dl_str(dl, &dl->ops[i]));
+        points |= dl->ops[i].kind == CC_DL_POINT;
+    }
+    if (points) {
+        int depth = cv->depth;
+        cv->sprite_mode = 1;
+        for (int i = 0; i < dl->nops; i++) {
+            const cc_dl_op *op = &dl->ops[i];
+            switch (op->kind) {
+            case CC_DL_SAVE: cc_canvas_save(cv); break;
+            case CC_DL_RESTORE: cc_canvas_restore(cv); break;
+            case CC_DL_TRANSFORM: cc_canvas_transform(cv, op->m); break;
+            case CC_DL_CLIP: cc_canvas_clip_rect(cv, op->r[0], op->r[1], op->r[2], op->r[3]); break;
+            case CC_DL_POINT:
+                cc_canvas_point(cv, op->nx, op->x, op->y, op->size, op->angle, op->col, cc_dl_point_fill(op));
+                break;
+            default: break;
+            }
+        }
+        while (cv->depth > depth) cc_canvas_restore(cv);
+        cv->sprite_mode = 0;
+    }
+    band_job b;
+    memset(&b, 0, sizeof b);
+    b.dl = dl, b.cv = cv, b.fs = fs;
+    b.rows = (cv->height + nb - 1) / nb;
+    nb = (cv->height + b.rows - 1) / b.rows;
+    cc_pool_run(pool, nb, replay_band, &b);
+    int failed = 0;
+    for (int j = 0; j < nb; j++) failed |= b.failed[j];
+    if (failed) cc_dlist_replay(dl, cv, fs); /* out of memory: again, in one go */
 }

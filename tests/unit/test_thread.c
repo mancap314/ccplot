@@ -86,38 +86,60 @@ static DataFrame *cloud(void)
 static Plot *plot_case(int k, int threads, DataFrame *df)
 {
     switch (k) {
-    case 0: /* the parallel stat: a large density_2d */
-        return ccplot(df, aes("x", "y"))->geom_density_2d(.n = 60)->threads(threads)->$$;
-    default:
-        return ccplot(mpg, aes("displ", "hwy", .colour = "class"))->geom_point()->geom_smooth()
+    case 0: /* the parallel stat: a large density_2d, filled bands */
+        return ccplot(df, aes("x", "y"))->geom_density_2d(.n = 60)->geom_point(.alpha = 0.3)->threads(threads)->$$;
+    case 1: /* facets, smooth bands, legend, many point sprites across band edges */
+        return ccplot(mpg, aes("displ", "hwy", .colour = "class"))->geom_point(.size = 3)->geom_smooth()
             ->facet_wrap("~ drv")->threads(threads)->$$;
+    case 2: /* rotated text, wide strokes, shapes with fills */
+        return ccplot(mtcars, aes("wt", "mpg", .fill = "factor(cyl)", .label = "mpg"))
+            ->geom_point(.shape = 21, .size = 6, .stroke = 2)->geom_text(.angle = 30, .size = 5)
+            ->geom_hline(.yintercept = 20, .linewidth = 3)->theme(.axis_text_x = element_text(.angle = 45, .hjust = 1))
+            ->labs(.title = "Weight and fuel use")->threads(threads)->$$;
+    case 3: /* polar coordinates and bars */
+        return ccplot(mpg, aes("class", .fill = "drv"))->geom_bar()->coord_polar()->threads(threads)->$$;
+    default: { /* a raster: a 40 x 30 grid */
+        double gx[1200], gy[1200], gz[1200];
+        for (int i = 0; i < 1200; i++) gx[i] = i % 40, gy[i] = i / 40, gz[i] = (i % 40) * (i / 40) % 17;
+        return ccplot(df_new()->col_d("x", gx, 1200)->col_d("y", gy, 1200)->col_d("z", gz, 1200),
+                      aes("x", "y", .fill = "z"))
+            ->geom_raster()->threads(threads)->$$;
+    }
     }
 }
 
 static void test_same_pixels_whatever_the_threads(void)
 {
-    const int counts[] = { 2, 3, 4, 0 };
+    const int counts[] = { 2, 3, 4, 7, 0 };
+    /* small (drawn in one go) and large (drawn in bands) */
+    const int sizes[][2] = { { 420, 300 }, { 977, 701 } };
     DataFrame *df = cloud();
     REQUIRE(df != NULL);
-    for (int k = 0; k < 2; k++) {
-        Plot *p1 = plot_case(k, 1, df);
-        REQUIRE(p1 != NULL);
-        Image *ref = p1->render(420, 300);
-        REQUIRE(ref != NULL);
-        for (size_t c = 0; c < sizeof counts / sizeof *counts; c++) {
-            Plot *p = plot_case(k, counts[c], df);
-            REQUIRE(p != NULL);
-            Image *img = p->render(420, 300);
-            REQUIRE(img != NULL);
-            int same = memcmp(img->pixels, ref->pixels, (size_t)ref->stride * ref->height) == 0;
-            if (!same) printf("       plot %d differs with %d threads\n", k, counts[c]);
-            CHECK(same);
-            image_free(img);
-            ccplot_free(p);
+    int compared = 0;
+    for (int k = 0; k < 5; k++)
+        for (int z = 0; z < 2; z++) {
+            int w = sizes[z][0], h = sizes[z][1];
+            Plot *p1 = plot_case(k, 1, df);
+            REQUIRE(p1 != NULL);
+            Image *ref = p1->render(w, h);
+            if (!ref) printf("       plot %d: %s\n", k, ccplot_last_error());
+            REQUIRE(ref != NULL);
+            for (size_t c = 0; c < sizeof counts / sizeof *counts; c++) {
+                Plot *p = plot_case(k, counts[c], df);
+                REQUIRE(p != NULL);
+                Image *img = p->render(w, h);
+                REQUIRE(img != NULL);
+                int same = memcmp(img->pixels, ref->pixels, (size_t)ref->stride * ref->height) == 0;
+                if (!same) printf("       plot %d (%dx%d) differs with %d threads\n", k, w, h, counts[c]);
+                CHECK(same);
+                compared++;
+                image_free(img);
+                ccplot_free(p);
+            }
+            image_free(ref);
+            ccplot_free(p1);
         }
-        image_free(ref);
-        ccplot_free(p1);
-    }
+    printf("       %d renders compared\n", compared);
     df_free(df);
     /* a negative count is an error */
     Image *bad = ccplot(mpg, aes("displ", "hwy"))->geom_point()->threads(-1)->render(100, 100);

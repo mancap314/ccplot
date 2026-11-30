@@ -477,6 +477,16 @@ static void panel_axes(const cc_plot_impl *p, const cc_built *b, int q, int *ax,
 int cc_plot_record(const cc_plot_impl *p, double dpi, cc_fontset *fs, cc_dlist *dl, char *err,
                    size_t errsz)
 {
+    /* the render's threads: started on first use, gone with the render */
+    cc_pool *pool = cc_pool_new(p->threads);
+    int rc = cc_plot_record_pool(p, dpi, fs, dl, pool, err, errsz);
+    cc_pool_free(pool);
+    return rc;
+}
+
+int cc_plot_record_pool(const cc_plot_impl *p, double dpi, cc_fontset *fs, cc_dlist *dl, cc_pool *pool,
+                        char *err, size_t errsz)
+{
     int width = dl->width, height = dl->height;
     if (width < 1 || height < 1 || width > 16384 || height > 16384) {
         snprintf(err, errsz, "render(): invalid size %dx%d", width, height);
@@ -484,11 +494,7 @@ int cc_plot_record(const cc_plot_impl *p, double dpi, cc_fontset *fs, cc_dlist *
     }
     if (!(dpi > 0)) dpi = 96;
     cc_built b;
-    /* the render's threads: started on first use, gone with the render */
-    cc_pool *pool = cc_pool_new(p->threads);
-    int built = cc_build_pool(p, pool, &b, err, errsz);
-    cc_pool_free(pool);
-    if (built) return -1;
+    if (cc_build_pool(p, pool, &b, err, errsz)) return -1;
     CcCanvas *cv = cc_canvas_new_recorder(dl);
     int rc = -1;
     if (!cv) {
@@ -883,16 +889,19 @@ CcImage *cc_plot_render(const cc_plot_impl *p, int width, int height, double dpi
     cc_dlist dl;
     cc_dlist_init(&dl, width, height);
     CcImage *img = NULL;
-    if (cc_plot_record(p, dpi, fs, &dl, err, errsz) == 0) {
-        /* the raster backend: the display list replayed onto pixels */
+    cc_pool *pool = cc_pool_new(p->threads); /* threads start on first use */
+    if (cc_plot_record_pool(p, dpi, fs, &dl, pool, err, errsz) == 0) {
+        /* the raster backend: the display list replayed onto pixels, in
+         * bands on the pool's threads */
         CcCanvas *cv = cc_canvas_new(width, height);
         if (cv) {
-            cc_dlist_replay(&dl, cv, fs);
-            img = cc_canvas_to_image(cv);
+            cc_dlist_replay_pool(&dl, cv, fs, pool);
+            img = cc_canvas_to_image_pool(cv, pool);
         }
         if (!img) snprintf(err, errsz, "render(): out of memory");
         cc_canvas_free(cv);
     }
+    cc_pool_free(pool);
     cc_dlist_free(&dl);
     cc_fontset_free(fs);
     return img;

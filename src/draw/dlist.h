@@ -105,6 +105,15 @@ CcPath cc_dl_path(const cc_dlist *dl, const cc_dl_op *op);
 static inline const char *cc_dl_str(const cc_dlist *dl, const cc_dl_op *op) { return dl->strs + op->str; }
 
 /* Replays the list onto a raster canvas (text needs the font set). */
+/*
+ * As cc_dlist_replay(), in horizontal bands drawn on the threads of `pool`
+ * (NULL, or a small image: in one go). The pixels are the same: each band
+ * replays the whole list and draws its own rows exactly as one canvas
+ * would. Loads fs's glyphs first.
+ */
+struct cc_pool;
+void cc_dlist_replay_pool(const cc_dlist *dl, CcCanvas *cv, cc_fontset *fs, struct cc_pool *pool);
+
 void cc_dlist_replay(const cc_dlist *dl, CcCanvas *cv, cc_fontset *fs);
 
 #endif /* CC_DRAW_DLIST_H */

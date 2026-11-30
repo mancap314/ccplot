@@ -52,7 +52,7 @@ it with FetchContent, then link `ccplot::ccplot`:
 
 ```cmake
 include(FetchContent)
-FetchContent_Declare(ccplot GIT_REPOSITORY https://github.com/mancap314/ccplot.git GIT_TAG v0.1.0)
+FetchContent_Declare(ccplot GIT_REPOSITORY https://github.com/mancap314/ccplot.git GIT_TAG v0.2.0)
 FetchContent_MakeAvailable(ccplot)
 target_link_libraries(myapp PRIVATE ccplot::ccplot)
 ```
@@ -176,7 +176,7 @@ Not implemented yet (see the [reference](docs/reference.md#16-differences-from-g
 secondary axes, `stage()`, `geom_polygon`, arrows, facet labellers and plot
 tags. Fonts are Liberation Sans only, and date-times are UTC. 3D plots,
 which ggplot2 does not have, are planned for a future version
-([TASKS.md](TASKS.md), Phase 12).
+([TASKS.md](TASKS.md), Phase 13).
 
 The design is described in [PLAN.md](PLAN.md).
 

@@ -45,7 +45,7 @@ nothing: starting threads costs about as much as they save.
   - Without ragg it falls back to `grDevices::png()`, Windows GDI.
   - That run gave about the same times except for 100,000 points: 3,390 ms
     instead of 1,140 ms.
-- **ccplot:** 0.1.0, built with MinGW gcc 13 at `-O3` (the `gcc-release`
+- **ccplot:** 0.2.0, built with MinGW gcc 13 at `-O3` (the `gcc-release`
   preset). `ggsave()` at 96 dpi, so text and line sizes match R's.
 - **Data:** ggplot2's `mpg` and `economics` datasets, which ccplot embeds,
   and 100,000 random points (x uniform on [0, 1], y = x plus uniform noise

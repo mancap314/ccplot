@@ -13,6 +13,10 @@ static void test_version_string(void)
              CCPLOT_VERSION_MINOR, CCPLOT_VERSION_PATCH);
     CHECK_STR_EQ(ccplot_version(), expected);
     CHECK_STR_EQ(ccplot_version(), CCPLOT_VERSION_STRING);
+#ifdef CCPLOT_PROJECT_VERSION
+    /* the header and CMakeLists.txt give the same version */
+    CHECK_STR_EQ(CCPLOT_VERSION_STRING, CCPLOT_PROJECT_VERSION);
+#endif
 }
 
 static void test_runner_checks(void)

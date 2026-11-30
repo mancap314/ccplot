@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(ccplot
-    VERSION 0.1.0
+    VERSION 0.2.0
     DESCRIPTION "ggplot2-style grammar-of-graphics plotting in pure C11"
     LANGUAGES C)
 

@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 156 / 170 tasks done. Phases 0–11 complete (v0.1.0 MVP tagged after Phase 10); Phase 12 (3D) is planned for a future version.
+**Status:** 156 / 183 tasks done. Current phase: Phase 12, toward 1.0 (Phases 0–11 complete; v0.1.0 tagged after Phase 10, v0.2.0 after Phase 11); Phase 13 (3D) is planned for a future version.
 
 ---
 
@@ -188,7 +188,25 @@ Baseline: [tools/bench_baseline.txt](tools/bench_baseline.txt). Every optimisati
 - [x] Thread-safety audit (error state, font cache, chain sinks) and a stress test rendering plots from several threads (ThreadSanitizer in CI)
 - [x] Per-render scratch arena for the build/draw pipeline: save/restore marks to bound peak memory, chunked buffers instead of realloc, plain malloc under sanitizers; plots, data frames and images keep malloc
 
-## Phase 12 — 3D plots (beyond ggplot2; planned for a future version)
+## Phase 12 — Toward 1.0
+1.0 promises a stable API: what compiles against 1.x keeps compiling, and
+plots keep their look. This phase settles the API, makes ccplot installable
+and closes the gaps users meet first.
+- [ ] API review: names, argument structs and defaults against ggplot2 4.0, and every public short name and `cc_` long name; fix inconsistencies now, listing each breaking change
+- [ ] Compatibility policy (`docs/compatibility.md`): semantic versioning, what is API (source compatibility) and what is not (the layout of method structs, internal headers, exact pixels within the golden tolerance), deprecation before removal
+- [ ] Install and packaging: `install()` rules (library, header, licences), a CMake package config (`find_package(ccplot)` giving `ccplot::ccplot`), a pkg-config file; a CI job builds an example against the installed package
+- [ ] Shared-library build (`BUILD_SHARED_LIBS`): only the public API exported (visibility, `__declspec(dllexport)`), a versioned soname; built and tested in CI on Linux, macOS and Windows
+- [ ] `CHANGELOG.md` (0.1.0 and 0.2.0 written up, then every release) and a release checklist (version in `CMakeLists.txt` and `ccplot.h`, changelog, tag, release notes)
+- [ ] `geom_polygon` (with `subgroup` holes), checked against R
+- [ ] Facet labellers: `label_value`, `label_both`, `labeller()` per variable, lookup tables (`as_labeller`)
+- [ ] Plot tags: `labs(.tag)`, `theme(.plot_tag, .plot_tag_position)`
+- [ ] Arrows: `arrow(.angle, .length, .ends, .type)` for `geom_segment`, `geom_path`, `geom_line` and `annotate("segment")`, checked against R
+- [ ] Secondary axes: `sec_axis(.transform, .name, .breaks, .labels)` and `dup_axis()` for continuous x and y
+- [ ] Error messages and examples: every error names the call and the argument; the reference's code examples compiled and run by a test
+- [ ] Early users: `CONTRIBUTING.md`, issue templates, and the reports from the first users triaged into fixes or later tasks
+- [ ] Release 1.0.0: final API check against the compatibility policy, version bump, changelog, tag and release notes
+
+## Phase 13 — 3D plots (beyond ggplot2; planned for a future version)
 ggplot2 has no 3D. ccplot adds static 3D views projected onto the 2D canvas,
 in the manner of R's `persp()` (viewing parameters `theta`, `phi`, `r`, `d`,
 `expand`; shading `ltheta`, `lphi`, `shade`), checked against R numerically.

@@ -22,6 +22,7 @@ target_compile_definitions(ccplot_golden PRIVATE
     CCPLOT_TEST_OUTPUT_DIR="${CCPLOT_TEST_OUTPUT_DIR}")
 
 ccplot_add_test(test_version unit/test_version.c)
+target_compile_definitions(test_version PRIVATE CCPLOT_PROJECT_VERSION="${PROJECT_VERSION}")
 ccplot_add_test(test_chain unit/test_chain.c)
 ccplot_add_test(test_frame unit/test_frame.c)
 ccplot_add_test(test_csv unit/test_csv.c)

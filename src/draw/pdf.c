@@ -154,22 +154,22 @@ static void path_ops(writer *w, const CcPath *p)
     }
 }
 
-static void write_fill(writer *w, const cc_dl_op *op)
+static void write_fill(writer *w, const cc_dlist *pdl, const cc_dl_op *op)
 {
     if (op->col.a <= 0) return;
-    CcPath p = cc_dl_path(w->dl, op);
+    CcPath p = cc_dl_path(pdl, op);
     set_colour(w, op->col, "rg");
     path_ops(w, &p);
     put(&w->content, op->rule == CC_FILL_EVENODD ? "f*\n" : "f\n");
 }
 
-static void write_stroke(writer *w, const cc_dl_op *op)
+static void write_stroke(writer *w, const cc_dlist *pdl, const cc_dl_op *op)
 {
     const cc_stroke_style *st = &op->stroke;
     double s = cc_affine_scale_factor(w->m[w->depth]);
     if (op->col.a <= 0 || !(st->width * s > 0)) return;
     bbuf *b = &w->content;
-    CcPath p = cc_dl_path(w->dl, op);
+    CcPath p = cc_dl_path(pdl, op);
     set_colour(w, op->col, "RG");
     num(b, st->width * s);
     put(b, "w ");
@@ -571,10 +571,21 @@ unsigned char *cc_pdf_write(const cc_dlist *dl, cc_fontset *fs, const cc_pdf_opt
             put(b, "re W n\n");
             break;
         }
-        case CC_DL_FILL: write_fill(w, op); break;
-        case CC_DL_STROKE: write_stroke(w, op); break;
+        case CC_DL_FILL: write_fill(w, dl, op); break;
+        case CC_DL_STROKE: write_stroke(w, dl, op); break;
         case CC_DL_TEXT: write_text(w, op); break;
         case CC_DL_RASTER: write_raster(w, op); break;
+        case CC_DL_POINT: { /* the symbol's paths, drawn in the current state */
+            cc_dlist pts;
+            cc_dlist_init(&pts, dl->width, dl->height);
+            cc_dl_point_expand(op, &pts);
+            for (int k = 0; k < pts.nops; k++) {
+                if (pts.ops[k].kind == CC_DL_FILL) write_fill(w, &pts, &pts.ops[k]);
+                else if (pts.ops[k].kind == CC_DL_STROKE) write_stroke(w, &pts, &pts.ops[k]);
+            }
+            cc_dlist_free(&pts);
+            break;
+        }
         }
     }
     while (w->depth > 0) { /* unbalanced lists still give a valid stream */

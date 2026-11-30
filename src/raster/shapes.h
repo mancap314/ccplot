@@ -24,4 +24,20 @@
 int cc_canvas_point(CcCanvas *cv, int pch, double x, double y, double size, double lwd,
                     cc_rgba col, cc_rgba fill);
 
+/*
+ * Raster canvases draw symbols from sprites: the coverage of the symbol's
+ * fill, border and lines, rasterised once per (pch, size, lwd) at each
+ * sub-pixel offset that is a multiple of 1 / CC_SPRITE_STEPS pixel, built
+ * on first use. A symbol is composited from the four offsets around its
+ * centre, blended bilinearly: on those offsets it equals the symbol drawn
+ * from its paths, between them it differs by less than two levels in 255.
+ * Symbols that the clip would cut, larger ones, or ones drawn under a
+ * transform other than a translation are drawn from their paths, as are all
+ * symbols when CcCanvas.exact_points is set. Recording canvases store the
+ * symbol as one operation.
+ */
+#define CC_SPRITE_STEPS 64
+
+void cc_sprites_free(struct cc_sprites *s);
+
 #endif /* CC_RASTER_SHAPES_H */

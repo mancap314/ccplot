@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #include "raster/canvas.h"
 #include "draw/dlist.h"
+#include "raster/shapes.h"
 
 #include <stdlib.h>
 
@@ -25,6 +26,9 @@ CcCanvas *cc_canvas_new(int width, int height)
     cc_polyset_init(&cv->scratch_poly2);
     cc_mask_init(&cv->scratch_mask);
     cv->rec = NULL;
+    cv->expand_points = 0;
+    cv->sprites = NULL;
+    cv->exact_points = 0;
     return cv;
 }
 
@@ -48,6 +52,7 @@ CcCanvas *cc_canvas_new_recorder(struct cc_dlist *dl)
 void cc_canvas_free(CcCanvas *cv)
 {
     if (!cv) return;
+    cc_sprites_free(cv->sprites);
     cc_polyset_free(&cv->scratch_poly);
     cc_polyset_free(&cv->scratch_poly2);
     cc_mask_free(&cv->scratch_mask);

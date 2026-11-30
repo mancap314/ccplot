@@ -46,19 +46,31 @@ static void test_replay_is_identical(void)
     cc_canvas_free(rec);
     CHECK_EQ_INT(dl.oom, 0);
 
-    /* the calls kept their kinds: text whole, the point as paths */
-    int kinds[8] = { 0 };
+    /* the calls kept their kinds: text and the point whole */
+    int kinds[16] = { 0 };
     for (int i = 0; i < dl.nops; i++) kinds[dl.ops[i].kind]++;
     CHECK_EQ_INT(kinds[CC_DL_CLEAR], 1);
     CHECK_EQ_INT(kinds[CC_DL_TEXT], 1);
-    CHECK(kinds[CC_DL_FILL] >= 2);
-    CHECK(kinds[CC_DL_STROKE] >= 1);
+    CHECK_EQ_INT(kinds[CC_DL_FILL], 1);
+    CHECK_EQ_INT(kinds[CC_DL_STROKE], 1);
+    CHECK_EQ_INT(kinds[CC_DL_POINT], 1);
     CHECK_EQ_INT(kinds[CC_DL_CLIP], 1);
     CHECK_EQ_INT(kinds[CC_DL_SAVE], kinds[CC_DL_RESTORE]);
     for (int i = 0; i < dl.nops; i++)
         if (dl.ops[i].kind == CC_DL_TEXT) {
             CHECK_STR_EQ(cc_dl_str(&dl, &dl.ops[i]), "Text\nlines");
             CHECK_NEAR(dl.ops[i].angle, 15, 0);
+        }
+
+    /* a point expands to its fill and border */
+    for (int i = 0; i < dl.nops; i++)
+        if (dl.ops[i].kind == CC_DL_POINT) {
+            cc_dlist pts;
+            cc_dlist_init(&pts, 120, 100);
+            cc_dl_point_expand(&dl.ops[i], &pts);
+            CHECK_EQ_INT(pts.nops, 2);
+            CHECK(pts.nops == 2 && pts.ops[0].kind == CC_DL_FILL && pts.ops[1].kind == CC_DL_STROKE);
+            cc_dlist_free(&pts);
         }
 
     CcCanvas *replayed = cc_canvas_new(120, 100);

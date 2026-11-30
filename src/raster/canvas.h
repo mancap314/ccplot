@@ -19,6 +19,7 @@
 #define CC_CANVAS_MAX_DEPTH 64
 
 struct cc_dlist;
+struct cc_sprites;
 
 typedef struct {
     cc_affine m;  /* user -> device transform */
@@ -37,6 +38,11 @@ typedef struct CcCanvas {
     /* recording canvas: drawing calls are appended to this display list
      * (draw/dlist.h) instead of drawn; px is NULL */
     struct cc_dlist *rec;
+    int expand_points;  /* recording: points as their paths (vector backends) */
+    /* raster: plotting symbols pre-rasterised at sub-pixel offsets
+     * (raster/shapes.c), built lazily, owned by the canvas */
+    struct cc_sprites *sprites;
+    int exact_points;   /* raster: draw symbols from their paths, no sprites */
 } CcCanvas;
 
 CcCanvas *cc_canvas_new(int width, int height);

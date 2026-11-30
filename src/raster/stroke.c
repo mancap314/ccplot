@@ -49,8 +49,11 @@ static int arc_segments(double r, double sweep)
 {
     double tol = CC_FLATTEN_TOL;
     double step = r > tol ? 2.0 * acos(1.0 - tol / r) : CC_PI / 2;
-    int n = (int)ceil(sweep / step);
-    int nmin = (int)ceil(sweep / (CC_PI / 4));
+    /* the 1e-9 keeps sweeps that are exact multiples of a step (right-angle
+     * joins) from gaining a chord through rounding, which depends on where
+     * the shape is: the result does not change when the shape moves */
+    int n = (int)ceil(sweep / step - 1e-9);
+    int nmin = (int)ceil(sweep / (CC_PI / 4) - 1e-9);
     if (n < nmin) n = nmin;
     if (n < 1) n = 1;
     if (n > 1024) n = 1024;

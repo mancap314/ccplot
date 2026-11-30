@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "draw/dlist.h"
+#include "raster/shapes.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -171,6 +172,28 @@ cc_rgba cc_dl_raster_cell(const cc_dlist *dl, const cc_dl_op *op, int r, int c)
     return col;
 }
 
+void cc_dl_point(cc_dlist *dl, int pch, double x, double y, double size, double lwd, cc_rgba col, cc_rgba fill)
+{
+    cc_dl_op *op = push(dl, CC_DL_POINT);
+    if (!op) return;
+    op->nx = pch;
+    op->x = x, op->y = y, op->size = size, op->angle = lwd;
+    op->col = col;
+    op->m.a = fill.r, op->m.b = fill.g, op->m.c = fill.b, op->m.d = fill.a;
+}
+
+void cc_dl_point_expand(const cc_dl_op *op, cc_dlist *out)
+{
+    CcCanvas *cv = cc_canvas_new_recorder(out);
+    if (!cv) {
+        out->oom = 1;
+        return;
+    }
+    cv->expand_points = 1;
+    cc_canvas_point(cv, op->nx, op->x, op->y, op->size, op->angle, op->col, cc_dl_point_fill(op));
+    cc_canvas_free(cv);
+}
+
 CcPath cc_dl_path(const cc_dlist *dl, const cc_dl_op *op)
 {
     CcPath p;
@@ -205,6 +228,9 @@ void cc_dlist_replay(const cc_dlist *dl, CcCanvas *cv, cc_fontset *fs)
         case CC_DL_TEXT:
             cc_canvas_text(cv, fs, op->face, op->size, op->lineheight, cc_dl_str(dl, op), op->x, op->y, op->hjust,
                            op->vjust, op->angle, op->col);
+            break;
+        case CC_DL_POINT:
+            cc_canvas_point(cv, op->nx, op->x, op->y, op->size, op->angle, op->col, cc_dl_point_fill(op));
             break;
         case CC_DL_RASTER: {
             size_t n = (size_t)op->nx * op->ny;

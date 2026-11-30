@@ -29,7 +29,8 @@ typedef enum {
     CC_DL_FILL,      /* path, rule, col */
     CC_DL_STROKE,    /* path, stroke, col */
     CC_DL_TEXT,      /* text: str, face, size, lineheight, x, y, hjust, vjust, angle, col */
-    CC_DL_RASTER     /* cells: nx x ny colours, column and row edges (cc_canvas_raster) */
+    CC_DL_RASTER,    /* cells: nx x ny colours, column and row edges (cc_canvas_raster) */
+    CC_DL_POINT      /* a plotting symbol: pch (nx), x, y, size, lwd (angle), col, fill (m.a..d) */
 } cc_dl_kind;
 
 typedef struct {
@@ -77,6 +78,16 @@ void cc_dl_text(cc_dlist *dl, cc_font_face face, double size, double lineheight,
                 double y, double hjust, double vjust, double angle, cc_rgba col);
 
 void cc_dl_raster(cc_dlist *dl, int nx, int ny, const double *xs, const double *ys, const cc_rgba *cells);
+void cc_dl_point(cc_dlist *dl, int pch, double x, double y, double size, double lwd, cc_rgba col, cc_rgba fill);
+
+/* A point op's fields, and its symbol as fill / stroke ops recorded into
+ * `out` (for backends that draw paths). */
+static inline cc_rgba cc_dl_point_fill(const cc_dl_op *op)
+{
+    cc_rgba c = { (float)op->m.a, (float)op->m.b, (float)op->m.c, (float)op->m.d };
+    return c;
+}
+void cc_dl_point_expand(const cc_dl_op *op, cc_dlist *out);
 
 /* A raster op's column edges (2 nx), row edges (2 ny) and colour of cell
  * (r, c). */

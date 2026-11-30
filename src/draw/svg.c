@@ -203,11 +203,11 @@ static void path_data(writer *w, const CcPath *p, cc_affine m)
     put(b, "\"");
 }
 
-static void write_fill(writer *w, const cc_dl_op *op)
+static void write_fill(writer *w, const cc_dlist *pdl, const cc_dl_op *op)
 {
     if (op->col.a <= 0) return;
     use_clip(w);
-    CcPath p = cc_dl_path(w->dl, op);
+    CcPath p = cc_dl_path(pdl, op);
     put(&w->out, "<path");
     path_data(w, &p, w->st[w->depth].m);
     colour(&w->out, "fill", op->col);
@@ -215,13 +215,13 @@ static void write_fill(writer *w, const cc_dl_op *op)
     put(&w->out, "/>\n");
 }
 
-static void write_stroke(writer *w, const cc_dl_op *op)
+static void write_stroke(writer *w, const cc_dlist *pdl, const cc_dl_op *op)
 {
     const cc_stroke_style *st = &op->stroke;
     double s = cc_affine_scale_factor(w->st[w->depth].m);
     if (op->col.a <= 0 || !(st->width * s > 0)) return;
     use_clip(w);
-    CcPath p = cc_dl_path(w->dl, op);
+    CcPath p = cc_dl_path(pdl, op);
     sbuf *b = &w->out;
     put(b, "<path");
     path_data(w, &p, w->st[w->depth].m);
@@ -447,10 +447,21 @@ char *cc_svg_write(const cc_dlist *dl, cc_fontset *fs, const cc_svg_opts *o, siz
             g->clip = cc_rect_intersect(g->clip, r);
             break;
         }
-        case CC_DL_FILL: write_fill(&w, op); break;
-        case CC_DL_STROKE: write_stroke(&w, op); break;
+        case CC_DL_FILL: write_fill(&w, dl, op); break;
+        case CC_DL_STROKE: write_stroke(&w, dl, op); break;
         case CC_DL_TEXT: write_text(&w, op); break;
         case CC_DL_RASTER: write_raster(&w, op); break;
+        case CC_DL_POINT: { /* the symbol's paths, drawn in the current state */
+            cc_dlist pts;
+            cc_dlist_init(&pts, dl->width, dl->height);
+            cc_dl_point_expand(op, &pts);
+            for (int k = 0; k < pts.nops; k++) {
+                if (pts.ops[k].kind == CC_DL_FILL) write_fill(&w, &pts, &pts.ops[k]);
+                else if (pts.ops[k].kind == CC_DL_STROKE) write_stroke(&w, &pts, &pts.ops[k]);
+            }
+            cc_dlist_free(&pts);
+            break;
+        }
         }
     }
     if (w.group_open) put(b, "</g>\n");

@@ -4,7 +4,9 @@
 #include "test.h"
 #include "golden.h"
 
+#include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 static const cc_rgba WHITE = { 1, 1, 1, 1 };
 static const cc_rgba BLACK = { 0, 0, 0, 1 };
@@ -109,7 +111,55 @@ static void test_golden_shapes(void)
     cc_fontset_free(fs);
 }
 
+/* Sprites: every symbol, at offsets on the sprite grid and between them,
+ * matches the symbol drawn from its paths: exactly on the grid, within two
+ * levels in 255 (the golden tolerance) between grid points. Cut by the clip, it is drawn exactly. */
+static void test_sprites_match_paths(void)
+{
+    unsigned s = 7;
+    double worst_on = 0, worst_off = 0;
+    for (int pch = 0; pch <= 25; pch++)
+        for (int t = 0; t < 40; t++) {
+            CcCanvas *a = cc_canvas_new(40, 40), *b = cc_canvas_new(40, 40);
+            REQUIRE(a && b);
+            b->exact_points = 1;
+            s = s * 1103515245u + 12345u;
+            double x = 15 + 10 * ((s >> 8) / 16777216.0);
+            s = s * 1103515245u + 12345u;
+            double y = 15 + 10 * ((s >> 8) / 16777216.0);
+            int on = t % 2;
+            if (on) x = floor(x * CC_SPRITE_STEPS) / CC_SPRITE_STEPS, y = floor(y * CC_SPRITE_STEPS) / CC_SPRITE_STEPS;
+            double size = 2 + t % 5;
+            cc_rgba col = cc_rgba8(200, 30, 30, 255), fill = cc_rgba8(30, 30, 200, 160);
+            for (int k = 0; k < 2; k++) { /* the second one is drawn from the cache */
+                cc_canvas_point(a, pch, x, y, size, 1.0, col, fill);
+                cc_canvas_point(b, pch, x, y, size, 1.0, col, fill);
+            }
+            for (int i = 0; i < 40 * 40 * 4; i++) {
+                double d = fabs(a->px[i] - b->px[i]) * 255;
+                double *w = on ? &worst_on : &worst_off;
+                if (d > *w) *w = d;
+            }
+            cc_canvas_free(a);
+            cc_canvas_free(b);
+        }
+    CHECK(worst_on < 0.01); /* coverage is stored in 1/65535 */
+    CHECK(worst_off < 2.0);
+
+    CcCanvas *a = cc_canvas_new(40, 40), *b = cc_canvas_new(40, 40);
+    REQUIRE(a && b);
+    b->exact_points = 1;
+    cc_canvas_clip_rect(a, 0, 0, 20.3, 40);
+    cc_canvas_clip_rect(b, 0, 0, 20.3, 40);
+    cc_canvas_point(a, 21, 20.17, 20.61, 6, 1, BLACK, WHITE);
+    cc_canvas_point(b, 21, 20.17, 20.61, 6, 1, BLACK, WHITE);
+    CHECK(memcmp(a->px, b->px, sizeof(float) * 4 * 40 * 40) == 0);
+    cc_canvas_free(a);
+    cc_canvas_free(b);
+}
+
 TEST_MAIN(TEST_CASE(test_invalid_pch),
+          TEST_CASE(test_sprites_match_paths),
           TEST_CASE(test_symbol_areas),
           TEST_CASE(test_triangles_point_up_and_down),
           TEST_CASE(test_golden_shapes))

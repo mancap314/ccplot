@@ -24,9 +24,9 @@ Image *img = ccplot(mpg, aes("displ", "hwy", .colour = "class"))
   initializers: `geom_point(.size = 3, .alpha = 0.5)`.
 - **Portable and reproducible.** It builds with gcc, clang and MSVC on Linux,
   macOS and Windows. CI checks the rendered output against golden images.
-- **Fast.** Making and saving a plot takes 2 to 30 times less time than
-  with ggplot2 in R: 14 ms instead of 170 ms for a coloured scatter, 0.1 s
-  instead of 3.4 s for 100,000 points. Rendering uses several threads, with
+- **Fast.** Making and saving a plot takes 3 to 22 times less time than
+  with ggplot2 in R (with ragg): 12 ms instead of 170 ms for a coloured
+  scatter, 0.2 s instead of 4.2 s for a 2D density of 100,000 points. Rendering uses several threads, with
   the same output for any count. See the
   **[benchmarks](docs/benchmarks.md)**.
 

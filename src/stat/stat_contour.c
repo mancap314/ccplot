@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: MIT
  */
 #include "stat/stat.h"
+#include "raster/simd.h"
+#include "stat/kde.h"
 
 #include <float.h>
 #include <math.h>
@@ -482,44 +484,52 @@ const cc_stat CC_STAT_CONTOUR = { .name = "contour", .compute = compute_contour 
 /* stat_density_2d                                                          */
 /* ------------------------------------------------------------------------ */
 
-static double dnorm0(double u) { return 0.3989422804014327 * exp(-0.5 * u * u); }
-
 /*
  * MASS::kde2d(x, y, h, n, lims): a product Gaussian kernel with standard
  * deviations h / 4 on an nx x ny grid over lims; z[j * nx + i] at
  * (gx[i], gy[j]).
+ *
+ * z[j][i] = sum_k ax[i][k] ay[j][k] / (n hx hy) with ax[i][k] the kernel
+ * at (gx[i] - x[k]) / hx. The kernel values are made for KDE_TILE points
+ * at a time (small enough to stay in cache) and each z entry adds up its
+ * products in point order, so the result does not depend on the tiling or
+ * on the SIMD level (stat/kde.h).
  */
-int cc_kde2d(const double *x, const double *y, int n, const double h[2], int nx, int ny,
-             const double lims[4], double *gx, double *gy, double *z)
+#define KDE_TILE 128
+
+int cc_kde2d_level(int level, const double *x, const double *y, int n, const double h[2], int nx, int ny,
+                   const double lims[4], double *gx, double *gy, double *z)
 {
     for (int i = 0; i < nx; i++) gx[i] = nx > 1 ? lims[0] + i * ((lims[1] - lims[0]) / (nx - 1)) : lims[0];
     for (int j = 0; j < ny; j++) gy[j] = ny > 1 ? lims[2] + j * ((lims[3] - lims[2]) / (ny - 1)) : lims[2];
     if (nx > 1) gx[nx - 1] = lims[1];
     if (ny > 1) gy[ny - 1] = lims[3];
     double hx = h[0] / 4, hy = h[1] / 4;
-    size_t nn = (size_t)(n > 0 ? n : 1);
-    double *ax = malloc((size_t)nx * nn * sizeof *ax);
-    double *ay = malloc((size_t)ny * nn * sizeof *ay);
-    if (!ax || !ay) {
-        free(ax);
+    double *bx = malloc((size_t)KDE_TILE * nx * sizeof *bx); /* [kk][i]: x kernels of the tile */
+    double *ay = malloc((size_t)ny * KDE_TILE * sizeof *ay); /* [j][kk]: y kernels of the tile */
+    if (!bx || !ay) {
+        free(bx);
         free(ay);
         return -1;
     }
-    for (int i = 0; i < nx; i++)
-        for (int k = 0; k < n; k++) ax[(size_t)i * nn + (size_t)k] = dnorm0((gx[i] - x[k]) / hx);
-    for (int j = 0; j < ny; j++)
-        for (int k = 0; k < n; k++) ay[(size_t)j * nn + (size_t)k] = dnorm0((gy[j] - y[k]) / hy);
+    for (size_t m = 0; m < (size_t)nx * ny; m++) z[m] = 0;
+    for (int k0 = 0; k0 < n; k0 += KDE_TILE) {
+        int kt = n - k0 < KDE_TILE ? n - k0 : KDE_TILE;
+        for (int kk = 0; kk < kt; kk++) cc_kde_span_gq(level, gx, nx, x[k0 + kk], hx, bx + (size_t)kk * nx);
+        for (int j = 0; j < ny; j++) cc_kde_span_qx(level, gy[j], y + k0, kt, hy, ay + (size_t)j * KDE_TILE);
+        cc_kde_gram(level, z, ay, KDE_TILE, bx, ny, nx, kt);
+    }
     double norm = n * hx * hy;
-    for (int j = 0; j < ny; j++)
-        for (int i = 0; i < nx; i++) {
-            double s = 0;
-            const double *a = ax + (size_t)i * nn, *b = ay + (size_t)j * nn;
-            for (int k = 0; k < n; k++) s += a[k] * b[k];
-            z[(size_t)j * (size_t)nx + (size_t)i] = s / norm;
-        }
-    free(ax);
+    for (size_t m = 0; m < (size_t)nx * ny; m++) z[m] = z[m] / norm;
+    free(bx);
     free(ay);
     return 0;
+}
+
+int cc_kde2d(const double *x, const double *y, int n, const double h[2], int nx, int ny, const double lims[4],
+             double *gx, double *gy, double *z)
+{
+    return cc_kde2d_level(cc_simd_best(), x, y, n, h, nx, ny, lims, gx, gy, z);
 }
 
 /* StatDensity2d$compute_group: the density grid of one group. */

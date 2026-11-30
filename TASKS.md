@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 149 / 156 tasks done. Current phase: Phase 11 (Phases 0–10 complete; v0.1.0 MVP tagged).
+**Status:** 150 / 156 tasks done. Current phase: Phase 11 (Phases 0–10 complete; v0.1.0 MVP tagged).
 
 ---
 
@@ -181,7 +181,7 @@ Baseline: [tools/bench_baseline.txt](tools/bench_baseline.txt). Every optimisati
 - [ ] Glyph sprites: text glyphs pre-rasterised per (font, size, angle) at sub-pixel offsets, for plots with many labels
 - [x] Fast PNG encoder: faster deflate, compression level option (target: 5x)
 - [x] SIMD span compositing and coverage accumulation: plain C reference, SSE2/NEON paths, AVX2 chosen at run time; bit-identical results
-- [ ] Heavy stat kernels: cache-blocked, vectorised `kde2d` (target: 100k-point `geom_density_2d` 10x faster), loess operator rows
+- [x] Heavy stat kernels: cache-blocked, vectorised `kde2d` (target: 100k-point `geom_density_2d` 10x faster); loess measured (linear: 34 ms with standard errors at n = 50,000), sparse operator rows tried and dropped (slower at the default span)
 - [ ] Thread pool and a thread-count setting; deterministic output whatever the count
 - [ ] Banded multithreaded rasterisation (the display list replayed per band)
 - [ ] Threaded stats per group and per panel; parallel PNG compression

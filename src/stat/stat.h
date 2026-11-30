@@ -72,6 +72,9 @@ extern const cc_stat CC_STAT_BIN_HEX;
  * memory. */
 int cc_kde2d(const double *x, const double *y, int n, const double h[2], int nx, int ny,
              const double lims[4], double *gx, double *gy, double *z);
+/* As cc_kde2d() at SIMD level `level` (raster/simd.h): the same result. */
+int cc_kde2d_level(int level, const double *x, const double *y, int n, const double h[2], int nx, int ny,
+                   const double lims[4], double *gx, double *gy, double *z);
 
 /* seq(from, to, by = by) as R's seq.default computes it; returns the count
  * (0 when invalid or more than `max`). */

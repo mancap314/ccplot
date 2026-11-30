@@ -7,6 +7,7 @@
  */
 #include "output/deflate.h"
 #include "output/png.h"
+#include "runtime/thread.h"
 #include "test.h"
 
 #include "stb_image.h"
@@ -158,5 +159,42 @@ static void test_png_deterministic(void)
     free(px);
 }
 
-TEST_MAIN(TEST_CASE(test_checksums), TEST_CASE(test_zlib_round_trip), TEST_CASE(test_png_round_trip),
+/* Input over one part (CC_DEFLATE_PART): parts compressed on threads and
+ * joined decode to the input, with the same bytes for every thread count. */
+static void test_zlib_parts(void)
+{
+    const size_t sizes[] = { CC_DEFLATE_PART, CC_DEFLATE_PART + 1, 2 * CC_DEFLATE_PART + 7, 3 * CC_DEFLATE_PART + 12345 };
+    const int levels[] = { 0, 1, 4, 6, 9 };
+    unsigned s = 21;
+    for (size_t a = 0; a < sizeof sizes / sizeof *sizes; a++) {
+        size_t n = sizes[a];
+        uint8_t *buf = malloc(n);
+        REQUIRE(buf != NULL);
+        for (size_t i = 0; i < n; i++) /* runs, repeats and noise, across part edges */
+            buf[i] = (uint8_t)(i % 251 < 200 ? (i / 997) & 7 : rng(&s));
+        for (size_t l = 0; l < sizeof levels / sizeof *levels; l++) {
+            size_t zl1 = 0;
+            uint8_t *z1 = cc_zlib_pool(buf, n, levels[l], NULL, &zl1);
+            REQUIRE(z1 != NULL);
+            int outlen = -1;
+            char *back = stbi_zlib_decode_malloc((const char *)z1, (int)zl1, &outlen);
+            CHECK(back != NULL);
+            CHECK(outlen == (int)n && back && memcmp(back, buf, n) == 0);
+            free(back);
+            const int threads[] = { 2, 5 };
+            for (int t = 0; t < 2; t++) {
+                cc_pool *pool = cc_pool_new(threads[t]);
+                size_t zl = 0;
+                uint8_t *z = cc_zlib_pool(buf, n, levels[l], pool, &zl);
+                CHECK(z && zl == zl1 && memcmp(z, z1, zl) == 0);
+                free(z);
+                cc_pool_free(pool);
+            }
+            free(z1);
+        }
+        free(buf);
+    }
+}
+
+TEST_MAIN(TEST_CASE(test_checksums), TEST_CASE(test_zlib_parts), TEST_CASE(test_zlib_round_trip), TEST_CASE(test_png_round_trip),
           TEST_CASE(test_png_deterministic))

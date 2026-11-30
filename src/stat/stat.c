@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "stat/stat.h"
+#include "runtime/thread.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -35,57 +36,87 @@ static int repeat_first(cc_vec *dst, const cc_vec *src, int n)
     return rc;
 }
 
+/* Groups are computed on the render's threads when there is enough data
+ * (each into its own result, joined in group order afterwards). */
+#define GROUP_THREADS_MIN_ROWS 2000
+#define GROUP_ERR 300
+
+typedef struct {
+    const cc_layer *l;
+    const cc_stat_ctx *ctx;
+    cc_stat_group_fn fn;
+    cc_ldata *sub, *res;
+    int *rc;       /* per group: 0 done, -1 failed, 1 empty (skipped) */
+    char *err;     /* GROUP_ERR per group */
+} group_job;
+
+static void run_group(void *c, int g)
+{
+    group_job *j = c;
+    if (j->rc[g] == 1) return;
+    memset(&j->res[g], 0, sizeof j->res[g]);
+    j->rc[g] = j->fn(j->l, &j->sub[g], &j->res[g], j->ctx, j->err + (size_t)g * GROUP_ERR, GROUP_ERR) ? -1 : 0;
+}
+
 int cc_stat_by_group(const cc_layer *l, const cc_ldata *in, cc_ldata *out, const cc_stat_ctx *ctx,
                      cc_stat_group_fn fn, char *err, size_t errsz)
 {
     memset(out, 0, sizeof *out);
+    int ng = in->ngroups > 0 ? in->ngroups : 0;
+    size_t nb = (size_t)(ng > 0 ? ng : 1);
     int *idx = malloc((size_t)(in->n > 0 ? in->n : 1) * sizeof(int));
-    if (!idx) goto oom;
-    for (int g = 0; g < in->ngroups; g++) {
+    cc_ldata *sub = calloc(nb, sizeof *sub), *res = calloc(nb, sizeof *res);
+    int *rc = calloc(nb, sizeof *rc);
+    char *errs = calloc(nb, GROUP_ERR);
+    int ok = idx && sub && res && rc && errs;
+    /* each group's rows */
+    for (int g = 0; ok && g < ng; g++) {
         int m = 0;
         for (int i = 0; i < in->n; i++)
             if (in->group[i] == g) idx[m++] = i;
-        if (m == 0) continue;
-        cc_ldata sub, res;
-        if (cc_ldata_subset(&sub, in, idx, m)) goto oom;
-        memset(&res, 0, sizeof res);
-        if (fn(l, &sub, &res, ctx, err, errsz)) {
-            cc_ldata_free(&sub);
-            cc_ldata_free(&res);
-            free(idx);
-            cc_ldata_free(out);
-            return -1;
-        }
-        /* carry constant aesthetics; set the group */
-        for (int a = 0; a < CC_A_COUNT; a++) {
-            if (res.aes[a].kind != CC_VEC_NONE || sub.aes[a].kind == CC_VEC_NONE) continue;
-            if (a == CC_A_GROUP || is_constant(&sub.aes[a]))
-                if (repeat_first(&res.aes[a], &sub.aes[a], res.n)) goto oom2;
-        }
-        free(res.group);
-        res.group = malloc((size_t)(res.n > 0 ? res.n : 1) * sizeof(int));
-        if (!res.group) goto oom2;
-        for (int i = 0; i < res.n; i++) res.group[i] = g;
-        res.ngroups = in->ngroups;
-        res.no_group = in->no_group;
-        if (res.n > 0 && cc_ldata_append(out, &res)) goto oom2;
-        cc_ldata_free(&sub);
-        cc_ldata_free(&res);
-        continue;
-    oom2:
-        cc_ldata_free(&sub);
-        cc_ldata_free(&res);
-        goto oom;
+        if (m == 0) rc[g] = 1;
+        else if (cc_ldata_subset(&sub[g], in, idx, m)) ok = 0;
     }
     free(idx);
+    if (!ok) goto oom;
+    group_job job = { l, ctx, fn, sub, res, rc, errs };
+    struct cc_pool *pool = ng > 1 && in->n >= GROUP_THREADS_MIN_ROWS ? ctx->pool : NULL;
+    cc_pool_run(pool, ng, run_group, &job);
+    /* joined in group order; the first failing group reports */
+    for (int g = 0; g < ng; g++)
+        if (rc[g] < 0) {
+            snprintf(err, errsz, "%s", errs + (size_t)g * GROUP_ERR);
+            goto fail;
+        }
+    for (int g = 0; g < ng; g++) {
+        if (rc[g] == 1) continue;
+        cc_ldata *r = &res[g];
+        /* carry constant aesthetics; set the group */
+        for (int a = 0; a < CC_A_COUNT; a++) {
+            if (r->aes[a].kind != CC_VEC_NONE || sub[g].aes[a].kind == CC_VEC_NONE) continue;
+            if (a == CC_A_GROUP || is_constant(&sub[g].aes[a]))
+                if (repeat_first(&r->aes[a], &sub[g].aes[a], r->n)) goto oom;
+        }
+        free(r->group);
+        r->group = malloc((size_t)(r->n > 0 ? r->n : 1) * sizeof(int));
+        if (!r->group) goto oom;
+        for (int i = 0; i < r->n; i++) r->group[i] = g;
+        r->ngroups = in->ngroups;
+        r->no_group = in->no_group;
+        if (r->n > 0 && cc_ldata_append(out, r)) goto oom;
+    }
+    for (int g = 0; g < ng; g++) cc_ldata_free(&sub[g]), cc_ldata_free(&res[g]);
+    free(sub), free(res), free(rc), free(errs);
     out->ngroups = in->ngroups;
     out->no_group = in->no_group;
     if (!out->group) out->group = malloc(sizeof(int)); /* keep non-NULL */
     return 0;
 oom:
-    free(idx);
-    cc_ldata_free(out);
     snprintf(err, errsz, "out of memory in stat");
+fail:
+    for (int g = 0; sub && res && g < ng; g++) cc_ldata_free(&sub[g]), cc_ldata_free(&res[g]);
+    free(sub), free(res), free(rc), free(errs);
+    cc_ldata_free(out);
     return -1;
 }
 

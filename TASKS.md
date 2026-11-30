@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 152 / 156 tasks done. Current phase: Phase 11 (Phases 0–10 complete; v0.1.0 MVP tagged).
+**Status:** 153 / 156 tasks done. Current phase: Phase 11 (Phases 0–10 complete; v0.1.0 MVP tagged).
 
 ---
 
@@ -184,6 +184,6 @@ Baseline: [tools/bench_baseline.txt](tools/bench_baseline.txt). Every optimisati
 - [x] Heavy stat kernels: cache-blocked, vectorised `kde2d` (target: 100k-point `geom_density_2d` 10x faster); loess measured (linear: 34 ms with standard errors at n = 50,000), sparse operator rows tried and dropped (slower at the default span)
 - [x] Thread pool and a thread-count setting; deterministic output whatever the count
 - [x] Banded multithreaded rasterisation (the display list replayed per band)
-- [ ] Threaded stats per group and per panel; parallel PNG compression
+- [x] Threaded stats per group and per panel; parallel PNG compression
 - [ ] Thread-safety audit (error state, font cache, chain sinks) and a stress test rendering plots from several threads (ThreadSanitizer in CI)
 - [ ] Per-render scratch arena for the build/draw pipeline: save/restore marks to bound peak memory, chunked buffers instead of realloc, plain malloc under sanitizers; plots, data frames and images keep malloc

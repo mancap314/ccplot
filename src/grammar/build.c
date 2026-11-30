@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "grammar/build.h"
+#include "runtime/thread.h"
 #include "grammar/expr.h"
 #include "geom/geom.h"
 
@@ -428,6 +429,22 @@ static int coord_trans_view(const cc_scale *s, const double lim[2], int expand, 
     return 0;
 }
 
+/* One layer's stat over the panels, panel q computed by job q. */
+typedef struct {
+    const cc_layer *l;
+    cc_stat_ctx ctx[CC_FACET_MAX_PANELS];
+    cc_ldata *in[CC_FACET_MAX_PANELS];
+    cc_ldata out[CC_FACET_MAX_PANELS];
+    int rc[CC_FACET_MAX_PANELS];
+    char err[CC_FACET_MAX_PANELS][300];
+} panel_job;
+
+static void panel_stat(void *c, int q)
+{
+    panel_job *j = c;
+    j->rc[q] = j->l->stat->compute(j->l, j->in[q], &j->out[q], &j->ctx[q], j->err[q], sizeof j->err[q]);
+}
+
 int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz)
 {
     return cc_build_pool(p, NULL, b, err, errsz);
@@ -564,31 +581,49 @@ int cc_build_pool(const cc_plot_impl *p, struct cc_pool *pool, cc_built *b, char
             for (int r = 0; z && r < d->n; r++)
                 if (isfinite(z[r])) zr[0] = fmin(zr[0], z[r]), zr[1] = fmax(zr[1], z[r]);
         }
+        /* the panels' stats: on the render's threads when there is enough
+         * data, each into its own result, taken in panel order */
+        panel_job *pjp = calloc(1, sizeof *pjp); /* (146 KB: not on the stack) */
+        if (!pjp) goto oom;
+        panel_job *const pj = pjp;
+        pj->l = l;
+        size_t rows = 0;
         for (int q = 0; q < b->npanels; q++) {
             cc_ldata *d = cc_built_ld(b, i, q);
+            rows += (size_t)d->n;
             const cc_scale *xs = &b->xs[b->xslot[q]], *ys = &b->ys[b->yslot[q]];
-            cc_stat_ctx ctx;
-            memset(&ctx, 0, sizeof ctx);
-            ctx.x_range[0] = xs->has_range ? xs->range[0] : 0;
-            ctx.x_range[1] = xs->has_range ? xs->range[1] : 1;
-            ctx.y_range[0] = ys->has_range ? ys->range[0] : 0;
-            ctx.y_range[1] = ys->has_range ? ys->range[1] : 1;
+            cc_stat_ctx *ctx = &pj->ctx[q];
+            ctx->x_range[0] = xs->has_range ? xs->range[0] : 0;
+            ctx->x_range[1] = xs->has_range ? xs->range[1] : 1;
+            ctx->y_range[0] = ys->has_range ? ys->range[0] : 0;
+            ctx->y_range[1] = ys->has_range ? ys->range[1] : 1;
             if (b->flipped[i]) { /* the geom's x is the plot's y */
-                double t0 = ctx.x_range[0], t1 = ctx.x_range[1];
-                ctx.x_range[0] = ctx.y_range[0], ctx.x_range[1] = ctx.y_range[1];
-                ctx.y_range[0] = t0, ctx.y_range[1] = t1;
+                double t0 = ctx->x_range[0], t1 = ctx->x_range[1];
+                ctx->x_range[0] = ctx->y_range[0], ctx->x_range[1] = ctx->y_range[1];
+                ctx->y_range[0] = t0, ctx->y_range[1] = t1;
             }
-            ctx.z_range[0] = zr[0];
-            ctx.z_range[1] = zr[1];
-            ctx.pool = pool;
-            cc_ldata out;
-            if (l->stat->compute(l, d, &out, &ctx, e, sizeof e)) {
-                snprintf(err, errsz, "layer %d (geom_%s): %s", i + 1, l->geom->name, e);
-                goto fail;
-            }
-            cc_ldata_free(d);
-            *d = out;
+            ctx->z_range[0] = zr[0];
+            ctx->z_range[1] = zr[1];
+            ctx->pool = pool;
+            pj->in[q] = d;
         }
+        cc_pool_run(b->npanels > 1 && rows >= 2000 ? pool : NULL, b->npanels, panel_stat, pj);
+        int failed = -1;
+        for (int q = 0; q < b->npanels && failed < 0; q++)
+            if (pj->rc[q]) failed = q;
+        if (failed >= 0) {
+            snprintf(err, errsz, "layer %d (geom_%s): %s", i + 1, l->geom->name, pj->err[failed]);
+            for (int q = 0; q < b->npanels; q++)
+                if (!pj->rc[q]) cc_ldata_free(&pj->out[q]);
+            free(pjp);
+            goto fail;
+        }
+        for (int q = 0; q < b->npanels; q++) {
+            cc_ldata *d = cc_built_ld(b, i, q);
+            cc_ldata_free(d);
+            *d = pj->out[q];
+        }
+        free(pjp);
         /* layer-wide second step (stat_density_2d's contours) */
         if (l->stat->finish) {
             cc_ldata *panels[CC_FACET_MAX_PANELS];

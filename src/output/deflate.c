@@ -9,6 +9,7 @@
  * SPDX-License-Identifier: MIT
  */
 #include "output/deflate.h"
+#include "runtime/thread.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -283,6 +284,8 @@ typedef struct {
     uint8_t dist_lo[512];            /* dist - 1 < 256: code; else (dist - 1) >> 7 */
     int32_t *head, *prev;
     int store_only; /* level 0 */
+    size_t start;   /* the first byte to compress (history before it) */
+    size_t total;   /* bytes in `in` (n is where this part ends) */
 } deflater;
 
 static inline int dist_code(const deflater *d, int dist)
@@ -529,7 +532,7 @@ static inline void emit(deflater *d, int len, int dist, size_t end)
 
 static void compress_greedy(deflater *d, const level_cfg *cfg)
 {
-    size_t n = d->n, i = 0;
+    size_t n = d->n, i = d->start;
     while (i < n) {
         int len = 0, dist = 0;
         if (i + MIN_MATCH <= n) {
@@ -554,7 +557,7 @@ static void compress_greedy(deflater *d, const level_cfg *cfg)
 
 static void compress_lazy(deflater *d, const level_cfg *cfg)
 {
-    size_t n = d->n, i = 0;
+    size_t n = d->n, i = d->start;
     int plen = 0, pdist = 0, pending = 0; /* a literal or match deferred at i - 1 */
     while (i < n) {
         int len = 0, dist = 0;
@@ -591,56 +594,125 @@ static void compress_lazy(deflater *d, const level_cfg *cfg)
     }
 }
 
-uint8_t *cc_zlib(const uint8_t *data, size_t n, int level, size_t *len)
+/*
+ * Deflate blocks for in[start, end) into w, at level 1..9; matches may reach
+ * back into the 32 KiB before start. With `last` the final block; otherwise
+ * the part ends with an empty stored block, on a byte boundary (as zlib's
+ * sync flush), so that the next part's bytes can follow.
+ */
+static void deflate_part(const uint8_t *in, size_t total, size_t start, size_t end, int level, int last, bitw *w)
+{
+    deflater d;
+    memset(&d, 0, sizeof d);
+    d.in = in, d.n = end, d.start = start, d.total = total;
+    d.block_start = start;
+    d.w = *w;
+    init_tables(&d);
+    d.syms = malloc(BLOCK_SYMS * sizeof *d.syms);
+    d.head = malloc(((size_t)1 << HBITS) * sizeof *d.head);
+    d.prev = malloc(WSIZE * sizeof *d.prev);
+    if (!d.syms || !d.head || !d.prev) d.w.oom = 1;
+    else {
+        for (size_t h = 0; h < ((size_t)1 << HBITS); h++) d.head[h] = -1;
+        for (size_t h = 0; h < WSIZE; h++) d.prev[h] = -1;
+        /* the history: the window before start, hashed */
+        for (size_t i = start > WSIZE ? start - WSIZE : 0; i < start; i++)
+            if (i + MIN_MATCH <= total) insert(&d, i);
+        const level_cfg *cfg = &LEVELS[level];
+        if (cfg->lazy) compress_lazy(&d, cfg);
+        else compress_greedy(&d, cfg);
+        flush_block(&d, end, last);
+        if (!last && reserve(&d.w, 16) == 0) {
+            put(&d.w, 0, 3); /* not final, stored */
+            align(&d.w);
+            uint8_t *q = d.w.buf + d.w.len;
+            q[0] = 0, q[1] = 0, q[2] = 0xFF, q[3] = 0xFF; /* length 0 */
+            d.w.len += 4;
+        }
+        if (last && reserve(&d.w, 16) == 0) align(&d.w); /* every bit in the buffer */
+    }
+    free(d.syms);
+    free(d.head);
+    free(d.prev);
+    *w = d.w;
+}
+
+typedef struct {
+    const uint8_t *in;
+    size_t n;
+    int level, nparts;
+    bitw *w; /* per part */
+} parts_job;
+
+static void run_part(void *c, int k)
+{
+    parts_job *j = c;
+    size_t s = (size_t)k * CC_DEFLATE_PART, e = s + CC_DEFLATE_PART < j->n ? s + CC_DEFLATE_PART : j->n;
+    deflate_part(j->in, j->n, s, e, j->level, k == j->nparts - 1, &j->w[k]);
+}
+
+uint8_t *cc_zlib_pool(const uint8_t *data, size_t n, int level, struct cc_pool *pool, size_t *len)
 {
     if (level < 0) level = CC_DEFLATE_DEFAULT;
     if (level > 9) level = 9;
     if (!data && n) return NULL;
-    deflater d;
-    memset(&d, 0, sizeof d);
-    d.in = data, d.n = n;
-    init_tables(&d);
-    if (reserve(&d.w, 64) < 0) return NULL;
+    bitw w;
+    memset(&w, 0, sizeof w);
+    if (reserve(&w, 64) < 0) return NULL;
     /* zlib header: deflate, 32 KiB window, check bits; level hint */
     int flevel = level == 0 || level == 1 ? 0 : level < 6 ? 1 : level == 6 ? 2 : 3;
     unsigned cmf = 0x78, flg = (unsigned)flevel << 6;
     flg += (31 - (cmf * 256 + flg) % 31) % 31;
-    d.w.buf[0] = (uint8_t)cmf, d.w.buf[1] = (uint8_t)flg;
-    d.w.len = 2;
-
+    w.buf[0] = (uint8_t)cmf, w.buf[1] = (uint8_t)flg;
+    w.len = 2;
+    int nparts = level == 0 || n <= CC_DEFLATE_PART ? 1 : (int)((n + CC_DEFLATE_PART - 1) / CC_DEFLATE_PART);
     if (level == 0) {
+        deflater d;
+        memset(&d, 0, sizeof d);
+        d.in = data, d.n = n, d.total = n;
+        d.w = w;
         d.store_only = 1;
         flush_block(&d, n, 1);
+        w = d.w;
+    } else if (nparts == 1) {
+        deflate_part(data, n, 0, n, level, 1, &w);
     } else {
-        d.syms = malloc(BLOCK_SYMS * sizeof *d.syms);
-        d.head = malloc(((size_t)1 << HBITS) * sizeof *d.head);
-        d.prev = malloc(WSIZE * sizeof *d.prev);
-        if (!d.syms || !d.head || !d.prev) d.w.oom = 1;
-        else {
-            for (size_t h = 0; h < ((size_t)1 << HBITS); h++) d.head[h] = -1;
-            for (size_t h = 0; h < WSIZE; h++) d.prev[h] = -1;
-            const level_cfg *cfg = &LEVELS[level];
-            if (cfg->lazy) compress_lazy(&d, cfg);
-            else compress_greedy(&d, cfg);
-            flush_block(&d, n, 1);
+        /* parts compressed side by side, joined in order */
+        bitw *pw = calloc((size_t)nparts, sizeof *pw);
+        if (!pw) {
+            free(w.buf);
+            return NULL;
         }
-        free(d.syms);
-        free(d.head);
-        free(d.prev);
+        parts_job j = { data, n, level, nparts, pw };
+        cc_pool_run(pool, nparts, run_part, &j);
+        size_t total = 0;
+        for (int k = 0; k < nparts; k++) {
+            w.oom |= pw[k].oom;
+            total += pw[k].len;
+        }
+        if (reserve(&w, total) == 0)
+            for (int k = 0; k < nparts; k++) {
+                memcpy(w.buf + w.len, pw[k].buf, pw[k].len);
+                w.len += pw[k].len;
+            }
+        for (int k = 0; k < nparts; k++) free(pw[k].buf);
+        free(pw);
     }
-    if (reserve(&d.w, 16) < 0) {
-        free(d.w.buf);
+    if (reserve(&w, 16) < 0) {
+        free(w.buf);
         return NULL;
     }
-    align(&d.w);
+    align(&w);
     uint32_t a = cc_adler32(1, data, n);
-    uint8_t *p = d.w.buf + d.w.len;
+    uint8_t *p = w.buf + w.len;
     p[0] = (uint8_t)(a >> 24), p[1] = (uint8_t)(a >> 16), p[2] = (uint8_t)(a >> 8), p[3] = (uint8_t)a;
-    d.w.len += 4;
-    if (d.w.oom) {
-        free(d.w.buf);
+    w.len += 4;
+    if (w.oom) {
+        free(w.buf);
         return NULL;
     }
-    *len = d.w.len;
-    return d.w.buf;
+    *len = w.len;
+    return w.buf;
 }
+
+uint8_t *cc_zlib(const uint8_t *data, size_t n, int level, size_t *len) { return cc_zlib_pool(data, n, level, NULL, len); }

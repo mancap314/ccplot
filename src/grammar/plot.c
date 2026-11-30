@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+#include "output/png.h"
 #include "grammar/plot.h"
 #include "draw/svg.h"
 #include "draw/pdf.h"
@@ -1522,7 +1523,7 @@ static int impl_ggsave_(CcGgsaveArgs a)
         } else if (!strcmp(dev, "png")) {
             CcImage *img = cc_plot_render(p->impl_, (int)pw, (int)ph, a.dpi, err, sizeof err);
             if (img) {
-                rc = cc_image_save_png_level(img, a.filename, a.dpi, a.compression);
+                rc = cc_image_save_png_threads(img, a.filename, a.dpi, a.compression, p->impl_->threads);
                 if (rc) snprintf(err, sizeof err, "cannot write \"%s\"", a.filename);
                 cc_image_free(img);
             }
@@ -1566,9 +1567,10 @@ static int impl_save_png(const char *path, int width, int height)
         cc_obj_consume(&p->obj);
         return -1;
     }
+    int threads = p->impl_->threads;                   /* (the plot may be gone below) */
     CcImage *img = impl_render_dpi(width, height, 96); /* consumes a one-shot plot */
     if (!img) return -1;
-    int rc = cc_image_save_png(img, path);
+    int rc = cc_image_save_png_threads(img, path, 0, -1, threads);
     cc_image_free(img);
     /* a write failure is reported but leaves a kept plot usable */
     if (rc) cc_error("Plot: save_png(): cannot write \"%s\"", path);

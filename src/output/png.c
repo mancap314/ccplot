@@ -7,6 +7,7 @@
 #include "ccplot.h"
 #include "output/png.h"
 #include "output/deflate.h"
+#include "runtime/thread.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -87,22 +88,25 @@ static uint8_t *chunk(uint8_t *p, const char *type, const uint8_t *data, size_t 
     return p + 12 + n;
 }
 
-uint8_t *cc_png_encode(const uint8_t *rgba, int w, int h, int stride, double dpi, int level, size_t *len)
+typedef struct {
+    const uint8_t *rgba;
+    int h, stride, level, rows; /* rows per job */
+    size_t rb;
+    const uint8_t *zero;
+    uint8_t *filt;
+} filter_job;
+
+/* Rows of one job: each row's filter depends on it and the row above. */
+static void filter_rows(void *c, int job)
 {
-    if (!rgba || w <= 0 || h <= 0 || stride < w * 4 || !len) return NULL;
-    const size_t rb = (size_t)w * 4;
-    uint8_t *filt = malloc((rb + 1) * (size_t)h);
-    uint8_t *zero = calloc(rb, 1);
-    if (!filt || !zero) {
-        free(filt);
-        free(zero);
-        return NULL;
-    }
-    for (int y = 0; y < h; y++) {
-        const uint8_t *cur = rgba + (size_t)y * stride, *prv = y ? cur - stride : zero;
-        uint8_t *out = filt + (size_t)y * (rb + 1);
+    const filter_job *j = c;
+    int y0 = job * j->rows, y1 = y0 + j->rows < j->h ? y0 + j->rows : j->h;
+    const size_t rb = j->rb;
+    for (int y = y0; y < y1; y++) {
+        const uint8_t *cur = j->rgba + (size_t)y * j->stride, *prv = y ? cur - j->stride : j->zero;
+        uint8_t *out = j->filt + (size_t)y * (rb + 1);
         int best = 0;
-        if (level == 0) {
+        if (j->level == 0) {
             best = 0;
         } else if (y > 0 && memcmp(cur, prv, rb) == 0) {
             best = -1; /* the row above again: Up filters it to zeros */
@@ -120,9 +124,31 @@ uint8_t *cc_png_encode(const uint8_t *rgba, int w, int h, int stride, double dpi
             filter_row(best, cur, prv, rb, out + 1);
         }
     }
+}
+
+uint8_t *cc_png_encode(const uint8_t *rgba, int w, int h, int stride, double dpi, int level, size_t *len)
+{
+    return cc_png_encode_pool(rgba, w, h, stride, dpi, level, NULL, len);
+}
+
+uint8_t *cc_png_encode_pool(const uint8_t *rgba, int w, int h, int stride, double dpi, int level,
+                            struct cc_pool *pool, size_t *len)
+{
+    if (!rgba || w <= 0 || h <= 0 || stride < w * 4 || !len) return NULL;
+    const size_t rb = (size_t)w * 4;
+    uint8_t *filt = malloc((rb + 1) * (size_t)h);
+    uint8_t *zero = calloc(rb, 1);
+    if (!filt || !zero) {
+        free(filt);
+        free(zero);
+        return NULL;
+    }
+    int jobs = (size_t)w * h >= 100000 ? cc_pool_threads(pool) * 4 : 1;
+    filter_job fj = { rgba, h, stride, level, (h + jobs - 1) / jobs, rb, zero, filt };
+    cc_pool_run(jobs > 1 ? pool : NULL, (h + fj.rows - 1) / fj.rows, filter_rows, &fj);
     free(zero);
     size_t zlen = 0;
-    uint8_t *z = cc_zlib(filt, (rb + 1) * (size_t)h, level, &zlen);
+    uint8_t *z = cc_zlib_pool(filt, (rb + 1) * (size_t)h, level, pool, &zlen);
     free(filt);
     if (!z) return NULL;
 
@@ -167,17 +193,25 @@ unsigned char *cc_zlib_compress(const unsigned char *data, int n, int *len)
     return z;
 }
 
-int cc_image_save_png_level(const CcImage *img, const char *path, double dpi, int level)
+int cc_image_save_png_threads(const CcImage *img, const char *path, double dpi, int level, int threads)
 {
     if (!img || !img->pixels || !path) return -1;
     size_t len = 0;
-    uint8_t *png = cc_png_encode(img->pixels, img->width, img->height, img->stride, dpi, level, &len);
+    cc_pool *pool = cc_pool_new(threads); /* threads start only for large images */
+    uint8_t *png = cc_png_encode_pool(img->pixels, img->width, img->height, img->stride, dpi, level, pool, &len);
+    cc_pool_free(pool);
     if (!png) return -1;
     FILE *f = fopen(path, "wb");
     int ok = f != NULL && fwrite(png, 1, len, f) == len;
     if (f && fclose(f)) ok = 0;
     free(png);
     return ok ? 0 : -1;
+}
+
+/* (the bytes do not depend on the threads: one per processor) */
+int cc_image_save_png_level(const CcImage *img, const char *path, double dpi, int level)
+{
+    return cc_image_save_png_threads(img, path, dpi, level, 0);
 }
 
 int cc_image_save_png(const CcImage *img, const char *path) { return cc_image_save_png_level(img, path, 0, -1); }

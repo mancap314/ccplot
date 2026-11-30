@@ -16,6 +16,17 @@
  * of memory. The output depends only on the input and the level. */
 uint8_t *cc_zlib(const uint8_t *data, size_t n, int level, size_t *len);
 
+/*
+ * The same with input over CC_DEFLATE_PART bytes cut into parts of that
+ * size, compressed on the threads of `pool` (or NULL) and joined. Each part
+ * may refer back into the 32 KiB before it, so little is lost. The output
+ * depends on the input and the level only, not on the threads; input of one
+ * part gives cc_zlib's bytes.
+ */
+#define CC_DEFLATE_PART ((size_t)1 << 20)
+struct cc_pool;
+uint8_t *cc_zlib_pool(const uint8_t *data, size_t n, int level, struct cc_pool *pool, size_t *len);
+
 /* CRC-32 (ISO 3309, as PNG uses) of n bytes, continuing from `crc` (0 to
  * start). */
 uint32_t cc_crc32(uint32_t crc, const uint8_t *data, size_t n);

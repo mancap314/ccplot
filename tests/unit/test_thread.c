@@ -72,15 +72,16 @@ static void test_pool_runs_every_job_once(void)
 /* 3000 points: enough work for density_2d to use the threads */
 static DataFrame *cloud(void)
 {
-    double x[3000], y[3000]; /* the data frame copies them */
+    double x[3000], y[3000], g[3000]; /* the data frame copies them */
     unsigned s = 7;
     for (int i = 0; i < 3000; i++) {
         s = s * 1103515245u + 12345u;
         x[i] = (s >> 8) / 16777216.0;
         s = s * 1103515245u + 12345u;
         y[i] = x[i] * x[i] + 0.3 * ((s >> 8) / 16777216.0);
+        g[i] = i % 3;
     }
-    return df_new()->col_d("x", x, 3000)->col_d("y", y, 3000)->$$;
+    return df_new()->col_d("x", x, 3000)->col_d("y", y, 3000)->col_d("g", g, 3000)->$$;
 }
 
 static Plot *plot_case(int k, int threads, DataFrame *df)
@@ -98,6 +99,12 @@ static Plot *plot_case(int k, int threads, DataFrame *df)
             ->labs(.title = "Weight and fuel use")->threads(threads)->$$;
     case 3: /* polar coordinates and bars */
         return ccplot(mpg, aes("class", .fill = "drv"))->geom_bar()->coord_polar()->threads(threads)->$$;
+    case 5: /* stats per group on the threads: 4 groups of 3000 rows */
+        return ccplot(df, aes("x", "y", .colour = "factor(round(x * 3))"))->geom_smooth(.method = "loess")
+            ->geom_density_2d(.n = 30)->threads(threads)->$$;
+    case 6: /* stats per panel on the threads: 3 panels */
+        return ccplot(df, aes("x", "y", .colour = "factor(round(x * 3))"))->geom_smooth(.method = "loess")
+            ->geom_density_2d(.n = 30)->facet_wrap("~ g")->threads(threads)->$$;
     default: { /* a raster: a 40 x 30 grid */
         double gx[1200], gy[1200], gz[1200];
         for (int i = 0; i < 1200; i++) gx[i] = i % 40, gy[i] = i / 40, gz[i] = (i % 40) * (i / 40) % 17;
@@ -116,7 +123,7 @@ static void test_same_pixels_whatever_the_threads(void)
     DataFrame *df = cloud();
     REQUIRE(df != NULL);
     int compared = 0;
-    for (int k = 0; k < 5; k++)
+    for (int k = 0; k < 7; k++)
         for (int z = 0; z < 2; z++) {
             int w = sizes[z][0], h = sizes[z][1];
             Plot *p1 = plot_case(k, 1, df);

@@ -217,7 +217,7 @@ static void write_fill(writer *w, const cc_dlist *pdl, const cc_dl_op *op)
 
 static void write_stroke(writer *w, const cc_dlist *pdl, const cc_dl_op *op)
 {
-    const cc_stroke_style *st = &op->stroke;
+    const cc_stroke_style *st = op->stroke;
     double s = cc_affine_scale_factor(w->st[w->depth].m);
     if (op->col.a <= 0 || !(st->width * s > 0)) return;
     use_clip(w);
@@ -412,8 +412,10 @@ char *cc_svg_write(const cc_dlist *dl, cc_fontset *fs, const cc_svg_opts *o, siz
         putf(b, " width=\"%dpx\" height=\"%dpx\"", dl->width, dl->height);
     }
     putf(b, " viewBox=\"0 0 %d %d\">\n", dl->width, dl->height);
+    cc_dlist pts; /* scratch: a point's symbol as paths */
+    cc_dlist_init(&pts, dl->width, dl->height);
     for (int i = 0; i < dl->nops; i++) {
-        const cc_dl_op *op = &dl->ops[i];
+        const cc_dl_op *op = cc_dl_at(dl, i);
         gstate *g = &w.st[w.depth];
         switch (op->kind) {
         case CC_DL_CLEAR:
@@ -452,18 +454,18 @@ char *cc_svg_write(const cc_dlist *dl, cc_fontset *fs, const cc_svg_opts *o, siz
         case CC_DL_TEXT: write_text(&w, op); break;
         case CC_DL_RASTER: write_raster(&w, op); break;
         case CC_DL_POINT: { /* the symbol's paths, drawn in the current state */
-            cc_dlist pts;
-            cc_dlist_init(&pts, dl->width, dl->height);
+            cc_dlist_reset(&pts); /* one scratch list for every point */
             cc_dl_point_expand(op, &pts);
             for (int k = 0; k < pts.nops; k++) {
-                if (pts.ops[k].kind == CC_DL_FILL) write_fill(&w, &pts, &pts.ops[k]);
-                else if (pts.ops[k].kind == CC_DL_STROKE) write_stroke(&w, &pts, &pts.ops[k]);
+                const cc_dl_op *q = cc_dl_at(&pts, k);
+                if (q->kind == CC_DL_FILL) write_fill(&w, &pts, q);
+                else if (q->kind == CC_DL_STROKE) write_stroke(&w, &pts, q);
             }
-            cc_dlist_free(&pts);
             break;
         }
         }
     }
+    cc_dlist_free(&pts);
     if (w.group_open) put(b, "</g>\n");
     put(b, "</svg>\n");
     if (b->oom) {

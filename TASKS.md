@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 155 / 156 tasks done. Current phase: Phase 11 (Phases 0–10 complete; v0.1.0 MVP tagged).
+**Status:** 156 / 156 tasks done. Current phase: Phase 11 (Phases 0–10 complete; v0.1.0 MVP tagged).
 
 ---
 
@@ -186,4 +186,4 @@ Baseline: [tools/bench_baseline.txt](tools/bench_baseline.txt). Every optimisati
 - [x] Banded multithreaded rasterisation (the display list replayed per band)
 - [x] Threaded stats per group and per panel; parallel PNG compression
 - [x] Thread-safety audit (error state, font cache, chain sinks) and a stress test rendering plots from several threads (ThreadSanitizer in CI)
-- [ ] Per-render scratch arena for the build/draw pipeline: save/restore marks to bound peak memory, chunked buffers instead of realloc, plain malloc under sanitizers; plots, data frames and images keep malloc
+- [x] Per-render scratch arena for the build/draw pipeline: save/restore marks to bound peak memory, chunked buffers instead of realloc, plain malloc under sanitizers; plots, data frames and images keep malloc

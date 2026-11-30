@@ -35,6 +35,7 @@ typedef struct CcCanvas {
     cc_polyset scratch_poly;
     cc_polyset scratch_poly2;
     cc_mask scratch_mask;
+    CcPath scratch_path; /* text: a string's glyphs */
     /* recording canvas: drawing calls are appended to this display list
      * (draw/dlist.h) instead of drawn; px is NULL */
     struct cc_dlist *rec;

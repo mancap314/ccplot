@@ -12,3 +12,18 @@ mpg facet_wrap(~class) + loess 1200x900             26.01 ms
 100k points density, 4 groups                       42.23 ms
 100k points bin_2d                                  17.42 ms
 100k points density_2d                            2059.38 ms
+
+# After Phase 11, 2026-11-30, same machine (2 cores, 4 threads; render threads: one per processor)
+ccplot 0.1.0 benchmark (mean per run)
+mpg scatter 800x600: build + render                  5.33 ms
+mpg scatter 2400x1800: build + render               29.26 ms
+save PNG 800x600                                     7.41 ms
+save PNG 2400x1800                                  18.27 ms
+economics line 800x600                               4.60 ms
+mpg facet_wrap(~class) + loess 1200x900             10.41 ms
+100k points scatter 800x600                         67.56 ms
+100k points histogram                                8.05 ms
+100k points density, 4 groups                       19.69 ms
+100k points bin_2d                                  11.31 ms
+100k points density_2d                             174.36 ms
+10k text labels 800x600                             68.09 ms

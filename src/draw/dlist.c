@@ -12,44 +12,64 @@ void cc_dlist_init(cc_dlist *dl, int width, int height)
     memset(dl, 0, sizeof *dl);
     dl->width = width;
     dl->height = height;
+    cc_arena_init(&dl->arena, (size_t)256 << 10);
 }
 
 void cc_dlist_free(cc_dlist *dl)
 {
-    free(dl->ops);
-    free(dl->verbs);
-    free(dl->pts);
-    free(dl->strs);
-    free(dl->nums);
+    cc_arena_free(&dl->arena);
+    free(dl->chunks);
     memset(dl, 0, sizeof *dl);
 }
 
-/* Room for `more` items in an arena of `size`-byte elements. */
-static int grow(void **buf, int *cap, int used, int more, size_t size)
+void cc_dlist_reset(cc_dlist *dl)
 {
-    if (used + more <= *cap) return 0;
-    int ncap = *cap ? *cap : 64;
-    while (ncap < used + more) {
-        if (ncap > (1 << 29)) return -1;
-        ncap *= 2;
-    }
-    void *nb = realloc(*buf, (size_t)ncap * size);
-    if (!nb) return -1;
-    *buf = nb;
-    *cap = ncap;
-    return 0;
+    cc_arena_reset(&dl->arena);
+    dl->nchunks = 0;
+    dl->nops = 0;
+    dl->oom = 0;
 }
 
 static cc_dl_op *push(cc_dlist *dl, cc_dl_kind kind)
 {
-    if (dl->oom || grow((void **)&dl->ops, &dl->ops_cap, dl->nops, 1, sizeof *dl->ops)) {
-        dl->oom = 1;
-        return NULL;
+    if (dl->oom) return NULL;
+    int k = dl->nops / CC_DL_CHUNK;
+    if (k == dl->nchunks) { /* a new chunk */
+        if (dl->nchunks == dl->chunks_cap) {
+            int cap = dl->chunks_cap ? dl->chunks_cap * 2 : 16;
+            cc_dl_op **nc = realloc(dl->chunks, (size_t)cap * sizeof *nc);
+            if (!nc) {
+                dl->oom = 1;
+                return NULL;
+            }
+            dl->chunks = nc;
+            dl->chunks_cap = cap;
+        }
+        cc_dl_op *c = cc_arena_alloc(&dl->arena, CC_DL_CHUNK * sizeof *c);
+        if (!c) {
+            dl->oom = 1;
+            return NULL;
+        }
+        dl->chunks[dl->nchunks++] = c;
     }
-    cc_dl_op *op = &dl->ops[dl->nops++];
+    cc_dl_op *op = &dl->chunks[k][dl->nops % CC_DL_CHUNK];
+    dl->nops++;
     memset(op, 0, sizeof *op);
     op->kind = kind;
     return op;
+}
+
+/* Copies n bytes into the arena; NULL (the op dropped) when out of memory. */
+static void *keep(cc_dlist *dl, const void *src, size_t n)
+{
+    void *p = cc_arena_alloc(&dl->arena, n);
+    if (!p) {
+        dl->oom = 1;
+        dl->nops--; /* the op just pushed */
+        return NULL;
+    }
+    if (n) memcpy(p, src, n);
+    return p;
 }
 
 void cc_dl_clear(cc_dlist *dl, cc_rgba c)
@@ -73,21 +93,15 @@ void cc_dl_clip(cc_dlist *dl, double x0, double y0, double x1, double y1)
     if (op) op->r[0] = x0, op->r[1] = y0, op->r[2] = x1, op->r[3] = y1;
 }
 
-/* Copies the path into the arenas. */
+/* Copies the path into the arena. */
 static int add_path(cc_dlist *dl, cc_dl_op *op, const CcPath *p)
 {
-    if (grow((void **)&dl->verbs, &dl->verbs_cap, dl->nverbs, p->nverbs, 1) ||
-        grow((void **)&dl->pts, &dl->pts_cap, dl->npts, p->npts, sizeof *dl->pts)) {
-        dl->oom = 1;
-        dl->nops--; /* drop the op */
-        return -1;
-    }
-    op->v0 = dl->nverbs, op->nv = p->nverbs;
-    op->p0 = dl->npts, op->np = p->npts;
-    if (p->nverbs) memcpy(dl->verbs + dl->nverbs, p->verbs, (size_t)p->nverbs);
-    if (p->npts) memcpy(dl->pts + dl->npts, p->pts, (size_t)p->npts * sizeof *dl->pts);
-    dl->nverbs += p->nverbs;
-    dl->npts += p->npts;
+    unsigned char *v = keep(dl, p->verbs, (size_t)p->nverbs);
+    if (!v) return -1;
+    cc_pt *q = keep(dl, p->pts, (size_t)p->npts * sizeof *q);
+    if (!q) return -1;
+    op->verbs = v, op->nv = p->nverbs;
+    op->pts = q, op->np = p->npts;
     return 0;
 }
 
@@ -106,8 +120,8 @@ void cc_dl_stroke(cc_dlist *dl, const CcPath *p, const cc_stroke_style *st, cc_r
     if (!p || p->nverbs == 0) return;
     cc_dl_op *op = push(dl, CC_DL_STROKE);
     if (!op) return;
-    op->stroke = *st;
     op->col = c;
+    if (!(op->stroke = keep(dl, st, sizeof *st))) return;
     add_path(dl, op, p);
 }
 
@@ -115,23 +129,8 @@ void cc_dl_text(cc_dlist *dl, cc_font_face face, double size, double lineheight,
                 double y, double hjust, double vjust, double angle, cc_rgba col)
 {
     if (!utf8) return;
-    size_t len = strlen(utf8) + 1;
-    if (dl->nstrs + len > dl->strs_cap) {
-        size_t ncap = dl->strs_cap ? dl->strs_cap : 1024;
-        while (ncap < dl->nstrs + len) ncap *= 2;
-        char *ns = realloc(dl->strs, ncap);
-        if (!ns) {
-            dl->oom = 1;
-            return;
-        }
-        dl->strs = ns;
-        dl->strs_cap = ncap;
-    }
     cc_dl_op *op = push(dl, CC_DL_TEXT);
-    if (!op) return;
-    memcpy(dl->strs + dl->nstrs, utf8, len);
-    op->str = dl->nstrs;
-    dl->nstrs += len;
+    if (!op || !(op->str = keep(dl, utf8, strlen(utf8) + 1))) return;
     op->face = face;
     op->size = size, op->lineheight = lineheight;
     op->x = x, op->y = y, op->hjust = hjust, op->vjust = vjust, op->angle = angle;
@@ -142,21 +141,15 @@ void cc_dl_raster(cc_dlist *dl, int nx, int ny, const double *xs, const double *
 {
     if (nx <= 0 || ny <= 0) return;
     size_t need = 2 * (size_t)nx + 2 * (size_t)ny + 4 * (size_t)nx * ny;
-    if (dl->nnums + need > dl->nums_cap) {
-        size_t ncap = dl->nums_cap ? dl->nums_cap : 1024;
-        while (ncap < dl->nnums + need) ncap *= 2;
-        double *nn = realloc(dl->nums, ncap * sizeof *nn);
-        if (!nn) {
-            dl->oom = 1;
-            return;
-        }
-        dl->nums = nn;
-        dl->nums_cap = ncap;
-    }
     cc_dl_op *op = push(dl, CC_DL_RASTER);
     if (!op) return;
-    op->nx = nx, op->ny = ny, op->d0 = dl->nnums;
-    double *d = dl->nums + dl->nnums;
+    double *d = cc_arena_alloc(&dl->arena, need * sizeof *d);
+    if (!d) {
+        dl->oom = 1;
+        dl->nops--;
+        return;
+    }
+    op->nx = nx, op->ny = ny, op->nums = d;
     memcpy(d, xs, 2 * (size_t)nx * sizeof *d);
     memcpy(d + 2 * nx, ys, 2 * (size_t)ny * sizeof *d);
     double *col = d + 2 * nx + 2 * ny;
@@ -164,12 +157,12 @@ void cc_dl_raster(cc_dlist *dl, int nx, int ny, const double *xs, const double *
         col[4 * i] = cells[i].r, col[4 * i + 1] = cells[i].g;
         col[4 * i + 2] = cells[i].b, col[4 * i + 3] = cells[i].a;
     }
-    dl->nnums += need;
 }
 
 cc_rgba cc_dl_raster_cell(const cc_dlist *dl, const cc_dl_op *op, int r, int c)
 {
-    const double *v = dl->nums + op->d0 + 2 * (size_t)op->nx + 2 * (size_t)op->ny + 4 * ((size_t)r * op->nx + c);
+    (void)dl;
+    const double *v = op->nums + 2 * (size_t)op->nx + 2 * (size_t)op->ny + 4 * ((size_t)r * op->nx + c);
     cc_rgba col = { (float)v[0], (float)v[1], (float)v[2], (float)v[3] };
     return col;
 }
@@ -178,10 +171,10 @@ void cc_dl_point(cc_dlist *dl, int pch, double x, double y, double size, double 
 {
     cc_dl_op *op = push(dl, CC_DL_POINT);
     if (!op) return;
-    op->nx = pch;
+    op->pch = pch;
     op->x = x, op->y = y, op->size = size, op->angle = lwd;
     op->col = col;
-    op->m.a = fill.r, op->m.b = fill.g, op->m.c = fill.b, op->m.d = fill.a;
+    op->fill = fill;
 }
 
 void cc_dl_point_expand(const cc_dl_op *op, cc_dlist *out)
@@ -192,7 +185,7 @@ void cc_dl_point_expand(const cc_dl_op *op, cc_dlist *out)
         return;
     }
     cv->expand_points = 1;
-    cc_canvas_point(cv, op->nx, op->x, op->y, op->size, op->angle, op->col, cc_dl_point_fill(op));
+    cc_canvas_point(cv, op->pch, op->x, op->y, op->size, op->angle, op->col, cc_dl_point_fill(op));
     cc_canvas_free(cv);
 }
 
@@ -200,9 +193,10 @@ CcPath cc_dl_path(const cc_dlist *dl, const cc_dl_op *op)
 {
     CcPath p;
     memset(&p, 0, sizeof p);
-    p.verbs = dl->verbs + op->v0;
+    (void)dl;
+    p.verbs = (unsigned char *)op->verbs;
     p.nverbs = p.verbs_cap = op->nv;
-    p.pts = dl->pts + op->p0;
+    p.pts = (cc_pt *)op->pts;
     p.npts = p.pts_cap = op->np;
     return p;
 }
@@ -210,7 +204,7 @@ CcPath cc_dl_path(const cc_dlist *dl, const cc_dl_op *op)
 void cc_dlist_replay(const cc_dlist *dl, CcCanvas *cv, cc_fontset *fs)
 {
     for (int i = 0; i < dl->nops; i++) {
-        const cc_dl_op *op = &dl->ops[i];
+        const cc_dl_op *op = cc_dl_at(dl, i);
         switch (op->kind) {
         case CC_DL_CLEAR: cc_canvas_clear(cv, op->col); break;
         case CC_DL_SAVE: cc_canvas_save(cv); break;
@@ -224,7 +218,7 @@ void cc_dlist_replay(const cc_dlist *dl, CcCanvas *cv, cc_fontset *fs)
         }
         case CC_DL_STROKE: {
             CcPath p = cc_dl_path(dl, op);
-            cc_canvas_stroke_path(cv, &p, &op->stroke, op->col);
+            cc_canvas_stroke_path(cv, &p, op->stroke, op->col);
             break;
         }
         case CC_DL_TEXT:
@@ -232,7 +226,7 @@ void cc_dlist_replay(const cc_dlist *dl, CcCanvas *cv, cc_fontset *fs)
                            op->vjust, op->angle, op->col);
             break;
         case CC_DL_POINT:
-            cc_canvas_point(cv, op->nx, op->x, op->y, op->size, op->angle, op->col, cc_dl_point_fill(op));
+            cc_canvas_point(cv, op->pch, op->x, op->y, op->size, op->angle, op->col, cc_dl_point_fill(op));
             break;
         case CC_DL_RASTER: {
             size_t n = (size_t)op->nx * op->ny;
@@ -287,21 +281,21 @@ void cc_dlist_replay_pool(const cc_dlist *dl, CcCanvas *cv, cc_fontset *fs, stru
      * (built on the full canvas, which makes the same choices) */
     int points = 0;
     for (int i = 0; i < dl->nops; i++) {
-        if (dl->ops[i].kind == CC_DL_TEXT) cc_fontset_preload(fs, dl->ops[i].face, cc_dl_str(dl, &dl->ops[i]));
-        points |= dl->ops[i].kind == CC_DL_POINT;
+        if (cc_dl_at(dl, i)->kind == CC_DL_TEXT) cc_fontset_preload(fs, cc_dl_at(dl, i)->face, cc_dl_str(dl, cc_dl_at(dl, i)));
+        points |= cc_dl_at(dl, i)->kind == CC_DL_POINT;
     }
     if (points) {
         int depth = cv->depth;
         cv->sprite_mode = 1;
         for (int i = 0; i < dl->nops; i++) {
-            const cc_dl_op *op = &dl->ops[i];
+            const cc_dl_op *op = cc_dl_at(dl, i);
             switch (op->kind) {
             case CC_DL_SAVE: cc_canvas_save(cv); break;
             case CC_DL_RESTORE: cc_canvas_restore(cv); break;
             case CC_DL_TRANSFORM: cc_canvas_transform(cv, op->m); break;
             case CC_DL_CLIP: cc_canvas_clip_rect(cv, op->r[0], op->r[1], op->r[2], op->r[3]); break;
             case CC_DL_POINT:
-                cc_canvas_point(cv, op->nx, op->x, op->y, op->size, op->angle, op->col, cc_dl_point_fill(op));
+                cc_canvas_point(cv, op->pch, op->x, op->y, op->size, op->angle, op->col, cc_dl_point_fill(op));
                 break;
             default: break;
             }

@@ -29,6 +29,7 @@ CcCanvas *cc_canvas_new(int width, int height)
     cc_polyset_init(&cv->scratch_poly);
     cc_polyset_init(&cv->scratch_poly2);
     cc_mask_init(&cv->scratch_mask);
+    cc_path_init(&cv->scratch_path);
     cv->rec = NULL;
     cv->expand_points = 0;
     cv->sprites = NULL;
@@ -53,6 +54,7 @@ CcCanvas *cc_canvas_new_band(const CcCanvas *full, int y0, int y1)
     cc_polyset_init(&cv->scratch_poly);
     cc_polyset_init(&cv->scratch_poly2);
     cc_mask_init(&cv->scratch_mask);
+    cc_path_init(&cv->scratch_path);
     cv->exact_points = full->exact_points;
     cv->band_y0 = y0 < 0 ? 0 : y0;
     cv->band_y1 = y1 > full->height ? full->height : y1;
@@ -82,6 +84,7 @@ CcCanvas *cc_canvas_new_recorder(struct cc_dlist *dl)
     cc_polyset_init(&cv->scratch_poly);
     cc_polyset_init(&cv->scratch_poly2);
     cc_mask_init(&cv->scratch_mask);
+    cc_path_init(&cv->scratch_path);
     cv->rec = dl;
     cv->band_y0 = 0, cv->band_y1 = dl->height;
     return cv;
@@ -94,6 +97,7 @@ void cc_canvas_free(CcCanvas *cv)
     cc_polyset_free(&cv->scratch_poly);
     cc_polyset_free(&cv->scratch_poly2);
     cc_mask_free(&cv->scratch_mask);
+    cc_path_free(&cv->scratch_path);
     if (cv->owns_px) free(cv->px);
     free(cv);
 }

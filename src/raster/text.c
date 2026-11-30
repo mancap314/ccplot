@@ -370,9 +370,10 @@ void cc_canvas_text(CcCanvas *cv, cc_fontset *fs, cc_font_face face, double size
         if (misses) return;
     }
 
-    /* Text-local coordinates: last baseline at y = 0, block from x = 0. */
-    CcPath p;
-    cc_path_init(&p);
+    /* Text-local coordinates: last baseline at y = 0, block from x = 0
+     * (the canvas's scratch path: its memory is reused) */
+    CcPath *p = &cv->scratch_path;
+    cc_path_reset(p);
     const char *s = utf8;
     for (int line = 0; line < m.nlines; line++) {
         double lw = cc_text_width(fs, face, size, s);
@@ -380,7 +381,7 @@ void cc_canvas_text(CcCanvas *cv, cc_fontset *fs, cc_font_face face, double size
         /* each line justified within the block width, as grid does */
         double ox = hjust * (m.width - lw);
         const char *end;
-        line_path(f, size, s, &end, ox, oy, &p);
+        line_path(f, size, s, &end, ox, oy, p);
         s = *end == '\n' ? end + 1 : end;
     }
 
@@ -390,9 +391,8 @@ void cc_canvas_text(CcCanvas *cv, cc_fontset *fs, cc_font_face face, double size
     cc_canvas_translate(cv, x, y);
     if (angle != 0) cc_canvas_rotate_deg(cv, angle);
     cc_canvas_translate(cv, -hjust * m.width, vjust * box);
-    cc_canvas_fill_path(cv, &p, CC_FILL_NONZERO, col);
+    cc_canvas_fill_path(cv, p, CC_FILL_NONZERO, col);
     cc_canvas_restore(cv);
-    cc_path_free(&p);
 }
 
 double cc_text_m_ascent(cc_fontset *fs, cc_font_face face, double size)

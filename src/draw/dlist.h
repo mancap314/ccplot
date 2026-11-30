@@ -19,6 +19,7 @@
 #include "raster/canvas.h"
 #include "raster/stroke.h"
 #include "raster/text.h"
+#include "runtime/arena.h"
 
 typedef enum {
     CC_DL_CLEAR,     /* col: every pixel, ignoring clip and transform */
@@ -30,41 +31,61 @@ typedef enum {
     CC_DL_STROKE,    /* path, stroke, col */
     CC_DL_TEXT,      /* text: str, face, size, lineheight, x, y, hjust, vjust, angle, col */
     CC_DL_RASTER,    /* cells: nx x ny colours, column and row edges (cc_canvas_raster) */
-    CC_DL_POINT      /* a plotting symbol: pch (nx), x, y, size, lwd (angle), col, fill (m.a..d) */
+    CC_DL_POINT      /* a plotting symbol: pch, x, y, size, lwd (angle), col, fill */
 } cc_dl_kind;
 
+/* An operation: its kind and colour, and the fields of its kind. Paths,
+ * strings, stroke styles and raster cells live in the list's arena. */
 typedef struct {
     cc_dl_kind kind;
     cc_rgba col;
-    cc_affine m;
-    double r[4];
-    int v0, nv, p0, np;  /* path: verbs [v0, v0 + nv) and points [p0, p0 + np) */
-    cc_fill_rule rule;
-    cc_stroke_style stroke;
-    size_t str;          /* offset of the text in the string arena */
-    cc_font_face face;
-    double size, lineheight, x, y, hjust, vjust, angle;
-    int nx, ny;          /* raster: grid size; edges and colours at nums[d0] */
-    size_t d0;
+    union {
+        cc_affine m;  /* TRANSFORM */
+        double r[4];  /* CLIP */
+        struct {      /* FILL, STROKE */
+            const unsigned char *verbs;
+            const cc_pt *pts;
+            int nv, np;
+            cc_fill_rule rule;
+            const cc_stroke_style *stroke;
+        };
+        struct {      /* TEXT; POINT uses x, y, size, angle (lwd), pch and fill */
+            const char *str;
+            cc_font_face face;
+            int pch;
+            double size, lineheight, x, y, hjust, vjust, angle;
+            cc_rgba fill;
+        };
+        struct {      /* RASTER: column edges (2 nx), row edges (2 ny), colours (4 per cell) */
+            int nx, ny;
+            const double *nums;
+        };
+    };
 } cc_dl_op;
+
+/* Ops are kept in chunks of CC_DL_CHUNK (taken from the arena, never moved). */
+#define CC_DL_CHUNK 1024
 
 typedef struct cc_dlist {
     int width, height;   /* device size in pixels */
-    cc_dl_op *ops;
-    int nops, ops_cap;
-    unsigned char *verbs;
-    int nverbs, verbs_cap;
-    cc_pt *pts;
-    int npts, pts_cap;
-    char *strs;
-    size_t nstrs, strs_cap;
-    double *nums;        /* raster edges (2 nx + 2 ny) then colours (4 per cell) */
-    size_t nnums, nums_cap;
+    cc_arena arena;      /* everything below */
+    cc_dl_op **chunks;   /* the table of chunks (the only realloc) */
+    int nchunks, chunks_cap;
+    int nops;
     int oom;             /* an allocation failed: the list is incomplete */
 } cc_dlist;
 
 void cc_dlist_init(cc_dlist *dl, int width, int height);
 void cc_dlist_free(cc_dlist *dl);
+
+/* Empties the list for reuse, keeping its first chunk of memory. */
+void cc_dlist_reset(cc_dlist *dl);
+
+/* Op i (0 <= i < nops). */
+static inline const cc_dl_op *cc_dl_at(const cc_dlist *dl, int i)
+{
+    return &dl->chunks[i / CC_DL_CHUNK][i % CC_DL_CHUNK];
+}
 
 /* Recording (used by the recording canvas). */
 void cc_dl_clear(cc_dlist *dl, cc_rgba c);
@@ -82,19 +103,20 @@ void cc_dl_point(cc_dlist *dl, int pch, double x, double y, double size, double 
 
 /* A point op's fields, and its symbol as fill / stroke ops recorded into
  * `out` (for backends that draw paths). */
-static inline cc_rgba cc_dl_point_fill(const cc_dl_op *op)
-{
-    cc_rgba c = { (float)op->m.a, (float)op->m.b, (float)op->m.c, (float)op->m.d };
-    return c;
-}
+static inline cc_rgba cc_dl_point_fill(const cc_dl_op *op) { return op->fill; }
 void cc_dl_point_expand(const cc_dl_op *op, cc_dlist *out);
 
 /* A raster op's column edges (2 nx), row edges (2 ny) and colour of cell
  * (r, c). */
-static inline const double *cc_dl_raster_xs(const cc_dlist *dl, const cc_dl_op *op) { return dl->nums + op->d0; }
+static inline const double *cc_dl_raster_xs(const cc_dlist *dl, const cc_dl_op *op)
+{
+    (void)dl;
+    return op->nums;
+}
 static inline const double *cc_dl_raster_ys(const cc_dlist *dl, const cc_dl_op *op)
 {
-    return dl->nums + op->d0 + 2 * (size_t)op->nx;
+    (void)dl;
+    return op->nums + 2 * (size_t)op->nx;
 }
 cc_rgba cc_dl_raster_cell(const cc_dlist *dl, const cc_dl_op *op, int r, int c);
 
@@ -102,7 +124,11 @@ cc_rgba cc_dl_raster_cell(const cc_dlist *dl, const cc_dl_op *op, int r, int c);
 CcPath cc_dl_path(const cc_dlist *dl, const cc_dl_op *op);
 
 /* The text of a CC_DL_TEXT op. */
-static inline const char *cc_dl_str(const cc_dlist *dl, const cc_dl_op *op) { return dl->strs + op->str; }
+static inline const char *cc_dl_str(const cc_dlist *dl, const cc_dl_op *op)
+{
+    (void)dl;
+    return op->str;
+}
 
 /* Replays the list onto a raster canvas (text needs the font set). */
 /*

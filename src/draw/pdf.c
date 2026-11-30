@@ -165,7 +165,7 @@ static void write_fill(writer *w, const cc_dlist *pdl, const cc_dl_op *op)
 
 static void write_stroke(writer *w, const cc_dlist *pdl, const cc_dl_op *op)
 {
-    const cc_stroke_style *st = &op->stroke;
+    const cc_stroke_style *st = op->stroke;
     double s = cc_affine_scale_factor(w->m[w->depth]);
     if (op->col.a <= 0 || !(st->width * s > 0)) return;
     bbuf *b = &w->content;
@@ -479,7 +479,7 @@ static int write_image(doc *d, writer *w, const cc_dl_op *op)
 static int collect_glyphs(writer *w)
 {
     for (int i = 0; i < w->dl->nops; i++) {
-        const cc_dl_op *op = &w->dl->ops[i];
+        const cc_dl_op *op = cc_dl_at(w->dl, i);
         if (op->kind != CC_DL_TEXT) continue;
         int fi = (int)op->face - 1;
         if (fi < 0 || fi >= NFACES) fi = 0;
@@ -535,8 +535,10 @@ unsigned char *cc_pdf_write(const cc_dlist *dl, cc_fontset *fs, const cc_pdf_opt
     put(b, "0 ");
     num(b, w->page_h);
     put(b, "cm\n");
+    cc_dlist pts; /* scratch: a point's symbol as paths */
+    cc_dlist_init(&pts, dl->width, dl->height);
     for (int i = 0; i < dl->nops; i++) {
-        const cc_dl_op *op = &dl->ops[i];
+        const cc_dl_op *op = cc_dl_at(dl, i);
         switch (op->kind) {
         case CC_DL_CLEAR:
             set_colour(w, op->col, "rg");
@@ -576,18 +578,18 @@ unsigned char *cc_pdf_write(const cc_dlist *dl, cc_fontset *fs, const cc_pdf_opt
         case CC_DL_TEXT: write_text(w, op); break;
         case CC_DL_RASTER: write_raster(w, op); break;
         case CC_DL_POINT: { /* the symbol's paths, drawn in the current state */
-            cc_dlist pts;
-            cc_dlist_init(&pts, dl->width, dl->height);
+            cc_dlist_reset(&pts); /* one scratch list for every point */
             cc_dl_point_expand(op, &pts);
             for (int k = 0; k < pts.nops; k++) {
-                if (pts.ops[k].kind == CC_DL_FILL) write_fill(w, &pts, &pts.ops[k]);
-                else if (pts.ops[k].kind == CC_DL_STROKE) write_stroke(w, &pts, &pts.ops[k]);
+                const cc_dl_op *q = cc_dl_at(&pts, k);
+                if (q->kind == CC_DL_FILL) write_fill(w, &pts, q);
+                else if (q->kind == CC_DL_STROKE) write_stroke(w, &pts, q);
             }
-            cc_dlist_free(&pts);
             break;
         }
         }
     }
+    cc_dlist_free(&pts);
     while (w->depth > 0) { /* unbalanced lists still give a valid stream */
         put(b, "Q\n");
         w->depth--;

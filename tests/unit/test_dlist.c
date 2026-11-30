@@ -4,6 +4,7 @@
 #include "test.h"
 
 #include <math.h>
+#include <stdint.h>
 #include <string.h>
 
 /* The same drawing, made of every recorded kind of call. */
@@ -48,7 +49,7 @@ static void test_replay_is_identical(void)
 
     /* the calls kept their kinds: text and the point whole */
     int kinds[16] = { 0 };
-    for (int i = 0; i < dl.nops; i++) kinds[dl.ops[i].kind]++;
+    for (int i = 0; i < dl.nops; i++) kinds[cc_dl_at(&dl, i)->kind]++;
     CHECK_EQ_INT(kinds[CC_DL_CLEAR], 1);
     CHECK_EQ_INT(kinds[CC_DL_TEXT], 1);
     CHECK_EQ_INT(kinds[CC_DL_FILL], 1);
@@ -57,19 +58,19 @@ static void test_replay_is_identical(void)
     CHECK_EQ_INT(kinds[CC_DL_CLIP], 1);
     CHECK_EQ_INT(kinds[CC_DL_SAVE], kinds[CC_DL_RESTORE]);
     for (int i = 0; i < dl.nops; i++)
-        if (dl.ops[i].kind == CC_DL_TEXT) {
-            CHECK_STR_EQ(cc_dl_str(&dl, &dl.ops[i]), "Text\nlines");
-            CHECK_NEAR(dl.ops[i].angle, 15, 0);
+        if (cc_dl_at(&dl, i)->kind == CC_DL_TEXT) {
+            CHECK_STR_EQ(cc_dl_str(&dl, cc_dl_at(&dl, i)), "Text\nlines");
+            CHECK_NEAR(cc_dl_at(&dl, i)->angle, 15, 0);
         }
 
     /* a point expands to its fill and border */
     for (int i = 0; i < dl.nops; i++)
-        if (dl.ops[i].kind == CC_DL_POINT) {
+        if (cc_dl_at(&dl, i)->kind == CC_DL_POINT) {
             cc_dlist pts;
             cc_dlist_init(&pts, 120, 100);
-            cc_dl_point_expand(&dl.ops[i], &pts);
+            cc_dl_point_expand(cc_dl_at(&dl, i), &pts);
             CHECK_EQ_INT(pts.nops, 2);
-            CHECK(pts.nops == 2 && pts.ops[0].kind == CC_DL_FILL && pts.ops[1].kind == CC_DL_STROKE);
+            CHECK(pts.nops == 2 && cc_dl_at(&pts, 0)->kind == CC_DL_FILL && cc_dl_at(&pts, 1)->kind == CC_DL_STROKE);
             cc_dlist_free(&pts);
         }
 
@@ -98,8 +99,17 @@ static void test_edge_cases(void)
     cc_path_rect(&p, 0, 0, 1, 1);
     for (int i = 0; i < 5000; i++) cc_dl_fill(&dl, &p, CC_FILL_NONZERO, cc_rgba8(0, 0, 0, 255));
     CHECK_EQ_INT(dl.nops, 5000);
-    CHECK_EQ_INT(dl.nverbs, 5000 * p.nverbs);
-    CcPath v = cc_dl_path(&dl, &dl.ops[4999]);
+    CHECK_EQ_INT(dl.nchunks, (5000 + CC_DL_CHUNK - 1) / CC_DL_CHUNK);
+    int same = 1;
+    for (int i = 0; i < 5000; i++) same &= cc_dl_at(&dl, i)->nv == p.nverbs;
+    CHECK(same);
+    /* a reset list is empty and records again */
+    cc_dlist_reset(&dl);
+    CHECK_EQ_INT(dl.nops, 0);
+    cc_dl_fill(&dl, &p, CC_FILL_NONZERO, cc_rgba8(0, 0, 0, 255));
+    CHECK_EQ_INT(dl.nops, 1);
+    for (int i = 0; i < 4999; i++) cc_dl_fill(&dl, &p, CC_FILL_NONZERO, cc_rgba8(0, 0, 0, 255));
+    CcPath v = cc_dl_path(&dl, cc_dl_at(&dl, 4999));
     CHECK_EQ_INT(v.npts, p.npts);
     CHECK_NEAR(v.pts[2].x, p.pts[2].x, 0);
     cc_path_free(&p);
@@ -108,5 +118,36 @@ static void test_edge_cases(void)
     CHECK(cc_canvas_new_recorder(&dl) == NULL);
 }
 
-TEST_MAIN(TEST_CASE(test_replay_is_identical),
+/* The arena: aligned blocks that stay put, marks, reset, large blocks. */
+static void test_arena(void)
+{
+    cc_arena a;
+    cc_arena_init(&a, 1000);
+    char *first = cc_arena_alloc(&a, 10);
+    REQUIRE(first != NULL);
+    CHECK(((uintptr_t)first & 15) == 0);
+    memset(first, 7, 10);
+    cc_arena_mark m = cc_arena_save(&a);
+    for (int i = 0; i < 500; i++) {
+        char *p = cc_arena_alloc(&a, 1 + i % 37);
+        REQUIRE(p != NULL);
+        CHECK(((uintptr_t)p & 15) == 0);
+        memset(p, 1, 1 + i % 37);
+    }
+    char *big = cc_arena_calloc(&a, 100000); /* larger than a chunk: its own */
+    REQUIRE(big != NULL);
+    CHECK(big[0] == 0 && big[99999] == 0);
+    cc_arena_restore(&a, m);
+    CHECK(first[0] == 7 && first[9] == 7); /* kept */
+    char *again = cc_arena_alloc(&a, 16);
+    CHECK(again != NULL);
+    cc_arena_reset(&a);
+    CHECK(cc_arena_alloc(&a, 16) != NULL);
+    cc_arena_free(&a);
+    CHECK(a.total == 0);
+    CHECK(cc_arena_alloc(&a, 1) != NULL); /* usable after free */
+    cc_arena_free(&a);
+}
+
+TEST_MAIN(TEST_CASE(test_arena), TEST_CASE(test_replay_is_identical),
           TEST_CASE(test_edge_cases))

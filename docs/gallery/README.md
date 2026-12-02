@@ -63,7 +63,7 @@ which copies the code from its own source, so code and images always match.
 - [coord_flip](#36-flipped)
 - [Pie chart (coord_polar)](#37-pie)
 - [coord_radial with an inner radius](#38-radial)
-- [coord_trans: log-log without transforming the data](#39-transformed)
+- [coord_transform: log-log without transforming the data](#39-transformed)
 
 **Annotations and guides**
 
@@ -837,22 +837,22 @@ ggplot(mpg, aes(class, fill = drv)) + geom_bar() + coord_radial(inner.radius = 0
 ```
 
 <a id="39-transformed"></a>
-## 39. coord_trans: log-log without transforming the data
+## 39. coord_transform: log-log without transforming the data
 
-![coord_trans: log-log without transforming the data](transformed.png)
+![coord_transform: log-log without transforming the data](transformed.png)
 
 ```c
 Image *img = ccplot(economics, aes("pce", "unemploy"))
                  ->geom_point(.alpha = 0.4)
                  ->geom_smooth(.method = "lm")
-                 ->coord_trans(.x = "log10", .y = "log10")
+                 ->coord_transform(.x = "log10", .y = "log10")
                  ->render(640, 440);
 ```
 
 ggplot2:
 
 ```r
-ggplot(economics, aes(pce, unemploy)) + geom_point(alpha = 0.4) + geom_smooth(method = "lm") + coord_trans(x = "log10", y = "log10")
+ggplot(economics, aes(pce, unemploy)) + geom_point(alpha = 0.4) + geom_smooth(method = "lm") + coord_transform(x = "log10", y = "log10")
 ```
 
 # Annotations and guides

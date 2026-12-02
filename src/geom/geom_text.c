@@ -168,7 +168,7 @@ static void draw_label(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer *
     st.angle = or_default(p->angle, 0);
     st.padding = or_default(p->label_padding, 0.25);
     st.r = or_default(p->label_r, 0.15);
-    st.border = or_default(p->label_size, 0.25);
+    st.border = or_default(p->linewidth, or_default(p->label_size, 0.25)); /* label_size: deprecated */
     st.face = parse_face(p->fontface);
     /* row by row, each box with its text, as ggplot2 draws them */
     for (int i = 0; i < d->n; i++) {

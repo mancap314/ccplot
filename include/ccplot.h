@@ -33,6 +33,24 @@
 /* "Not given" for optional numeric arguments (NaN). */
 #define CC_NA NAN
 
+/*
+ * Deprecated names (docs/compatibility.md) keep working until the next
+ * major version. Functions and macros warn when compiled (gcc, clang,
+ * MSVC): their expansion takes the size of a type declared with
+ * CC_DEPRECATED_TYPE, a use every compiler reports wherever it appears.
+ * Define CCPLOT_NO_DEPRECATION_WARNINGS to silence them. Deprecated
+ * arguments cannot warn portably and are marked in the reference.
+ */
+#if defined(CCPLOT_NO_DEPRECATION_WARNINGS)
+#define CC_DEPRECATED_TYPE(name, msg) typedef int name
+#elif defined(__GNUC__) || defined(__clang__)
+#define CC_DEPRECATED_TYPE(name, msg) typedef int name __attribute__((deprecated(msg)))
+#elif defined(_MSC_VER)
+#define CC_DEPRECATED_TYPE(name, msg) typedef __declspec(deprecated(msg)) int name
+#else
+#define CC_DEPRECATED_TYPE(name, msg) typedef int name
+#endif
+
 #define CCPLOT_VERSION_MAJOR 0
 #define CCPLOT_VERSION_MINOR 2
 #define CCPLOT_VERSION_PATCH 0
@@ -762,9 +780,10 @@ typedef struct { int _cc; const char *label, *subtitle; } CcTitleArgs; /* ggtitl
  * coord_flip(...) draws x vertically; coord_fixed(.ratio = r, ...) (or
  * coord_equal()) makes one y unit as long as r x units on screen, the
  * panels keeping that shape and the plot centred in the image.
- * coord_trans(.x = "log10", .y = "sqrt", ...) (coord_transform() in
- * ggplot2 4.0) transforms positions after the statistics: breaks stay
- * those of the untransformed scale and straight lines bend.
+ * coord_transform(.x = "log10", .y = "sqrt", ...) transforms positions
+ * after the statistics: breaks stay those of the untransformed scale and
+ * straight lines bend. coord_trans() is its deprecated name (ggplot2 4.0
+ * renamed it).
  * coord_polar(.theta = "x", .start = 0, .direction = 1): the theta
  * position runs clockwise from 12 o'clock, the other is the radius; bars
  * become wedges (a pie with .theta = "y" and geom_bar(.width = 1)).
@@ -778,7 +797,7 @@ typedef struct {
     int expand;
     int _cc;
     double ratio;   /* coord_fixed(): y units per x unit on screen (1) */
-    const char *x, *y; /* coord_trans(): "identity", "log10", "sqrt", "reverse" */
+    const char *x, *y; /* coord_transform(): "identity", "log10", "sqrt", "reverse" */
     const char *theta; /* coord_polar(): "x" (default) or "y" */
     double start;      /* coord_polar(): offset of the start from 12 o'clock, radians */
     double direction;  /* coord_polar(): 1 clockwise, -1 anticlockwise */
@@ -788,11 +807,20 @@ typedef struct {
     double end, inner_radius, r_axis_inside;
     const char *reverse;
     double thetalim[2], rlim[2];
+    int deprecated_; /* private: set by deprecated names (CC_COORD_ARGS_DEPRECATED_) */
 } CcCoordArgs;
 #define CC_COORD_ARGS(...)                                                     \
     ((CcCoordArgs){ .xlim = { CC_NA, CC_NA }, .ylim = { CC_NA, CC_NA },        \
                     .thetalim = { CC_NA, CC_NA }, .rlim = { CC_NA, CC_NA },     \
                     .expand = 1, ._cc = 0, __VA_ARGS__ })
+/* the same for a deprecated name: `dep` is a CC_DEPRECATED_TYPE, whose size
+ * (non-zero) goes in deprecated_ so that the compiler warns and errors name
+ * the old function (set before ._cc: positional arguments keep their places) */
+#define CC_COORD_ARGS_DEPRECATED_(dep, ...)                                     \
+    ((CcCoordArgs){ .xlim = { CC_NA, CC_NA }, .ylim = { CC_NA, CC_NA },        \
+                    .thetalim = { CC_NA, CC_NA }, .rlim = { CC_NA, CC_NA },     \
+                    .expand = 1, .deprecated_ = (int)sizeof(dep), ._cc = 0, __VA_ARGS__ })
+CC_DEPRECATED_TYPE(cc_deprecated_coord_trans_, "coord_trans() is deprecated: use coord_transform()");
 
 /*
  * Axis guides (ggplot2's guide_axis()), set with guides():
@@ -1128,7 +1156,7 @@ void cc_string_free(char *s);
     M(CcPlot *, coord_cartesian_, (CcCoordArgs a), CC_PLOT_SINK)               \
     M(CcPlot *, coord_flip_, (CcCoordArgs a), CC_PLOT_SINK)                    \
     M(CcPlot *, coord_fixed_, (CcCoordArgs a), CC_PLOT_SINK)                   \
-    M(CcPlot *, coord_trans_, (CcCoordArgs a), CC_PLOT_SINK)                   \
+    M(CcPlot *, coord_transform_, (CcCoordArgs a), CC_PLOT_SINK)               \
     M(CcPlot *, coord_polar_, (CcCoordArgs a), CC_PLOT_SINK)                   \
     M(CcPlot *, coord_radial_, (CcCoordArgs a), CC_PLOT_SINK)                  \
     M(CcPlot *, guides_, (CcGuidesArgs a), CC_PLOT_SINK)                       \
@@ -1312,8 +1340,8 @@ typedef CcPlot Plot;
 #define coord_flip(...) coord_flip_(CC_COORD_ARGS(__VA_ARGS__))
 #define coord_fixed(...) coord_fixed_(CC_COORD_ARGS(.ratio = 1, __VA_ARGS__))
 #define coord_equal(...) coord_fixed(__VA_ARGS__)
-#define coord_trans(...) coord_trans_(CC_COORD_ARGS(__VA_ARGS__))
-#define coord_transform(...) coord_trans(__VA_ARGS__)
+#define coord_transform(...) coord_transform_(CC_COORD_ARGS(__VA_ARGS__))
+#define coord_trans(...) coord_transform_(CC_COORD_ARGS_DEPRECATED_(cc_deprecated_coord_trans_, __VA_ARGS__))
 #define coord_polar(...) coord_polar_(CC_COORD_ARGS(.direction = 1, __VA_ARGS__))
 #define coord_radial(...) \
     coord_radial_(CC_COORD_ARGS(.end = CC_NA, .r_axis_inside = CC_NA, __VA_ARGS__))

@@ -216,7 +216,7 @@ static CcPlot *impl_annotate_(CcAnnotateArgs a);
 static CcPlot *impl_coord_cartesian_(CcCoordArgs a);
 static CcPlot *impl_coord_flip_(CcCoordArgs a);
 static CcPlot *impl_coord_fixed_(CcCoordArgs a);
-static CcPlot *impl_coord_trans_(CcCoordArgs a);
+static CcPlot *impl_coord_transform_(CcCoordArgs a);
 static CcPlot *impl_coord_polar_(CcCoordArgs a);
 #define CC_PI_ 3.14159265358979323846
 static CcPlot *impl_coord_radial_(CcCoordArgs a);
@@ -1153,7 +1153,7 @@ static CcPlot *impl_coord_fixed_(CcCoordArgs a)
 
 /* coord_trans(x, y, xlim, ylim, expand): positions transformed by the
  * coordinate system, after the statistics. */
-static CcPlot *impl_coord_trans_(CcCoordArgs a)
+static CcPlot *impl_coord_transform_(CcCoordArgs a)
 {
     CcPlot *p = impl_coord_cartesian_(a);
     if (p == &plot_sink || cc_obj_failed(&p->obj)) return p;
@@ -1161,7 +1161,8 @@ static CcPlot *impl_coord_trans_(CcCoordArgs a)
     for (int k = 0; k < 2; k++) {
         int t = cc_trans_parse(names[k]);
         if (t < 0) {
-            cc_obj_fail(&p->obj, "coord_trans(): unknown transformation \"%s\"", names[k]);
+            cc_obj_fail(&p->obj, "%s(): unknown transformation \"%s\"",
+                        a.deprecated_ ? "coord_trans" : "coord_transform", names[k]);
             return p;
         }
         p->impl_->ctrans[k] = t;
@@ -1207,7 +1208,8 @@ static CcPlot *impl_coord_radial_(CcCoordArgs a)
         cc_obj_fail(&p->obj, "coord_radial(): theta must be \"x\" or \"y\", not \"%s\"", a.theta);
         return p;
     }
-    const char *rv = a.reverse ? a.reverse : "none";
+    /* .direction = -1 is the deprecated form of reverse = "theta" (ggplot2 4.0) */
+    const char *rv = a.reverse ? a.reverse : a.direction == -1 ? "theta" : "none";
     int rev_theta = !strcmp(rv, "theta") || !strcmp(rv, "thetar");
     int rev_r = !strcmp(rv, "r") || !strcmp(rv, "thetar");
     if (!rev_theta && !rev_r && strcmp(rv, "none") != 0) {

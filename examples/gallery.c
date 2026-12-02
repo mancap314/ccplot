@@ -387,7 +387,7 @@ static Image *transformed(void)
     Image *img = ccplot(economics, aes("pce", "unemploy"))
                      ->geom_point(.alpha = 0.4)
                      ->geom_smooth(.method = "lm")
-                     ->coord_trans(.x = "log10", .y = "log10")
+                     ->coord_transform(.x = "log10", .y = "log10")
                      ->render(640, 440);
     return img;
 }
@@ -543,8 +543,8 @@ static const Entry entries[] = {
       "ggplot(df, aes(x, share, fill = browser)) + geom_col(width = 1, colour = \"white\") + coord_polar(theta = \"y\") + theme_void()"),
     E(radial, "coord_radial with an inner radius",
       "ggplot(mpg, aes(class, fill = drv)) + geom_bar() + coord_radial(inner.radius = 0.3)"),
-    E(transformed, "coord_trans: log-log without transforming the data",
-      "ggplot(economics, aes(pce, unemploy)) + geom_point(alpha = 0.4) + geom_smooth(method = \"lm\") + coord_trans(x = \"log10\", y = \"log10\")"),
+    E(transformed, "coord_transform: log-log without transforming the data",
+      "ggplot(economics, aes(pce, unemploy)) + geom_point(alpha = 0.4) + geom_smooth(method = \"lm\") + coord_transform(x = \"log10\", y = \"log10\")"),
     S("Annotations and guides", annotations, "annotate(): bands, text, segments, labels",
       "ggplot(economics, aes(date, unemploy)) + annotate(\"rect\", ...) + geom_line() + annotate(\"text\", ...) + annotate(\"segment\", ...) + annotate(\"label\", ...)"),
     E(legend_layout, "A legend in two rows at the bottom",

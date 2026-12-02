@@ -163,7 +163,7 @@ static void test_geom_label(void)
                     ->geom_label(.data = df_new()->col_d("x", (double[]){ 1, 2 }, 2)
                                              ->col_d("y", (double[]){ 2, 2 }, 2)
                                              ->col_s("txt", (const char *[]){ "gjpqy", "two\nlines" }, 2),
-                                 .label_size = 1, .size = 6)
+                                 .linewidth = 1, .size = 6)
                     ->geom_label(.data = df_new()->col_d("x", (double[]){ 3 }, 1)
                                              ->col_d("y", (double[]){ 2 }, 1)
                                              ->col_s("txt", (const char *[]){ "hjust 1" }, 1),
@@ -175,7 +175,7 @@ static void test_geom_label(void)
                     ->geom_label(.data = df_new()->col_d("x", (double[]){ 3 }, 1)
                                              ->col_d("y", (double[]){ 3 }, 1)
                                              ->col_s("txt", (const char *[]){ "no border" }, 1),
-                                 .label_size = 0, .fill = "lightblue")
+                                 .linewidth = 0, .fill = "lightblue")
                     ->geom_point(.colour = "red")
                     ->coord_cartesian(.xlim = { 0.5, 3.5 }, .ylim = { 0.6, 3.4 })
                     ->render(480, 360));
@@ -268,7 +268,7 @@ static void test_orientation(void)
                     ->render(400, 320));
     golden_plot("horizontal_density_violin",
                 ccplot(mpg, aes("hwy", "drv"))
-                    ->geom_violin(.orientation = "y", .draw_quantiles = { 0.5 })
+                    ->geom_violin(.orientation = "y", .quantiles = cc_c(0.5), .quantile_linetype = "solid")
                     ->geom_point(.alpha = 0.3)
                     ->render(480, 320));
     /* ranges given on x: errorbars, pointranges, crossbars lie down */
@@ -640,15 +640,15 @@ static void test_coord_trans(void)
                 ccplot(mpg, aes("displ", "hwy"))
                     ->geom_point()
                     ->geom_smooth(.method = "lm")
-                    ->coord_trans(.x = "log10", .y = "log10")
+                    ->coord_transform(.x = "log10", .y = "log10")
                     ->render(480, 360));
-    golden_plot("coord_trans_bars", ccplot(mpg, aes("class"))->geom_bar()->coord_trans(.y = "sqrt")->render(480, 360));
+    golden_plot("coord_trans_bars", ccplot(mpg, aes("class"))->geom_bar()->coord_transform(.y = "sqrt")->render(480, 360));
     /* log(0) is squished onto the panel edge */
     golden_plot("coord_trans_area",
                 ccplot(economics, aes("date", "unemploy"))
                     ->geom_area(.fill = "grey70")
                     ->geom_line()
-                    ->coord_trans(.y = "log10", .ylim = { 2000, 16000 })
+                    ->coord_transform(.y = "log10", .ylim = { 2000, 16000 })
                     ->render(480, 360));
     DataFrame *sg = df_new()
                         ->col_d("x", (double[]){ 2 }, 1)
@@ -661,17 +661,17 @@ static void test_coord_trans(void)
                     ->geom_point()
                     ->geom_abline(.intercept = 37, .slope = -5)
                     ->geom_segment(aes(.x = "x", .y = "y", .xend = "xend", .yend = "yend"), sg, .colour = "red")
-                    ->coord_trans(.x = "sqrt", .y = "reverse")
+                    ->coord_transform(.x = "sqrt", .y = "reverse")
                     ->render(480, 360));
     df_free(sg);
     golden_plot("coord_trans_limits",
                 ccplot(mtcars, aes("disp", "mpg"))
                     ->geom_point()
-                    ->coord_trans(.x = "log10", .xlim = { 100, 400 }, .expand = 0)
+                    ->coord_transform(.x = "log10", .xlim = { 100, 400 }, .expand = 0)
                     ->render(480, 360));
-    Image *bad = ccplot(mtcars, aes("wt", "mpg"))->geom_point()->coord_trans(.x = "logit")->render(100, 100);
+    Image *bad = ccplot(mtcars, aes("wt", "mpg"))->geom_point()->coord_transform(.x = "logit")->render(100, 100);
     CHECK(bad == NULL);
-    CHECK(strstr(ccplot_last_error(), "coord_trans(): unknown transformation \"logit\"") != NULL);
+    CHECK(strstr(ccplot_last_error(), "coord_transform(): unknown transformation \"logit\"") != NULL);
     ccplot_clear_error();
 }
 
@@ -1347,7 +1347,7 @@ static void test_geom_violin(void)
     /* fill by a second variable: dodged; quantile lines */
     golden_plot("geom_violin_quantiles",
                 ccplot(mtcars, aes("factor(cyl)", "mpg", .fill = "factor(am)"))
-                    ->geom_violin(.draw_quantiles = { 0.25, 0.5, 0.75 }, .alpha = 0.7)
+                    ->geom_violin(.quantiles = cc_c(0.25, 0.5, 0.75), .quantile_linetype = "solid", .alpha = 0.7)
                     ->render(480, 320));
     /* scale = "count", untrimmed tails, a boxplot on top */
     golden_plot("geom_violin_count",

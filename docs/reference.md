@@ -256,7 +256,7 @@ in the table.
 | `geom_area` | align | x, y | `.outline_type` |
 | `geom_ribbon` | identity | x, ymin, ymax | `.outline_type` (`"both"`, `"upper"`, `"lower"`, `"full"`) |
 | `geom_density` | density | x or y | `.bw`, `.bw_rule`, `.adjust`, `.kernel`, `.n`, `.trim`, `.bounds` |
-| `geom_violin` | ydensity | x, y | `.scale` (`"area"`, `"count"`, `"width"`), `.trim`, `.bounds`, `.quantiles`, `.quantile_linetype`, `.quantile_colour`, `.quantile_linewidth`, `.draw_quantiles` (older form) |
+| `geom_violin` | ydensity | x, y | `.scale` (`"area"`, `"count"`, `"width"`), `.trim`, `.bounds`, `.quantiles`, `.quantile_linetype`, `.quantile_colour`, `.quantile_linewidth`; `.draw_quantiles` is deprecated (use `.quantiles` with `.quantile_linetype = "solid"`) |
 | `geom_boxplot` | boxplot | x, y | `.coef`, `.notch`, `.notchwidth`, `.varwidth`, `.outliers`, `.outlier_colour` / `_fill` / `_shape` / `_size` / `_stroke` / `_alpha`, `.staplewidth`, part styles `.whisker_` / `.staple_` / `.median_` / `.box_` + `colour`, `linetype`, `linewidth`, `.fatten` |
 | `geom_smooth` | smooth | x, y | `.method` (`"lm"`, `"loess"`), `.formula` (`"y ~ x"`, `"y ~ poly(x, k)"`), `.se`, `.level`, `.span`, `.fullrange`, `.n` |
 | `geom_errorbar`, `geom_linerange` | identity | x, ymin, ymax | `.width` (errorbar) |
@@ -266,7 +266,7 @@ in the table.
 | `geom_tile` | identity | x, y | `.width`, `.height` |
 | `geom_raster` | identity | x, y | (cells as one image; Cartesian coordinates only) |
 | `geom_text` | identity | x, y, label | `.hjust`, `.vjust`, `.angle`, `.lineheight`, `.fontface`, `.nudge_x`, `.nudge_y` |
-| `geom_label` | identity | x, y, label | as `geom_text`, plus `.label_padding`, `.label_r`, `.label_size`, `.border_colour`, `.text_colour` |
+| `geom_label` | identity | x, y, label | as `geom_text`, plus `.label_padding`, `.label_r`, `.linewidth` (the border), `.border_colour`, `.text_colour`; `.label_size` is deprecated (use `.linewidth`) |
 | `geom_hline`, `geom_vline` | identity | yintercept / xintercept (or `.yintercept` / `.xintercept`) | |
 | `geom_abline` | identity | | `.intercept`, `.slope` (default 0 and 1) |
 | `geom_rug` | identity | x and/or y | `.sides` (any of `"trbl"`) |
@@ -315,7 +315,8 @@ inheriting the plot mapping and not shown in legends:
   `.label` or `.labels = cc_s(...)`. Length-1 values recycle.
 - Constants: `.colour`, `.fill`, `.alpha`, `.size`, `.linewidth`,
   `.linetype`, `.shape`, `.stroke`, `.hjust`, `.vjust`, `.angle`,
-  `.lineheight`, `.fontface`, `.label_padding`, `.label_r`, `.label_size`.
+  `.lineheight`, `.fontface`, `.label_padding`, `.label_r` (`.label_size`
+  is deprecated: `.linewidth` sets a label's border).
 - Infinite positions sit on the panel edges.
 
 ## 10. Scales
@@ -327,7 +328,7 @@ plus the shortcuts `scale_x_log10()`, `scale_y_log10()`, `scale_x_sqrt()`,
 | Argument | Meaning |
 |---|---|
 | `.name` | Axis title (wins over `labs()`). |
-| `.transform` (or `.trans`) | `"identity"`, `"log10"`, `"sqrt"`, `"reverse"`; applied before stats. |
+| `.transform` | `"identity"`, `"log10"`, `"sqrt"`, `"reverse"`; applied before stats. `.trans` is its deprecated name. |
 | `.limits = { lo, hi }` | Data outside becomes NA (`CC_NA` ends follow the data). |
 | `.breaks = cc_c(...)`, `.labels = cc_s(...)` | Breaks in data units and their labels. |
 | `.label_fn` | A label formatter: `label_number()`, `label_comma()`, `label_percent()`, `label_dollar()`, `label_scientific()`, with `.accuracy`, `.scale`, `.prefix`, `.suffix`, `.big_mark`, `.decimal_mark` (`.digits` for scientific). |
@@ -375,7 +376,7 @@ Every `colour` scale has a `color` spelling: `scale_color_manual`,
 | `coord_cartesian()` | `.xlim`, `.ylim` (zoom without dropping data), `.expand` |
 | `coord_flip()` | as `coord_cartesian`; x drawn vertically |
 | `coord_fixed(.ratio = 1)`, `coord_equal()` | y units per x unit on screen |
-| `coord_trans()` (also `coord_transform()`) | `.x`, `.y`: `"log10"`, `"sqrt"`, `"reverse"`; positions transformed after stats, straight lines bend |
+| `coord_transform()` | `.x`, `.y`: `"log10"`, `"sqrt"`, `"reverse"`; positions transformed after stats, straight lines bend. `coord_trans()` is its deprecated name |
 | `coord_polar()` | `.theta` (`"x"` or `"y"`), `.start` (radians from 12 o'clock), `.direction` (1 clockwise, -1) |
 | `coord_radial()` | `.theta`, `.start`, `.end` (partial arcs), `.inner_radius` (0-1, a donut), `.expand`, `.reverse` (`"none"`, `"theta"`, `"r"`, `"thetar"`), `.r_axis_inside`, `.thetalim`, `.rlim` |
 

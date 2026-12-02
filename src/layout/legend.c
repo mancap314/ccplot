@@ -178,7 +178,7 @@ int cc_legends_build(const cc_plot_impl *p, const cc_built *b, cc_legend *out, i
         snprintf(lg->title, sizeof lg->title, "%s", title ? title : cc_aes_name(a));
         lg->has[k] = 1;
         lg->nrow = gd ? gd->nrow : NAN, lg->ncol = gd ? gd->ncol : NAN;
-        lg->byrow = gd && gd->byrow;
+        lg->byrow = p->theme.legend_byrow;
         lg->order = gd ? gd->order : NAN;
         if (s->kind == CC_SCALE_DISC) {
             lg->discrete = 1;

@@ -829,7 +829,7 @@ static void test_legend_guides(void)
     golden_plot("guides_nrow_byrow",
                 ccplot(mpg, aes("displ", "hwy", .colour = "class"))
                     ->geom_point()
-                    ->guides(.colour = guide_legend(.nrow = 3, .byrow = 1))
+                    ->guides(.colour = guide_legend(.nrow = 3))->theme(.legend_byrow = 1)
                     ->theme(.legend_position = "bottom")
                     ->render(480, 360));
     /* legend keys for a continuous colour; order; guide_none() */

@@ -753,7 +753,7 @@ typedef struct {
     CcStrings limits, breaks, labels;
     CcExpansion expand;     /* default: expansion(add = 0.6) */
 } CcScaleDiscreteArgs;
-typedef struct { int _cc; const char *title, *subtitle; } CcTitleArgs;
+typedef struct { int _cc; const char *label, *subtitle; } CcTitleArgs; /* ggtitle(label, subtitle) */
 
 /*
  * coord_cartesian(.xlim = {lo, hi}, .ylim = {lo, hi}, .expand = 0): zooms
@@ -820,7 +820,9 @@ typedef struct {
  *   ->guides(.shape = guide_legend(.order = 1), .colour = guide_legend(.order = 2))
  * title: replaces the legend title (it wins over labs() and the scale name).
  * nrow, ncol: the key grid (default: one column, or rows of 5 when
- *        horizontal); byrow: fill rows first (default: columns).
+ *        horizontal). Keys fill columns first; theme(.legend_byrow = 1)
+ *        fills rows first (ggplot2 3.5 moved byrow from the guide to the
+ *        theme).
  * reverse: keys (or the bar) in reverse order.
  * order: legends with order 1, 2, ... come first, in that order.
  * guide_legend() on a continuous colour scale shows keys instead of a bar.
@@ -830,7 +832,7 @@ typedef struct {
     const char *type_; /* private: set by the guide_*() macros */
     const char *title;
     double nrow, ncol, order;
-    int byrow, reverse;
+    int reverse;
     int _cc;
 } CcGuide;
 #define guide_legend(...)                                                      \
@@ -928,6 +930,7 @@ typedef struct {
     const char *legend_position;      /* "right", "left", "top", "bottom", "none", "inside" */
     double legend_position_inside[2]; /* npc; implies legend_position = "inside" */
     const char *legend_direction;     /* "vertical", "horizontal" */
+    int legend_byrow;                 /* 1: legend keys fill rows first; 0: columns (the default) */
     const char *plot_title_position;  /* title and subtitle across "panel" (the
                                        * panels) or "plot" (the whole plot) */
     const char *plot_caption_position; /* the caption: "panel" or "plot" */
@@ -935,7 +938,7 @@ typedef struct {
     double plot_margin[4], legend_margin[4];                                     /* pt */
 } CcThemeArgs;
 #define CC_THEME_ARGS(...)                                                     \
-    ((CcThemeArgs){ .legend_position_inside = { CC_NA, CC_NA },                \
+    ((CcThemeArgs){ .legend_position_inside = { CC_NA, CC_NA }, .legend_byrow = -1, \
                     .legend_key_size = CC_NA, .legend_spacing = CC_NA,         \
                     .legend_box_spacing = CC_NA, .axis_ticks_length = CC_NA,   \
                     .plot_margin = { CC_NA, CC_NA, CC_NA, CC_NA },             \

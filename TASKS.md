@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 156 / 183 tasks done. Current phase: Phase 12, toward 1.0 (Phases 0–11 complete; v0.1.0 tagged after Phase 10, v0.2.0 after Phase 11); Phase 13 (3D) is planned for a future version.
+**Status:** 157 / 183 tasks done. Current phase: Phase 12, toward 1.0 (Phases 0–11 complete; v0.1.0 tagged after Phase 10, v0.2.0 after Phase 11); Phase 13 (3D) is planned for a future version.
 
 ---
 
@@ -192,7 +192,7 @@ Baseline: [tools/bench_baseline.txt](tools/bench_baseline.txt). Every optimisati
 1.0 promises a stable API: what compiles against 1.x keeps compiling, and
 plots keep their look. This phase settles the API, makes ccplot installable
 and closes the gaps users meet first.
-- [ ] API review: names, argument structs and defaults against ggplot2 4.0, and every public short name and `cc_` long name; fix inconsistencies now, listing each breaking change
+- [x] API review: names, argument structs and defaults against ggplot2 4.0, and every public short name and `cc_` long name; fix inconsistencies now, listing each breaking change
 - [ ] Compatibility policy (`docs/compatibility.md`): semantic versioning, what is API (source compatibility) and what is not (the layout of method structs, internal headers, exact pixels within the golden tolerance), deprecation before removal
 - [ ] Install and packaging: `install()` rules (library, header, licences), a CMake package config (`find_package(ccplot)` giving `ccplot::ccplot`), a pkg-config file; a CI job builds an example against the installed package
 - [ ] Shared-library build (`BUILD_SHARED_LIBS`): only the public API exported (visibility, `__declspec(dllexport)`), a versioned soname; built and tested in CI on Linux, macOS and Windows

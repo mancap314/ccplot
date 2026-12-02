@@ -404,7 +404,7 @@ title.
 
 | Guide | Arguments |
 |---|---|
-| `guide_legend()` | `.title`, `.nrow`, `.ncol`, `.byrow`, `.reverse`, `.order`; on a continuous colour it shows keys instead of a bar |
+| `guide_legend()` | `.title`, `.nrow`, `.ncol`, `.reverse`, `.order`; on a continuous colour it shows keys instead of a bar. Keys fill columns first; `theme(.legend_byrow = 1)` fills rows first |
 | `guide_colourbar()` (`guide_colorbar`) | `.title`, `.reverse`, `.order` |
 | `guide_coloursteps()` (`guide_colorsteps`) | `.title`, `.reverse`, `.order` (binned scales) |
 | `guide_none()` | no legend for that aesthetic |
@@ -450,7 +450,8 @@ matching greys and geom defaults.
   `plot_caption`, `strip_background`, `strip_text` (`_x`, `_y`).
 - **Settings:** `.legend_position` (`"right"`, `"left"`, `"top"`,
   `"bottom"`, `"none"`, `"inside"`), `.legend_position_inside = { x, y }`,
-  `.legend_direction`, `.plot_title_position` and
+  `.legend_direction`, `.legend_byrow = 1` (legend keys fill rows first),
+  `.plot_title_position` and
   `.plot_caption_position` (`"panel"` or `"plot"`), `.legend_key_size`,
   `.legend_spacing`, `.legend_box_spacing`, `.axis_ticks_length` (points),
   `.plot_margin` and `.legend_margin` (`{ t, r, b, l }` in points).

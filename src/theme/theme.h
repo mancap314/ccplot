@@ -96,6 +96,7 @@ typedef struct {
     cc_legend_pos legend_position;
     double legend_inside[2];      /* npc position of an inside legend */
     int legend_direction;         /* 0 auto, 1 vertical, 2 horizontal */
+    int legend_byrow;             /* legend keys fill rows first */
     double plot_margin[4];
     int title_position_plot;      /* plot.title.position = "plot" */
     int caption_position_plot;    /* plot.caption.position = "plot" */

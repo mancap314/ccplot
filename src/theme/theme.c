@@ -569,6 +569,7 @@ int cc_theme_apply(cc_theme *t, const CcThemeArgs *a, char *err, size_t errsz)
         t->legend_inside[1] = a->legend_position_inside[1];
         if (pos < 0) t->legend_position = CC_LEGEND_INSIDE;
     }
+    if (a->legend_byrow >= 0) t->legend_byrow = a->legend_byrow != 0;
     if (a->legend_direction)
         t->legend_direction = strcmp(a->legend_direction, "horizontal") == 0 ? 2
                               : strcmp(a->legend_direction, "vertical") == 0 ? 1

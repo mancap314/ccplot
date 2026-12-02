@@ -588,7 +588,7 @@ static CcPlot *impl_ggtitle_(CcTitleArgs a)
 {
     CcLabsArgs l;
     memset(&l, 0, sizeof l);
-    l.title = a.title ? a.title : "";
+    l.title = a.label ? a.label : "";
     l.subtitle = a.subtitle;
     return impl_labs_(l);
 }

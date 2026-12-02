@@ -13,7 +13,7 @@ typedef enum {
     CY_A_LINETYPE, CY_A_LINEWIDTH, CY_A_GROUP, CY_A_LABEL, CY_A_WEIGHT,
     CY_A_XMIN, CY_A_XMAX, CY_A_YMIN, CY_A_YMAX, CY_A_XEND, CY_A_YEND,
     CY_A_XINTERCEPT, CY_A_YINTERCEPT, CY_A_INTERCEPT, CY_A_SLOPE,
-    CY_A_LOWER, CY_A_MIDDLE, CY_A_UPPER, CY_A_Z,
+    CY_A_LOWER, CY_A_MIDDLE, CY_A_UPPER, CY_A_Z, CY_A_SUBGROUP,
     /* internal (not in CyAes): geom_boxplot's whisker-or-outlier extent,
      * which trains the y scale as in ggplot2 */
     CY_A_YMIN_FINAL, CY_A_YMAX_FINAL,

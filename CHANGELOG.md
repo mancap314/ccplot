@@ -26,6 +26,8 @@ describes. Releases are made with the [release checklist](docs/releasing.md).
 
 ### Added
 
+- **`geom_polygon()`**, with the `subgroup` aesthetic for holes and
+  `.rule` (`"evenodd"` or `"winding"`); also `annotate("polygon")`.
 - **Installing:**
   - `cmake --install` installs the header, the library and the licences;
   - a CMake package: `find_package(cyplot)` gives `cyplot::cyplot`;

@@ -36,7 +36,7 @@ static char *dupstr(const char *s)
                          X(label) X(fontface) X(closed) X(outlier_colour)         \
                          X(outlier_color) X(outlier_fill) X(kernel) X(bw_rule)    \
                          X(scale) X(outline_type) X(method) X(formula)            \
-                         X(direction) X(sides) X(contour_var) X(orientation)      \
+                         X(direction) X(sides) X(rule) X(contour_var) X(orientation) \
                          X(quantile_colour) X(quantile_color) X(quantile_linetype) \
                          X(whisker_colour) X(whisker_color) X(whisker_linetype)   \
                          X(staple_colour) X(staple_color) X(staple_linetype)      \
@@ -159,6 +159,7 @@ static CyPlot *impl_geom_contour_(CyLayerArgs a);
 static CyPlot *impl_geom_density_2d_(CyLayerArgs a);
 static CyPlot *impl_geom_bin_2d_(CyLayerArgs a);
 static CyPlot *impl_geom_hex_(CyLayerArgs a);
+static CyPlot *impl_geom_polygon_(CyLayerArgs a);
 static CyPlot *impl_labs_(CyLabsArgs a);
 static CyPlot *impl_xlab_(CyLabelArg a);
 static CyPlot *impl_scale_x_continuous_(CyScaleContinuousArgs a);
@@ -495,6 +496,7 @@ static CyPlot *impl_geom_contour_(CyLayerArgs a) { return add_geom(&CY_GEOM_CONT
 static CyPlot *impl_geom_density_2d_(CyLayerArgs a) { return add_geom(&CY_GEOM_DENSITY_2D, a); }
 static CyPlot *impl_geom_bin_2d_(CyLayerArgs a) { return add_geom(&CY_GEOM_BIN_2D, a); }
 static CyPlot *impl_geom_hex_(CyLayerArgs a) { return add_geom(&CY_GEOM_HEX, a); }
+static CyPlot *impl_geom_polygon_(CyLayerArgs a) { return add_geom(&CY_GEOM_POLYGON, a); }
 /* geom_jitter: points with position_jitter(width, height) */
 static CyPlot *impl_geom_jitter_(CyLayerArgs a)
 {

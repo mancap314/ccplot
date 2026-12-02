@@ -186,7 +186,7 @@ of their own use the plot's.
 |---|---|
 | Position | `x`, `y`, `xmin`, `xmax`, `ymin`, `ymax`, `xend`, `yend`, `xintercept`, `yintercept`, `intercept`, `slope`, `lower`, `middle`, `upper`, `z` |
 | Appearance | `colour` (or `color`), `fill`, `size`, `shape`, `alpha`, `linetype`, `linewidth`, `label` |
-| Grouping and weights | `group`, `weight` |
+| Grouping and weights | `group`, `subgroup` (`geom_polygon`'s holes), `weight` |
 
 A column name is used as written, even if it is not valid R syntax
 (`"my col"`); in expressions such names need backticks.
@@ -263,6 +263,7 @@ in the table.
 | `geom_pointrange`, `geom_crossbar` | identity | x, y, ymin, ymax | `.fatten` |
 | `geom_segment` | identity | x, y, xend, yend | |
 | `geom_rect` | identity | xmin, xmax, ymin, ymax | |
+| `geom_polygon` | identity | x, y | `.rule` (`"evenodd"`, `"winding"`): how the rings of a `subgroup` path fill. One polygon per group, drawn in data order; with `subgroup`, the group's subgroups are the rings of one path, so an inner ring cuts a hole. An NA position splits a polygon; with `subgroup`, NA rows are left out (ggplot2 stops with an error) |
 | `geom_tile` | identity | x, y | `.width`, `.height` |
 | `geom_raster` | identity | x, y | (cells as one image; Cartesian coordinates only) |
 | `geom_text` | identity | x, y, label | `.hjust`, `.vjust`, `.angle`, `.lineheight`, `.fontface`, `.nudge_x`, `.nudge_y` |
@@ -507,5 +508,5 @@ differ:
 - **`coord_radial()`:** an outside r axis is drawn on the left only (never at
   the bottom); `rotate.angle` and secondary axes are not supported.
 - **Weighted violin quantiles** use the unweighted data.
-- **Not implemented yet:** secondary axes, `stage()`, `geom_polygon`, arrows,
+- **Not implemented yet:** secondary axes, `stage()`, arrows,
   `facet` labellers, plot tags.

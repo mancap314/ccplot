@@ -252,6 +252,78 @@ static void test_geom_bin_2d_hex(void)
                     ->render(400, 300));
 }
 
+/* geom_polygon: the example of ggplot2's reference (six polygons, then
+ * each with a hole from the subgroup aesthetic). tools/ref/polygon.R draws
+ * the same plots with ggplot2. */
+static void test_geom_polygon(void)
+{
+    static const char *const ids[6] = { "1.1", "2.1", "1.2", "2.2", "1.3", "2.3" };
+    static const double value[6] = { 3, 3.1, 3.1, 3.2, 3.15, 3.5 };
+    static const double px[24] = { 2,   1,   1.1, 2.2, 1,   0,   0.3, 1.1, 2.2, 1.1, 1.2, 2.5,
+                                    1.1, 0.3, 0.5, 1.2, 2.5, 1.2, 1.3, 2.7, 1.2, 0.5, 0.6, 1.3 };
+    static const double py[24] = { -0.5, 0,   1,   0.5, 0,   0.5, 1.5, 1,   0.5, 1,   2.1, 1.7,
+                                   1,    1.5, 2.2, 2.1, 1.7, 2.1, 3.2, 2.8, 2.1, 2.2, 3.3, 3.2 };
+    const char *id[48];
+    double x[48], y[48], v[48], sub[48];
+    for (int k = 0; k < 6; k++) {
+        double mx = 0, my = 0;
+        for (int j = 0; j < 4; j++) mx += px[4 * k + j] / 4, my += py[4 * k + j] / 4;
+        for (int j = 0; j < 4; j++) {
+            int i = 4 * k + j, h = 24 + i;
+            id[i] = id[h] = ids[k];
+            v[i] = v[h] = value[k];
+            x[i] = px[i], y[i] = py[i], sub[i] = 1;
+            /* the hole: the ring shrunk halfway to its mean */
+            x[h] = px[i] + 0.5 * (mx - px[i]), y[h] = py[i] + 0.5 * (my - py[i]), sub[h] = 2;
+        }
+    }
+    cyplot_clear_error();
+    DataFrame *poly = df_new()->col_s("id", id, 24)->col_d("value", v, 24)->col_d("x", x, 24)->col_d("y", y, 24)->$$;
+    DataFrame *holes = df_new()
+                           ->col_s("id", id, 48)->col_d("value", v, 48)->col_d("x", x, 48)->col_d("y", y, 48)
+                           ->col_d("subid", sub, 48)->$$;
+    golden_plot("geom_polygon_ids",
+                cyplot(poly, aes("x", "y"))->geom_polygon(.mapping = aes(.fill = "value", .group = "id"))
+                    ->render(480, 360));
+    golden_plot("geom_polygon_holes",
+                cyplot(holes, aes("x", "y"))
+                    ->geom_polygon(.mapping = aes(.fill = "value", .group = "id", .subgroup = "subid"),
+                                   .colour = "black", .linewidth = 0.4)
+                    ->render(480, 360));
+    /* munched in polar coordinates; alpha on the fill only */
+    golden_plot("geom_polygon_polar",
+                cyplot(holes, aes("x", "y", .fill = "id", .group = "id", .subgroup = "subid"))
+                    ->geom_polygon(.colour = "grey20", .alpha = 0.6)
+                    ->coord_polar()
+                    ->render(480, 360));
+
+    /* a pentagram: a plain polygon fills non-zero (the centre too), one
+     * subgroup path fills even-odd (a hole) unless .rule = "winding"; an NA
+     * row splits a polygon into pieces; annotate("polygon") */
+    double sx[15], sy[15], sg[15];
+    for (int s = 0; s < 3; s++)
+        for (int j = 0; j < 5; j++) {
+            double a = 3.14159265358979323846 * (0.5 + 0.8 * j);
+            int i = 5 * s + j;
+            sx[i] = 2.5 * s + cos(a), sy[i] = sin(a), sg[i] = 1;
+        }
+    DataFrame *star = df_new()->col_d("x", sx, 15)->col_d("y", sy, 15)->$$;
+    golden_plot("geom_polygon_rules",
+                cyplot(star, aes("x", "y"))
+                    ->geom_polygon(.data = df_new()->col_d("x", sx, 5)->col_d("y", sy, 5), .colour = "black")
+                    ->geom_polygon(.data = df_new()->col_d("x", sx + 5, 5)->col_d("y", sy + 5, 5)->col_d("s", sg, 5),
+                                   .mapping = aes(.subgroup = "s"), .colour = "black")
+                    ->geom_polygon(.data = df_new()->col_d("x", sx + 10, 5)->col_d("y", sy + 10, 5)->col_d("s", sg, 5),
+                                   .mapping = aes(.subgroup = "s"), .rule = "winding", .colour = "black")
+                    ->annotate("polygon", .xs = cy_c(-1, 6, 6, NAN, 2, 3, 2.5), .ys = cy_c(-1.4, -1.4, -1.2, NAN, 1.2, 1.2, 1.5),
+                               .fill = "red", .alpha = 0.4)
+                    ->coord_fixed()
+                    ->render(480, 240));
+    df_free(star);
+    df_free(holes);
+    df_free(poly);
+}
+
 static void test_orientation(void)
 {
     cyplot_clear_error();
@@ -1609,6 +1681,7 @@ TEST_MAIN(TEST_CASE(test_geom_point),
           TEST_CASE(test_geom_contour),
           TEST_CASE(test_geom_density_2d),
           TEST_CASE(test_geom_bin_2d_hex),
+          TEST_CASE(test_geom_polygon),
           TEST_CASE(test_orientation),
           TEST_CASE(test_after_stat_scale),
           TEST_CASE(test_scale_transforms),

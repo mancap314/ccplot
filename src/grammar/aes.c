@@ -41,6 +41,7 @@ static const struct {
     [CY_A_MIDDLE] = { "middle", offsetof(CyAes, middle) },
     [CY_A_UPPER] = { "upper", offsetof(CyAes, upper) },
     [CY_A_Z] = { "z", offsetof(CyAes, z) },
+    [CY_A_SUBGROUP] = { "subgroup", offsetof(CyAes, subgroup) },
     [CY_A_YMIN_FINAL] = { "ymin_final", 0 },
     [CY_A_YMAX_FINAL] = { "ymax_final", 0 },
 };

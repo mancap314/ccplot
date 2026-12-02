@@ -100,8 +100,9 @@ field or function without breaking code that compiles today.
   - `labs(.tag)` and the `plot.tag` theme settings;
   - facet `labeller`;
   - `arrow()` on segments, paths and lines;
-  - `sec_axis()` / `dup_axis()`;
-  - `geom_polygon`.
+  - `sec_axis()` / `dup_axis()`.
+
+  (`geom_polygon` came in Phase 12, after this review.)
 - **Scales:** `minor_breaks`, `n_breaks`, `oob`, `na_value` on position
   scales; `position` (axis side); `guide` on continuous position scales;
   `aesthetics` (one scale for several aesthetics); `space`; `palette`;

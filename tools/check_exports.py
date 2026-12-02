@@ -28,10 +28,19 @@ def exported(lib):
     if lib.endswith('.dll'):
         if shutil.which('objdump'):
             out = run(['objdump', '-p', lib])
-            # the export table: "[ord] name" lines after "[Ordinal/Name Pointer] Table"
+            # the export table: rows starting "[ord]" after "[Ordinal/Name Pointer]
+            # Table", the name last (binutils versions put more in between)
             table = out.split('[Ordinal/Name Pointer] Table', 1)
             if len(table) == 2:
-                return set(re.findall(r'^\s*\[\s*\d+\]\s+(\w+)', table[1], flags=re.M))
+                names = set()
+                for line in table[1].splitlines():
+                    if not re.match(r'^\s*\[\s*\d+\]', line):
+                        if names:
+                            break  # past the table
+                        continue
+                    names.add(line.split()[-1])
+                if names:
+                    return names
         out = run(['dumpbin', '/nologo', '/exports', lib])
         return set(re.findall(r'^\s+\d+\s+[0-9A-F]+\s+[0-9A-F]+\s+(\w+)', out, flags=re.M))
     if lib.endswith('.dylib'):

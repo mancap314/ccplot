@@ -37,7 +37,8 @@ See the **[gallery](docs/gallery/README.md)** for 41 examples, each shown next t
 its code and the equivalent ggplot2 call.
 The **[API reference](docs/reference.md)** lists every function and argument,
 and the **[compatibility policy](docs/compatibility.md)** says what stays
-stable from one version to the next.
+stable from one version to the next. Changes are listed in the
+**[changelog](CHANGELOG.md)**.
 
 ## Quick start
 

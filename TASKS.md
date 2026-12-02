@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 160 / 183 tasks done. Current phase: Phase 12, toward 1.0 (Phases 0–11 complete; v0.1.0 tagged after Phase 10, v0.2.0 after Phase 11); Phase 13 (3D) is planned for a future version.
+**Status:** 161 / 183 tasks done. Current phase: Phase 12, toward 1.0 (Phases 0–11 complete; v0.1.0 tagged after Phase 5, v0.2.0 after Phase 11); Phase 13 (3D) is planned for a future version.
 
 ---
 
@@ -196,7 +196,7 @@ and closes the gaps users meet first.
 - [x] Compatibility policy (`docs/compatibility.md`): semantic versioning, what is API (source compatibility) and what is not (the layout of method structs, internal headers, exact pixels within the golden tolerance), deprecation before removal
 - [x] Install and packaging: `install()` rules (library, header, licences), a CMake package config (`find_package(cyplot)` giving `cyplot::cyplot`), a pkg-config file; a CI job builds an example against the installed package
 - [x] Shared-library build (`BUILD_SHARED_LIBS`): only the public API exported (visibility, `__declspec(dllexport)`), a versioned soname; built and tested in CI on Linux, macOS and Windows
-- [ ] `CHANGELOG.md` (0.1.0 and 0.2.0 written up, then every release) and a release checklist (version in `CMakeLists.txt` and `cyplot.h`, changelog, tag, release notes)
+- [x] `CHANGELOG.md` (0.1.0 and 0.2.0 written up, then every release) and a release checklist (version in `CMakeLists.txt` and `cyplot.h`, changelog, tag, release notes)
 - [ ] `geom_polygon` (with `subgroup` holes), checked against R
 - [ ] Facet labellers: `label_value`, `label_both`, `labeller()` per variable, lookup tables (`as_labeller`)
 - [ ] Plot tags: `labs(.tag)`, `theme(.plot_tag, .plot_tag_position)`

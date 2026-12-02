@@ -96,7 +96,10 @@ jobs:
         if: matrix.shared == 'ON'
         shell: bash
         run: |
-          lib=$(ls build/libcyplot.so build/libcyplot.dylib build/cyplot.dll 2>/dev/null | head -1)
+          lib=
+          for f in build/libcyplot.so build/libcyplot.dylib build/cyplot.dll; do
+            if [ -f "$f" ]; then lib=$f; fi
+          done
           py=$(command -v python3 || command -v python)
           "$py" tools/check_exports.py include/cyplot.h "$lib"
 

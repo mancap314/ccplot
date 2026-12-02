@@ -83,6 +83,35 @@ jobs:
           TSAN_OPTIONS: halt_on_error=1 second_deadlock_stack=1
         run: ctest --test-dir build --output-on-failure
 
+      # The installed package, used as a user would: install, then build
+      # tests/install against it with find_package (and pkg-config on Linux)
+      - name: Install and build against the package
+        if: matrix.name == 'linux-gcc' || matrix.name == 'macos-clang' || matrix.name == 'windows-mingw'
+        run: |
+          set -e
+          prefix="${{ runner.temp }}/cyplot-install"
+          cmake --install build --prefix "$prefix"
+          cmake -S tests/install -B build-consumer -G Ninja -DCMAKE_BUILD_TYPE=${{ matrix.build_type || 'Debug' }} -DCMAKE_C_COMPILER=${{ matrix.cc }} -DCMAKE_PREFIX_PATH="$prefix"
+          cmake --build build-consumer
+          ./build-consumer/consumer consumer.png
+          if [ "${{ matrix.name }}" = linux-gcc ]; then
+            export PKG_CONFIG_PATH="$(dirname "$(find "$prefix" -name cyplot.pc)")"
+            echo "pkg-config: $(pkg-config --cflags --libs cyplot)"
+            gcc -std=c11 tests/install/main.c $(pkg-config --cflags --libs cyplot) -o consumer-pc
+            ./consumer-pc consumer-pc.png
+          fi
+
+      - name: Install and build against the package (MSVC)
+        if: matrix.name == 'windows-msvc'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $prefix = "${{ runner.temp }}/cyplot-install"
+          cmake --install build --prefix $prefix
+          cmake -S tests/install -B build-consumer -G Ninja -DCMAKE_BUILD_TYPE=${{ matrix.build_type || 'Debug' }} -DCMAKE_C_COMPILER=cl -DCMAKE_PREFIX_PATH="$prefix"
+          cmake --build build-consumer
+          ./build-consumer/consumer consumer.png
+
       # PDF output rasterised by MuPDF against cyplot's own PNG of each plot
       - name: Compare PDF pages with the PNG renders
         if: matrix.name == 'linux-gcc' && hashFiles('CMakeLists.txt') != ''

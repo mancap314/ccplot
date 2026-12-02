@@ -6,6 +6,7 @@ project(cyplot
     LANGUAGES C)
 
 option(CYPLOT_BUILD_TESTS "Build cyplot tests"           ${PROJECT_IS_TOP_LEVEL})
+option(CYPLOT_INSTALL     "Generate install rules (library, header, CMake package, pkg-config)" ${PROJECT_IS_TOP_LEVEL})
 option(CYPLOT_BUILD_TOOLS "Build developer tools"        ${PROJECT_IS_TOP_LEVEL})
 option(CYPLOT_BUILD_EXAMPLES "Build the examples"         ${PROJECT_IS_TOP_LEVEL})
 option(CYPLOT_WERROR      "Treat compiler warnings as errors" OFF)
@@ -95,12 +96,15 @@ add_custom_command(
     COMMENT "Embedding Liberation Sans fonts"
     VERBATIM)
 
+include(GNUInstallDirs)
 add_library(cyplot STATIC ${CYPLOT_SOURCES} ${CYPLOT_FONTS_C})
 add_library(cyplot::cyplot ALIAS cyplot)
 target_include_directories(cyplot
     PUBLIC  $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
+            $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
     PRIVATE ${PROJECT_SOURCE_DIR}/src)
-target_link_libraries(cyplot PRIVATE cyplot_warnings cyplot_stb)
+# build-only helpers: not part of the installed package
+target_link_libraries(cyplot PRIVATE $<BUILD_INTERFACE:cyplot_warnings> $<BUILD_INTERFACE:cyplot_stb>)
 if(NOT MSVC)
     # No fused multiply-add contraction: keeps rendering bit-identical across
     # compilers/CPUs so golden images match (clang contracts by default).
@@ -121,8 +125,50 @@ endif()
 if(NOT MSVC)
     find_library(CYPLOT_LIBM m)
     if(CYPLOT_LIBM)
-        target_link_libraries(cyplot PUBLIC ${CYPLOT_LIBM})
+        # by name, so that the installed package does not carry this path
+        target_link_libraries(cyplot PUBLIC m)
     endif()
+endif()
+
+# --- Install: library, header, licences, CMake package, pkg-config ----------
+if(CYPLOT_INSTALL)
+    include(CMakePackageConfigHelpers)
+    install(TARGETS cyplot EXPORT cyplotTargets
+            ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+            LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+            RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    install(FILES include/cyplot.h DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+    install(FILES LICENSE THIRD_PARTY_NOTICES.md DESTINATION ${CMAKE_INSTALL_DOCDIR})
+    install(FILES assets/fonts/LICENSE DESTINATION ${CMAKE_INSTALL_DOCDIR} RENAME LICENSE.LiberationSans)
+    install(FILES third_party/stb/LICENSE DESTINATION ${CMAKE_INSTALL_DOCDIR} RENAME LICENSE.stb)
+
+    set(CYPLOT_CMAKE_DIR ${CMAKE_INSTALL_LIBDIR}/cmake/cyplot)
+    install(EXPORT cyplotTargets NAMESPACE cyplot:: DESTINATION ${CYPLOT_CMAKE_DIR})
+    configure_package_config_file(cmake/cyplotConfig.cmake.in
+        ${PROJECT_BINARY_DIR}/cyplotConfig.cmake INSTALL_DESTINATION ${CYPLOT_CMAKE_DIR})
+    # docs/compatibility.md: source compatible within a major version from
+    # 1.0; before 1.0, within a minor version
+    if(PROJECT_VERSION_MAJOR EQUAL 0)
+        set(_cyplot_compat SameMinorVersion)
+    else()
+        set(_cyplot_compat SameMajorVersion)
+    endif()
+    write_basic_package_version_file(${PROJECT_BINARY_DIR}/cyplotConfigVersion.cmake
+        COMPATIBILITY ${_cyplot_compat})
+    install(FILES ${PROJECT_BINARY_DIR}/cyplotConfig.cmake ${PROJECT_BINARY_DIR}/cyplotConfigVersion.cmake
+            DESTINATION ${CYPLOT_CMAKE_DIR})
+
+    # pkg-config: relocatable (paths relative to the .pc file). The library
+    # is static, so its own dependencies go in Libs.
+    set(CYPLOT_PC_DIR ${CMAKE_INSTALL_LIBDIR}/pkgconfig)
+    string(REGEX REPLACE "[^/]+" ".." CYPLOT_PC_PREFIX_REL "${CYPLOT_PC_DIR}") # lib/pkgconfig -> ../..
+    if(WIN32)
+        set(CYPLOT_PC_LIBS "")
+    else()
+        set(CYPLOT_PC_LIBS "-lm -pthread")
+    endif()
+    configure_file(cmake/cyplot.pc.in ${PROJECT_BINARY_DIR}/cyplot.pc @ONLY)
+    install(FILES ${PROJECT_BINARY_DIR}/cyplot.pc DESTINATION ${CYPLOT_PC_DIR})
 endif()
 
 # --- Tools (imgdiff, PNG I/O helpers shared with tests) ---------------------

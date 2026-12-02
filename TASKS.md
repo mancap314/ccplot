@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 158 / 183 tasks done. Current phase: Phase 12, toward 1.0 (Phases 0–11 complete; v0.1.0 tagged after Phase 10, v0.2.0 after Phase 11); Phase 13 (3D) is planned for a future version.
+**Status:** 159 / 183 tasks done. Current phase: Phase 12, toward 1.0 (Phases 0–11 complete; v0.1.0 tagged after Phase 10, v0.2.0 after Phase 11); Phase 13 (3D) is planned for a future version.
 
 ---
 
@@ -194,7 +194,7 @@ plots keep their look. This phase settles the API, makes cyplot installable
 and closes the gaps users meet first.
 - [x] API review: names, argument structs and defaults against ggplot2 4.0, and every public short name and `cy_` long name; fix inconsistencies now, listing each breaking change
 - [x] Compatibility policy (`docs/compatibility.md`): semantic versioning, what is API (source compatibility) and what is not (the layout of method structs, internal headers, exact pixels within the golden tolerance), deprecation before removal
-- [ ] Install and packaging: `install()` rules (library, header, licences), a CMake package config (`find_package(cyplot)` giving `cyplot::cyplot`), a pkg-config file; a CI job builds an example against the installed package
+- [x] Install and packaging: `install()` rules (library, header, licences), a CMake package config (`find_package(cyplot)` giving `cyplot::cyplot`), a pkg-config file; a CI job builds an example against the installed package
 - [ ] Shared-library build (`BUILD_SHARED_LIBS`): only the public API exported (visibility, `__declspec(dllexport)`), a versioned soname; built and tested in CI on Linux, macOS and Windows
 - [ ] `CHANGELOG.md` (0.1.0 and 0.2.0 written up, then every release) and a release checklist (version in `CMakeLists.txt` and `cyplot.h`, changelog, tag, release notes)
 - [ ] `geom_polygon` (with `subgroup` holes), checked against R

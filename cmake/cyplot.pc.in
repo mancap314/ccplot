@@ -1,0 +1,10 @@
+prefix=${pcfiledir}/@CYPLOT_PC_PREFIX_REL@
+libdir=${prefix}/@CMAKE_INSTALL_LIBDIR@
+includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@
+
+Name: cyplot
+Description: @PROJECT_DESCRIPTION@
+URL: https://github.com/mancap314/cyplot
+Version: @PROJECT_VERSION@
+Cflags: -I${includedir}
+Libs: -L${libdir} -lcyplot @CYPLOT_PC_LIBS@

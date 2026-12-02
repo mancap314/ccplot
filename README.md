@@ -62,6 +62,26 @@ FetchContent_MakeAvailable(cyplot)
 target_link_libraries(myapp PRIVATE cyplot::cyplot)
 ```
 
+Or install it, then use it from CMake or any build system with pkg-config:
+
+```sh
+cmake --install build --prefix /opt/cyplot    # header, library, CMake package, cyplot.pc
+```
+
+```cmake
+find_package(cyplot 0.2 REQUIRED)              # with -DCMAKE_PREFIX_PATH=/opt/cyplot
+target_link_libraries(myapp PRIVATE cyplot::cyplot)
+```
+
+```sh
+export PKG_CONFIG_PATH=/opt/cyplot/lib/pkgconfig
+cc myapp.c $(pkg-config --cflags --libs cyplot) -o myapp
+```
+
+The library is static; the package brings its dependencies (libm and
+threads). [tests/install](tests/install) is a complete example, which CI
+builds against an installed copy on Linux, macOS and Windows.
+
 A first program:
 
 ```c

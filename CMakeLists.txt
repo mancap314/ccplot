@@ -97,18 +97,13 @@ add_custom_command(
     VERBATIM)
 
 include(GNUInstallDirs)
-add_library(cyplot STATIC ${CYPLOT_SOURCES} ${CYPLOT_FONTS_C})
-add_library(cyplot::cyplot ALIAS cyplot)
-target_include_directories(cyplot
-    PUBLIC  $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-            $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
-    PRIVATE ${PROJECT_SOURCE_DIR}/src)
-# build-only helpers: not part of the installed package
-target_link_libraries(cyplot PRIVATE $<BUILD_INTERFACE:cyplot_warnings> $<BUILD_INTERFACE:cyplot_stb>)
+if(NOT WIN32)
+    # the render thread pool (runtime/thread.c) uses POSIX threads
+    set(THREADS_PREFER_PTHREAD_FLAG ON)
+    find_package(Threads REQUIRED)
+endif()
 if(NOT MSVC)
-    # No fused multiply-add contraction: keeps rendering bit-identical across
-    # compilers/CPUs so golden images match (clang contracts by default).
-    target_compile_options(cyplot PRIVATE -ffp-contract=off)
+    find_library(CYPLOT_LIBM m)
 endif()
 if(MINGW AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
     # MinGW gcc keeps the stack 16-byte aligned but spills AVX registers with
@@ -116,19 +111,60 @@ if(MINGW AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
     set_source_files_properties(${PROJECT_SOURCE_DIR}/src/raster/simd_avx2.c
         ${PROJECT_SOURCE_DIR}/src/stat/kde_avx2.c PROPERTIES COMPILE_OPTIONS "-Wa,-muse-unaligned-vector-move")
 endif()
-if(NOT WIN32)
-    # the render thread pool (runtime/thread.c) uses POSIX threads
-    set(THREADS_PREFER_PTHREAD_FLAG ON)
-    find_package(Threads REQUIRED)
-    target_link_libraries(cyplot PUBLIC Threads::Threads)
-endif()
-if(NOT MSVC)
-    find_library(CYPLOT_LIBM m)
+
+# What every build of the library needs (the library itself, and the static
+# copy for the tests in a shared build).
+function(cyplot_library_setup t)
+    target_include_directories(${t}
+        PUBLIC  $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
+                $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+        PRIVATE ${PROJECT_SOURCE_DIR}/src)
+    # build-only helpers: not part of the installed package
+    target_link_libraries(${t} PRIVATE $<BUILD_INTERFACE:cyplot_warnings> $<BUILD_INTERFACE:cyplot_stb>)
+    if(NOT MSVC)
+        # No fused multiply-add contraction: keeps rendering bit-identical
+        # across compilers/CPUs so golden images match (clang contracts by
+        # default).
+        target_compile_options(${t} PRIVATE -ffp-contract=off)
+    endif()
+    if(NOT WIN32)
+        target_link_libraries(${t} PUBLIC Threads::Threads)
+    endif()
     if(CYPLOT_LIBM)
         # by name, so that the installed package does not carry this path
-        target_link_libraries(cyplot PUBLIC m)
+        target_link_libraries(${t} PUBLIC m)
     endif()
+endfunction()
+
+# cyplot: shared with BUILD_SHARED_LIBS, else static.
+add_library(cyplot ${CYPLOT_SOURCES} ${CYPLOT_FONTS_C})
+add_library(cyplot::cyplot ALIAS cyplot)
+cyplot_library_setup(cyplot)
+if(BUILD_SHARED_LIBS)
+    # only the functions marked CYPLOT_API are exported; the soname carries
+    # MAJOR.MINOR (docs/compatibility.md: the ABI holds within a minor version)
+    target_compile_definitions(cyplot PUBLIC CYPLOT_SHARED PRIVATE CYPLOT_BUILDING)
+    set_target_properties(cyplot PROPERTIES
+        C_VISIBILITY_PRESET hidden
+        VERSION ${PROJECT_VERSION}
+        SOVERSION ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR})
+    # The tests and tools call internal functions, which the shared library
+    # does not export: they link a static copy built from the same sources.
+    add_library(cyplot_internal STATIC ${CYPLOT_SOURCES} ${CYPLOT_FONTS_C})
+    cyplot_library_setup(cyplot_internal)
+else()
+    add_library(cyplot_internal ALIAS cyplot)
 endif()
+
+# Copies the DLLs a program uses next to it (Windows shared builds), so that
+# it runs from the build tree.
+function(cyplot_copy_runtime_dlls t)
+    if(WIN32 AND BUILD_SHARED_LIBS)
+        add_custom_command(TARGET ${t} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_RUNTIME_DLLS:${t}> $<TARGET_FILE_DIR:${t}>
+            COMMAND_EXPAND_LISTS)
+    endif()
+endfunction()
 
 # --- Install: library, header, licences, CMake package, pkg-config ----------
 if(CYPLOT_INSTALL)
@@ -158,14 +194,23 @@ if(CYPLOT_INSTALL)
     install(FILES ${PROJECT_BINARY_DIR}/cyplotConfig.cmake ${PROJECT_BINARY_DIR}/cyplotConfigVersion.cmake
             DESTINATION ${CYPLOT_CMAKE_DIR})
 
-    # pkg-config: relocatable (paths relative to the .pc file). The library
-    # is static, so its own dependencies go in Libs.
+    # pkg-config: relocatable (paths relative to the .pc file). A static
+    # library's own dependencies go in Libs, a shared one's in Libs.private.
     set(CYPLOT_PC_DIR ${CMAKE_INSTALL_LIBDIR}/pkgconfig)
     string(REGEX REPLACE "[^/]+" ".." CYPLOT_PC_PREFIX_REL "${CYPLOT_PC_DIR}") # lib/pkgconfig -> ../..
     if(WIN32)
-        set(CYPLOT_PC_LIBS "")
+        set(_cyplot_deps "")
     else()
-        set(CYPLOT_PC_LIBS "-lm -pthread")
+        set(_cyplot_deps "-lm -pthread")
+    endif()
+    if(BUILD_SHARED_LIBS)
+        set(CYPLOT_PC_CFLAGS "-DCYPLOT_SHARED")
+        set(CYPLOT_PC_LIBS "")
+        set(CYPLOT_PC_LIBS_PRIVATE "${_cyplot_deps}")
+    else()
+        set(CYPLOT_PC_CFLAGS "")
+        set(CYPLOT_PC_LIBS "${_cyplot_deps}")
+        set(CYPLOT_PC_LIBS_PRIVATE "")
     endif()
     configure_file(cmake/cyplot.pc.in ${PROJECT_BINARY_DIR}/cyplot.pc @ONLY)
     install(FILES ${PROJECT_BINARY_DIR}/cyplot.pc DESTINATION ${CYPLOT_PC_DIR})

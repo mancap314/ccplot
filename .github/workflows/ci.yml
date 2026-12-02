@@ -18,6 +18,11 @@ jobs:
           - { name: linux-clang,   os: ubuntu-latest,  cc: clang, shell: bash }
           - { name: linux-asan,    os: ubuntu-latest,  cc: gcc,   shell: bash, sanitize: "ON" }
           - { name: linux-tsan,    os: ubuntu-latest,  cc: clang, shell: bash, tsan: "ON" }
+          # Shared libraries: the tests use a static copy, the examples and
+          # the installed package the shared library
+          - { name: linux-gcc-shared,    os: ubuntu-latest,  cc: gcc,   shell: bash, shared: "ON" }
+          - { name: macos-clang-shared,  os: macos-latest,   cc: clang, shell: bash, shared: "ON" }
+          - { name: windows-msvc-shared, os: windows-latest, cc: cl,    shell: pwsh, shared: "ON" }
           - { name: macos-clang,   os: macos-latest,   cc: clang, shell: bash }
           - { name: windows-msvc,  os: windows-latest, cc: cl,    shell: pwsh }
           - { name: windows-mingw, os: windows-latest, cc: gcc,   shell: "msys2 {0}" }
@@ -66,6 +71,7 @@ jobs:
           -DCMAKE_C_COMPILER=${{ matrix.cc }}
           -DCYPLOT_SANITIZE=${{ matrix.sanitize || 'OFF' }}
           -DCYPLOT_TSAN=${{ matrix.tsan || 'OFF' }}
+          -DBUILD_SHARED_LIBS=${{ matrix.shared || 'OFF' }}
 
       - name: Build
         if: hashFiles('CMakeLists.txt') != ''
@@ -85,8 +91,17 @@ jobs:
 
       # The installed package, used as a user would: install, then build
       # tests/install against it with find_package (and pkg-config on Linux)
+      # A shared library exports exactly the functions marked CYPLOT_API
+      - name: Check the exported symbols
+        if: matrix.shared == 'ON'
+        shell: bash
+        run: |
+          lib=$(ls build/libcyplot.so build/libcyplot.dylib build/cyplot.dll 2>/dev/null | head -1)
+          py=$(command -v python3 || command -v python)
+          "$py" tools/check_exports.py include/cyplot.h "$lib"
+
       - name: Install and build against the package
-        if: matrix.name == 'linux-gcc' || matrix.name == 'macos-clang' || matrix.name == 'windows-mingw'
+        if: matrix.name == 'linux-gcc' || matrix.name == 'macos-clang' || matrix.name == 'windows-mingw' || matrix.name == 'linux-gcc-shared' || matrix.name == 'macos-clang-shared'
         run: |
           set -e
           prefix="${{ runner.temp }}/cyplot-install"
@@ -94,15 +109,15 @@ jobs:
           cmake -S tests/install -B build-consumer -G Ninja -DCMAKE_BUILD_TYPE=${{ matrix.build_type || 'Debug' }} -DCMAKE_C_COMPILER=${{ matrix.cc }} -DCMAKE_PREFIX_PATH="$prefix"
           cmake --build build-consumer
           ./build-consumer/consumer consumer.png
-          if [ "${{ matrix.name }}" = linux-gcc ]; then
+          case "${{ matrix.name }}" in linux-gcc*)
             export PKG_CONFIG_PATH="$(dirname "$(find "$prefix" -name cyplot.pc)")"
             echo "pkg-config: $(pkg-config --cflags --libs cyplot)"
             gcc -std=c11 tests/install/main.c $(pkg-config --cflags --libs cyplot) -o consumer-pc
-            ./consumer-pc consumer-pc.png
-          fi
+            LD_LIBRARY_PATH="$(pkg-config --variable=libdir cyplot)" ./consumer-pc consumer-pc.png
+          esac
 
       - name: Install and build against the package (MSVC)
-        if: matrix.name == 'windows-msvc'
+        if: matrix.name == 'windows-msvc' || matrix.name == 'windows-msvc-shared'
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
@@ -110,6 +125,7 @@ jobs:
           cmake --install build --prefix $prefix
           cmake -S tests/install -B build-consumer -G Ninja -DCMAKE_BUILD_TYPE=${{ matrix.build_type || 'Debug' }} -DCMAKE_C_COMPILER=cl -DCMAKE_PREFIX_PATH="$prefix"
           cmake --build build-consumer
+          $env:PATH = "$prefix/bin;$env:PATH"   # the DLL, in a shared build
           ./build-consumer/consumer consumer.png
 
       # PDF output rasterised by MuPDF against cyplot's own PNG of each plot

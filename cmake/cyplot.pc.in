@@ -6,5 +6,6 @@ Name: cyplot
 Description: @PROJECT_DESCRIPTION@
 URL: https://github.com/mancap314/cyplot
 Version: @PROJECT_VERSION@
-Cflags: -I${includedir}
+Cflags: -I${includedir} @CYPLOT_PC_CFLAGS@
 Libs: -L${libdir} -lcyplot @CYPLOT_PC_LIBS@
+Libs.private: @CYPLOT_PC_LIBS_PRIVATE@

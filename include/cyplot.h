@@ -30,6 +30,28 @@
 #endif
 #endif
 
+/*
+ * CYPLOT_API marks the public functions. In a shared library build
+ * (CYPLOT_SHARED, set for you by the CMake package and pkg-config) they
+ * are the only symbols the library exports: dllexport while building it,
+ * dllimport when using it on Windows, default visibility elsewhere. In a
+ * static library it is empty.
+ */
+#if defined(CYPLOT_SHARED)
+#if defined(_WIN32)
+#if defined(CYPLOT_BUILDING)
+#define CYPLOT_API __declspec(dllexport)
+#else
+#define CYPLOT_API __declspec(dllimport)
+#endif
+#elif defined(__GNUC__) || defined(__clang__)
+#define CYPLOT_API __attribute__((visibility("default")))
+#endif
+#endif
+#ifndef CYPLOT_API
+#define CYPLOT_API
+#endif
+
 /* "Not given" for optional numeric arguments (NaN). */
 #define CY_NA NAN
 
@@ -61,7 +83,7 @@ extern "C" {
 #endif
 
 /* Library version as "MAJOR.MINOR.PATCH". */
-const char *cyplot_version(void);
+CYPLOT_API const char *cyplot_version(void);
 
 /* ------------------------------------------------------------------------ */
 /* Fluent-object runtime                                                     */
@@ -122,9 +144,9 @@ typedef struct CyObj {
  * message is per thread. The first error is kept until cleared, so it names
  * the original cause.
  */
-const char *cyplot_last_error(void);   /* "" if no error */
-void cyplot_clear_error(void);
-int cyplot_failed(const void *obj);    /* 1 if a fluent object has failed */
+CYPLOT_API const char *cyplot_last_error(void);   /* "" if no error */
+CYPLOT_API void cyplot_clear_error(void);
+CYPLOT_API int cyplot_failed(const void *obj);    /* 1 if a fluent object has failed */
 #ifndef CYPLOT_NO_DOLLAR
 #define $(obj) ((obj)->bind(obj))
 #define $$ keep()
@@ -147,20 +169,20 @@ typedef struct CyImage {
 } CyImage;
 
 /* New image filled with transparent black. Returns NULL on failure. */
-CyImage *cy_image_new(int width, int height);
+CYPLOT_API CyImage *cy_image_new(int width, int height);
 
 /* Frees the image and its pixels. NULL is allowed. */
-void cy_image_free(CyImage *img);
+CYPLOT_API void cy_image_free(CyImage *img);
 
 /* Writes the image as a PNG file. Returns 0 on success, -1 on failure. */
-int cy_image_save_png(const CyImage *img, const char *path);
+CYPLOT_API int cy_image_save_png(const CyImage *img, const char *path);
 /* As cy_image_save_png(), recording `dpi` in the file (pHYs) so that it
  * prints at its physical size. */
-int cy_image_save_png_dpi(const CyImage *img, const char *path, double dpi);
+CYPLOT_API int cy_image_save_png_dpi(const CyImage *img, const char *path, double dpi);
 /* As cy_image_save_png_dpi() (dpi <= 0: none recorded), at zlib
  * compression `level`: 0 stores, 1 is the fastest, 9 the smallest; -1 is
  * the default, 6. */
-int cy_image_save_png_level(const CyImage *img, const char *path, double dpi, int level);
+CYPLOT_API int cy_image_save_png_level(const CyImage *img, const char *path, double dpi, int level);
 
 /*
  * Pixel layouts for renderers that do not take RGBA directly. Combine one
@@ -180,7 +202,7 @@ enum {
 /* A new image with the pixels of `src` (RGBA, straight alpha, as rendered)
  * converted to `format`. Only the byte layout differs; do not pass the
  * result to cy_image_save_png(). NULL on failure or an unknown format. */
-CyImage *cy_image_convert(const CyImage *src, int format);
+CYPLOT_API CyImage *cy_image_convert(const CyImage *src, int format);
 
 /* ------------------------------------------------------------------------ */
 /* Data frames                                                               */
@@ -232,7 +254,7 @@ struct CyDataFrame {
 };
 
 /* A new, empty data frame (ephemeral; becomes the current data frame). */
-CyDataFrame *cy_df_new(void);
+CYPLOT_API CyDataFrame *cy_df_new(void);
 
 typedef enum {
     CY_COL_NUM = 1,    /* double; NA is NaN (cy_is_na)            */
@@ -246,25 +268,25 @@ typedef enum {
 #define CY_NA_INT (-2147483647 - 1)
 
 /* 1 if a numeric value is NA (NaN). */
-int cy_is_na(double v);
+CYPLOT_API int cy_is_na(double v);
 
 /* Shape and column access. Column indices are 0-based. Accessors return
  * NULL or -1 when the index or type does not match. Returned data is owned
  * by the data frame. */
-int cy_df_nrow(const CyDataFrame *df);
-int cy_df_ncol(const CyDataFrame *df);
-int cy_df_find(const CyDataFrame *df, const char *name); /* index or -1 */
-const char *cy_df_name(const CyDataFrame *df, int col);
-CyColType cy_df_type(const CyDataFrame *df, int col);   /* 0 if invalid */
-const double *cy_df_num(const CyDataFrame *df, int col);
-const char *const *cy_df_str(const CyDataFrame *df, int col);
-const int *cy_df_codes(const CyDataFrame *df, int col);
-int cy_df_nlevels(const CyDataFrame *df, int col);
-const char *cy_df_level(const CyDataFrame *df, int col, int level);
-const char *cy_df_rowname(const CyDataFrame *df, int row); /* NULL if none */
+CYPLOT_API int cy_df_nrow(const CyDataFrame *df);
+CYPLOT_API int cy_df_ncol(const CyDataFrame *df);
+CYPLOT_API int cy_df_find(const CyDataFrame *df, const char *name); /* index or -1 */
+CYPLOT_API const char *cy_df_name(const CyDataFrame *df, int col);
+CYPLOT_API CyColType cy_df_type(const CyDataFrame *df, int col);   /* 0 if invalid */
+CYPLOT_API const double *cy_df_num(const CyDataFrame *df, int col);
+CYPLOT_API const char *const *cy_df_str(const CyDataFrame *df, int col);
+CYPLOT_API const int *cy_df_codes(const CyDataFrame *df, int col);
+CYPLOT_API int cy_df_nlevels(const CyDataFrame *df, int col);
+CYPLOT_API const char *cy_df_level(const CyDataFrame *df, int col, int level);
+CYPLOT_API const char *cy_df_rowname(const CyDataFrame *df, int row); /* NULL if none */
 
 /* Releases a data frame (also fine for one that was never kept). */
-void cy_df_free(CyDataFrame *df);
+CYPLOT_API void cy_df_free(CyDataFrame *df);
 
 /*
  * Reads CSV data, like R's read.csv(), into a new (ephemeral) data frame:
@@ -287,7 +309,7 @@ typedef struct {
     const char *const *na;       /* extra NA strings, NULL-terminated      */
     int strings_as_factors;      /* 1: string columns become factors       */
 } CyCsvArgs;
-CyDataFrame *cy_read_csv_(CyCsvArgs a);
+CYPLOT_API CyDataFrame *cy_read_csv_(CyCsvArgs a);
 #define cy_read_csv(...) cy_read_csv_(CY_ARGS(CyCsvArgs, __VA_ARGS__))
 
 /*
@@ -299,7 +321,7 @@ CyDataFrame *cy_read_csv_(CyCsvArgs a);
  * Unknown names give a failed data frame. Short names: mtcars, iris, mpg,
  * economics.
  */
-CyDataFrame *cy_dataset(const char *name);
+CYPLOT_API CyDataFrame *cy_dataset(const char *name);
 
 /* ------------------------------------------------------------------------ */
 /* Plots                                                                     */
@@ -527,7 +549,7 @@ typedef struct {
     int reverse;
 } CyPositionArgs;
 #define CY_POSITION_ARGS(...)                                                      ((CyPositionArgs){ .width = CY_NA, .height = CY_NA, .padding = CY_NA,                             .vjust = CY_NA, .x = CY_NA, .y = CY_NA, .seed = CY_NA,                         ._cy = 0, __VA_ARGS__ })
-const char *cy_position_(const char *name, CyPositionArgs a);
+CYPLOT_API const char *cy_position_(const char *name, CyPositionArgs a);
 #define cy_position_dodge(...) cy_position_("dodge", CY_POSITION_ARGS(__VA_ARGS__))
 #define cy_position_dodge2(...) cy_position_("dodge2", CY_POSITION_ARGS(__VA_ARGS__))
 #define cy_position_identity() "identity"
@@ -1058,7 +1080,7 @@ typedef struct {
                      .compression = -1, ._cy = 0, __VA_ARGS__ })
 
 /* Frees a string returned by cyplot (render_svg()). NULL is ignored. */
-void cy_string_free(char *s);
+CYPLOT_API void cy_string_free(char *s);
 
 /*
  * Plot methods (fluent; they act on the current plot). See the short names
@@ -1196,11 +1218,11 @@ struct CyPlot {
 
 /* Creates a plot (ephemeral; becomes the current plot). Takes ownership of
  * an ephemeral data frame, and shares a kept one. */
-CyPlot *cy_cyplot_(CyPlotArgs a);
+CYPLOT_API CyPlot *cy_cyplot_(CyPlotArgs a);
 #define cy_cyplot(...) cy_cyplot_(CY_ARGS(CyPlotArgs, __VA_ARGS__))
 
 /* Releases a plot (also fine for one that was never kept). */
-void cyplot_free(CyPlot *p);
+CYPLOT_API void cyplot_free(CyPlot *p);
 
 /* ------------------------------------------------------------------------ */
 /* Short names (define CYPLOT_NO_SHORT_NAMES to disable)                     */

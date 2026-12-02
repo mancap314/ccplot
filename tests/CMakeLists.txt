@@ -6,7 +6,7 @@ file(MAKE_DIRECTORY ${CYPLOT_TEST_OUTPUT_DIR})
 function(cyplot_add_test name)
     add_executable(${name} ${ARGN})
     target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/src)
-    target_link_libraries(${name} PRIVATE cyplot cyplot_warnings)
+    target_link_libraries(${name} PRIVATE cyplot_internal cyplot_warnings)
     target_compile_definitions(${name} PRIVATE
         CYPLOT_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
         CYPLOT_TEST_OUTPUT_DIR="${CYPLOT_TEST_OUTPUT_DIR}")

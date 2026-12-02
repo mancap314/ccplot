@@ -78,9 +78,13 @@ export PKG_CONFIG_PATH=/opt/cyplot/lib/pkgconfig
 cc myapp.c $(pkg-config --cflags --libs cyplot) -o myapp
 ```
 
-The library is static; the package brings its dependencies (libm and
-threads). [tests/install](tests/install) is a complete example, which CI
-builds against an installed copy on Linux, macOS and Windows.
+The library is static by default; the package brings its dependencies
+(libm and threads). Configure with `-DBUILD_SHARED_LIBS=ON` for a shared
+library (`libcyplot.so`, `.dylib` or `cyplot.dll`). It exports only the
+functions of `cyplot.h`, and its soname carries MAJOR.MINOR (see the
+[compatibility policy](docs/compatibility.md)). [tests/install](tests/install)
+is a complete example, which CI builds against installed copies, static and
+shared, on Linux, macOS and Windows.
 
 A first program:
 

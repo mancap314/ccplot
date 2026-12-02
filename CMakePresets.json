@@ -7,7 +7,7 @@
       "hidden": true,
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/${presetName}",
-      "cacheVariables": { "CCPLOT_WERROR": "ON" }
+      "cacheVariables": { "CYPLOT_WERROR": "ON" }
     },
     {
       "name": "gcc-debug",

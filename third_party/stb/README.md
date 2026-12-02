@@ -10,7 +10,7 @@ Source: https://github.com/nothings/stb at commit
 | `stb_image.h` | v2.34 | tests and tools only (reading PNGs for image comparison) |
 
 License: dual-licensed, MIT or public domain, at the user's choice. See
-[LICENSE](LICENSE). ccplot uses them under the MIT alternative.
+[LICENSE](LICENSE). cyplot uses them under the MIT alternative.
 
 Inside the library, each implementation is compiled with `STBTT_STATIC` /
 `STB_IMAGE_WRITE_STATIC`, so its symbols never clash with a copy of stb in the

@@ -83,7 +83,7 @@ static double ibeta(double a, double b, double x)
 }
 
 /* pt(t, df): Student t distribution function. */
-double cc_pt_dist(double t, double df)
+double cy_pt_dist(double t, double df)
 {
     double x = df / (df + t * t);
     double tail = 0.5 * ibeta(df / 2, 0.5, x); /* P(T > |t|) */
@@ -91,17 +91,17 @@ double cc_pt_dist(double t, double df)
 }
 
 /* qt(p, df) for 0 < p < 1: bisection on pt to double precision. */
-double cc_qt_dist(double p, double df)
+double cy_qt_dist(double p, double df)
 {
     if (!(p > 0 && p < 1) || !(df > 0)) return NAN;
     if (p == 0.5) return 0;
-    if (p < 0.5) return -cc_qt_dist(1 - p, df);
+    if (p < 0.5) return -cy_qt_dist(1 - p, df);
     double lo = 0, hi = 1;
-    while (cc_pt_dist(hi, df) < p && hi < 1e300) lo = hi, hi *= 2;
+    while (cy_pt_dist(hi, df) < p && hi < 1e300) lo = hi, hi *= 2;
     for (int i = 0; i < 200; i++) {
         double mid = 0.5 * (lo + hi);
         if (mid == lo || mid == hi) break;
-        if (cc_pt_dist(mid, df) < p) lo = mid;
+        if (cy_pt_dist(mid, df) < p) lo = mid;
         else hi = mid;
     }
     return 0.5 * (lo + hi);
@@ -118,7 +118,7 @@ double cc_qt_dist(double p, double df)
  * first (fitted values do not change). Returns the residual degrees of
  * freedom, or -1 if the fit is rank deficient or out of memory.
  */
-int cc_lm_poly(const double *x, const double *y, const double *w, int n, int degree, const double *xs,
+int cy_lm_poly(const double *x, const double *y, const double *w, int n, int degree, const double *xs,
                int nout, double *fit, double *se)
 {
     int p = degree + 1;
@@ -229,12 +229,12 @@ static int formula_degree(const char *f)
     return -1;
 }
 
-static int smooth_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, const cc_stat_ctx *ctx,
+static int smooth_group(const cy_layer *l, const cy_ldata *g, cy_ldata *res, const cy_stat_ctx *ctx,
                         char *err, size_t errsz)
 {
-    const CcLayerArgs *p = &l->params;
-    const double *x = cc_ldata_num(g, CC_A_X), *y = cc_ldata_num(g, CC_A_Y);
-    const double *wt = cc_ldata_num(g, CC_A_WEIGHT);
+    const CyLayerArgs *p = &l->params;
+    const double *x = cy_ldata_num(g, CY_A_X), *y = cy_ldata_num(g, CY_A_Y);
+    const double *wt = cy_ldata_num(g, CY_A_WEIGHT);
     double *xs = malloc((size_t)(g->n > 0 ? g->n : 1) * sizeof *xs);
     double *ys = malloc((size_t)(g->n > 0 ? g->n : 1) * sizeof *ys);
     double *ws = malloc((size_t)(g->n > 0 ? g->n : 1) * sizeof *ws);
@@ -267,9 +267,9 @@ static int smooth_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, con
     double df = 0;
     if (ctx->loess) {
         double span = p->span == p->span ? p->span : 0.75;
-        if (cc_loess(xs, ys, ws, m, span, 2, grid, nout, fit, want_se ? se : NULL, &df)) df = -1;
+        if (cy_loess(xs, ys, ws, m, span, 2, grid, nout, fit, want_se ? se : NULL, &df)) df = -1;
     } else {
-        df = cc_lm_poly(xs, ys, ws, m, ctx->degree, grid, nout, fit, want_se ? se : NULL);
+        df = cy_lm_poly(xs, ys, ws, m, ctx->degree, grid, nout, fit, want_se ? se : NULL);
     }
     if (df < 0) {
         free(xs), free(ys), free(ws), free(grid), free(fit), free(se);
@@ -278,15 +278,15 @@ static int smooth_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, con
         return -1;
     }
     double level = p->level == p->level ? p->level : 0.95;
-    double q = df > 0 ? cc_qt_dist((1 + level) / 2, df) : NAN;
+    double q = df > 0 ? cy_qt_dist((1 + level) / 2, df) : NAN;
     res->n = nout;
-    double *rx = cc_ldata_set_num(res, CC_A_X), *ry = cc_ldata_set_num(res, CC_A_Y);
+    double *rx = cy_ldata_set_num(res, CY_A_X), *ry = cy_ldata_set_num(res, CY_A_Y);
     if (!rx || !ry) goto oom;
     double *rmin = NULL, *rmax = NULL, *rse = NULL;
     if (want_se) {
-        rmin = cc_ldata_set_num(res, CC_A_YMIN);
-        rmax = cc_ldata_set_num(res, CC_A_YMAX);
-        rse = cc_ldata_add_extra(res, "se");
+        rmin = cy_ldata_set_num(res, CY_A_YMIN);
+        rmax = cy_ldata_set_num(res, CY_A_YMAX);
+        rse = cy_ldata_add_extra(res, "se");
         if (!rmin || !rmax || !rse) goto oom;
     }
     for (int i = 0; i < nout; i++) {
@@ -306,11 +306,11 @@ oom:
     return -1;
 }
 
-static int smooth_compute(const cc_layer *l, const cc_ldata *in, cc_ldata *out, const cc_stat_ctx *ctx,
+static int smooth_compute(const cy_layer *l, const cy_ldata *in, cy_ldata *out, const cy_stat_ctx *ctx,
                           char *err, size_t errsz)
 {
     memset(out, 0, sizeof *out);
-    if (!cc_ldata_num(in, CC_A_X) || !cc_ldata_num(in, CC_A_Y)) {
+    if (!cy_ldata_num(in, CY_A_X) || !cy_ldata_num(in, CY_A_Y)) {
         snprintf(err, errsz, "stat_smooth() requires numeric x and y aesthetics");
         return -1;
     }
@@ -347,11 +347,11 @@ static int smooth_compute(const cc_layer *l, const cc_ldata *in, cc_ldata *out, 
         snprintf(err, errsz, "stat_smooth(): method \"loess\" takes the formula \"y ~ x\"");
         return -1;
     }
-    cc_stat_ctx c = *ctx;
+    cy_stat_ctx c = *ctx;
     c.degree = degree;
     c.loess = loess;
-    return cc_stat_by_group(l, in, out, &c, smooth_group, err, errsz);
+    return cy_stat_by_group(l, in, out, &c, smooth_group, err, errsz);
 }
 
-const cc_stat CC_STAT_SMOOTH = { .name = "smooth", .compute = smooth_compute,
+const cy_stat CY_STAT_SMOOTH = { .name = "smooth", .compute = smooth_compute,
     .orient = { .ok = 1, .ambiguous = 1 } };

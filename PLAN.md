@@ -1,4 +1,4 @@
-# ccplot — Development Plan
+# cyplot — Development Plan
 
 A ggplot2-style grammar-of-graphics plotting library in pure C11. It renders to
 an RGBA pixel buffer that can be shown with SDL3 or any other renderer, or saved
@@ -7,7 +7,7 @@ as PNG. The public API is a fluent interface using the technique from
 
 ```c
 Image *img =
-  ccplot(mtcars, aes(.x = "wt", .y = "mpg", .colour = "factor(cyl)"))
+  cyplot(mtcars, aes(.x = "wt", .y = "mpg", .colour = "factor(cyl)"))
     ->geom_point(.size = 3, .alpha = 0.7)
     ->geom_smooth(.method = "lm", .se = true)
     ->facet_wrap("~ am")
@@ -28,7 +28,7 @@ image_save_png(img, "plot.png");
   function names, argument names, defaults and visual defaults (`theme_grey`,
   the hue palette, the expansion rules, tick placement).
 - Pure C11. The only dependency is the vendored `stb_truetype.h` (the PNG
-  encoder is ccplot's own; tools and tests also use `stb_image.h` and
+  encoder is cyplot's own; tools and tests also use `stb_image.h` and
   `stb_image_write.h`). No other runtime dependencies.
 - Build with both MinGW gcc and MSVC. Linux and macOS should come for free.
 - Output looks visually close to ggplot2. Pixel-identical output is not a goal.
@@ -45,9 +45,9 @@ image_save_png(img, "plot.png");
 
 ## 2. API conventions
 
-| ggplot2 | ccplot |
+| ggplot2 | cyplot |
 |---|---|
-| `ggplot(df, aes(x = wt))` | `ccplot(df, aes(.x = "wt"))` |
+| `ggplot(df, aes(x = wt))` | `cyplot(df, aes(.x = "wt"))` |
 | `+ geom_point(size = 3)` | `->geom_point(.size = 3)` |
 | `facet_wrap(~ cyl)` | `->facet_wrap("~ cyl")` |
 | `ggsave("f.png", w, h)` | `->render(w, h)` then `image_save_png(img, path)`, or `->save_png(path, w, h)` |
@@ -64,22 +64,22 @@ image_save_png(img, "plot.png");
   - reference counting for temporaries. Objects such as `aes()` start with
     `refs == 0` and are freed by the method that consumes them.
 - **Re-binding a stored plot.** A stored plot is re-entered with `$(p)->...`.
-  `ccplot()` binds automatically. This is a documented pitfall: calling
+  `cyplot()` binds automatically. This is a documented pitfall: calling
   `p->geom_point()` after building a second plot `q` acts on `q`.
   - **Debug-build guard:** each method asserts that the current self matches
     the receiver, where it can tell.
 - **Sticky errors.** A chain can't return an error midway. Errors are recorded
   on the plot, and later methods do nothing. `render()` returns NULL, and the
-  message is available from `ccplot_last_error()`.
+  message is available from `cyplot_last_error()`.
 - **Ownership:**
   - `render()` returns an `Image*` that the caller owns and frees with
     `image_free()`.
-  - The plot is freed with `ccplot_free(p)`. A one-shot chain that ends in
+  - The plot is freed with `cyplot_free(p)`. A one-shot chain that ends in
     `->render()` or `->save_png()` frees itself.
   - Data frames are reference-counted and shared.
 - **Short names.** Unprefixed names (`aes`, `geom_point`, `theme_minimal`) are
-  macros in `ccplot.h`. Define `CCPLOT_NO_SHORT_NAMES` to get only the
-  prefixed `cc_` forms.
+  macros in `cyplot.h`. Define `CYPLOT_NO_SHORT_NAMES` to get only the
+  prefixed `cy_` forms.
 
 ---
 
@@ -88,7 +88,7 @@ image_save_png(img, "plot.png");
 The pipeline mirrors `ggplot_build()` and `ggplot_gtable()`:
 
 ```
- Fluent API (ccplot.h)  ──builds──▶  Plot spec (layers, scales, coord, facet, theme, labels)
+ Fluent API (cyplot.h)  ──builds──▶  Plot spec (layers, scales, coord, facet, theme, labels)
                                           │
                           render(w,h)     ▼
   1. evaluate aesthetics per layer (column lookup, expressions)
@@ -107,8 +107,8 @@ The pipeline mirrors `ggplot_build()` and `ggplot_gtable()`:
 ### Source layout
 
 ```
-ccplot/
-  include/ccplot.h          public API (single include)
+cyplot/
+  include/cyplot.h          public API (single include)
   src/
     raster/   canvas.c path.c stroke.c raster.c text.c color.c
     runtime/  chain.c (self stack, refcount)
@@ -218,7 +218,7 @@ and fix iterations. Each phase ends with passing tests and a short demo image.
   strips and `scales = "free" / "free_x" / "free_y"`.
 - `render()`, `save_png()`, and an `image_to_sdl` example (SDL3 lives in the
   example only, never as a library dependency).
-- `image_convert(img, CC_FMT_BGRA | CC_PREMULTIPLIED)` for renderers that need
+- `image_convert(img, CY_FMT_BGRA | CY_PREMULTIPLIED)` for renderers that need
   another layout, such as Win32 GDI or Cairo.
 - The SDL3 example re-renders on window resize and uses the window's pixel
   density as the DPI, so plots stay sharp on high-DPI displays.
@@ -263,7 +263,7 @@ and fix iterations. Each phase ends with passing tests and a short demo image.
 - Performance: large scatter plots of 1M points, and glyph and shape caching.
 - SVG and PDF backends through the drawing interface (PDF with the bundled
   font embedded), and physical output sizes (in, cm, mm, px with dpi).
-- API reference docs and a gallery showing the ccplot code next to each
+- API reference docs and a gallery showing the cyplot code next to each
   image.
 
 **Everyday-ggplot coverage (about 80%) is reached after Phase 9: roughly

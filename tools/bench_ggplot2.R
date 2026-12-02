@@ -1,10 +1,10 @@
-# ggplot2 side of the ccplot / ggplot2 comparison (docs/benchmarks.md).
+# ggplot2 side of the cyplot / ggplot2 comparison (docs/benchmarks.md).
 # Each workload builds a plot and saves it as a PNG with ggsave() (the
 # device ggsave picks: ragg when installed, else grDevices::png). The time
 # is the median of `reps` runs after one warm-up run.
 #   Rscript tools/bench_ggplot2.R [reps]
 # Prints one line per workload, in the order and with the names of
-# `ccplot_bench --compare`.
+# `cyplot_bench --compare`.
 suppressPackageStartupMessages(library(ggplot2))
 
 args <- commandArgs(trailingOnly = TRUE)

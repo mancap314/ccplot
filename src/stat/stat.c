@@ -12,10 +12,10 @@
 /* ------------------------------------------------------------------------ */
 
 /* True if aesthetic `a` of `g` has one value in all rows (NA counts as a value). */
-static int is_constant(const cc_vec *v)
+static int is_constant(const cy_vec *v)
 {
     for (int i = 1; i < v->n; i++) {
-        if (v->kind == CC_VEC_NUM) {
+        if (v->kind == CY_VEC_NUM) {
             double x = v->num[0], y = v->num[i];
             if (!(x == y || (x != x && y != y))) return 0;
         } else if (v->code[i] != v->code[0]) {
@@ -26,12 +26,12 @@ static int is_constant(const cc_vec *v)
 }
 
 /* Fills `dst` (length n) with the first value of `src`, keeping levels. */
-static int repeat_first(cc_vec *dst, const cc_vec *src, int n)
+static int repeat_first(cy_vec *dst, const cy_vec *src, int n)
 {
     int *idx = malloc((size_t)(n > 0 ? n : 1) * sizeof(int));
     if (!idx) return -1;
     for (int i = 0; i < n; i++) idx[i] = 0;
-    int rc = cc_vec_subset(dst, src, idx, n);
+    int rc = cy_vec_subset(dst, src, idx, n);
     free(idx);
     return rc;
 }
@@ -42,10 +42,10 @@ static int repeat_first(cc_vec *dst, const cc_vec *src, int n)
 #define GROUP_ERR 300
 
 typedef struct {
-    const cc_layer *l;
-    const cc_stat_ctx *ctx;
-    cc_stat_group_fn fn;
-    cc_ldata *sub, *res;
+    const cy_layer *l;
+    const cy_stat_ctx *ctx;
+    cy_stat_group_fn fn;
+    cy_ldata *sub, *res;
     int *rc;       /* per group: 0 done, -1 failed, 1 empty (skipped) */
     char *err;     /* GROUP_ERR per group */
 } group_job;
@@ -58,14 +58,14 @@ static void run_group(void *c, int g)
     j->rc[g] = j->fn(j->l, &j->sub[g], &j->res[g], j->ctx, j->err + (size_t)g * GROUP_ERR, GROUP_ERR) ? -1 : 0;
 }
 
-int cc_stat_by_group(const cc_layer *l, const cc_ldata *in, cc_ldata *out, const cc_stat_ctx *ctx,
-                     cc_stat_group_fn fn, char *err, size_t errsz)
+int cy_stat_by_group(const cy_layer *l, const cy_ldata *in, cy_ldata *out, const cy_stat_ctx *ctx,
+                     cy_stat_group_fn fn, char *err, size_t errsz)
 {
     memset(out, 0, sizeof *out);
     int ng = in->ngroups > 0 ? in->ngroups : 0;
     size_t nb = (size_t)(ng > 0 ? ng : 1);
     int *idx = malloc((size_t)(in->n > 0 ? in->n : 1) * sizeof(int));
-    cc_ldata *sub = calloc(nb, sizeof *sub), *res = calloc(nb, sizeof *res);
+    cy_ldata *sub = calloc(nb, sizeof *sub), *res = calloc(nb, sizeof *res);
     int *rc = calloc(nb, sizeof *rc);
     char *errs = calloc(nb, GROUP_ERR);
     int ok = idx && sub && res && rc && errs;
@@ -75,13 +75,13 @@ int cc_stat_by_group(const cc_layer *l, const cc_ldata *in, cc_ldata *out, const
         for (int i = 0; i < in->n; i++)
             if (in->group[i] == g) idx[m++] = i;
         if (m == 0) rc[g] = 1;
-        else if (cc_ldata_subset(&sub[g], in, idx, m)) ok = 0;
+        else if (cy_ldata_subset(&sub[g], in, idx, m)) ok = 0;
     }
     free(idx);
     if (!ok) goto oom;
     group_job job = { l, ctx, fn, sub, res, rc, errs };
-    struct cc_pool *pool = ng > 1 && in->n >= GROUP_THREADS_MIN_ROWS ? ctx->pool : NULL;
-    cc_pool_run(pool, ng, run_group, &job);
+    struct cy_pool *pool = ng > 1 && in->n >= GROUP_THREADS_MIN_ROWS ? ctx->pool : NULL;
+    cy_pool_run(pool, ng, run_group, &job);
     /* joined in group order; the first failing group reports */
     for (int g = 0; g < ng; g++)
         if (rc[g] < 0) {
@@ -90,11 +90,11 @@ int cc_stat_by_group(const cc_layer *l, const cc_ldata *in, cc_ldata *out, const
         }
     for (int g = 0; g < ng; g++) {
         if (rc[g] == 1) continue;
-        cc_ldata *r = &res[g];
+        cy_ldata *r = &res[g];
         /* carry constant aesthetics; set the group */
-        for (int a = 0; a < CC_A_COUNT; a++) {
-            if (r->aes[a].kind != CC_VEC_NONE || sub[g].aes[a].kind == CC_VEC_NONE) continue;
-            if (a == CC_A_GROUP || is_constant(&sub[g].aes[a]))
+        for (int a = 0; a < CY_A_COUNT; a++) {
+            if (r->aes[a].kind != CY_VEC_NONE || sub[g].aes[a].kind == CY_VEC_NONE) continue;
+            if (a == CY_A_GROUP || is_constant(&sub[g].aes[a]))
                 if (repeat_first(&r->aes[a], &sub[g].aes[a], r->n)) goto oom;
         }
         free(r->group);
@@ -103,9 +103,9 @@ int cc_stat_by_group(const cc_layer *l, const cc_ldata *in, cc_ldata *out, const
         for (int i = 0; i < r->n; i++) r->group[i] = g;
         r->ngroups = in->ngroups;
         r->no_group = in->no_group;
-        if (r->n > 0 && cc_ldata_append(out, r)) goto oom;
+        if (r->n > 0 && cy_ldata_append(out, r)) goto oom;
     }
-    for (int g = 0; g < ng; g++) cc_ldata_free(&sub[g]), cc_ldata_free(&res[g]);
+    for (int g = 0; g < ng; g++) cy_ldata_free(&sub[g]), cy_ldata_free(&res[g]);
     free(sub), free(res), free(rc), free(errs);
     out->ngroups = in->ngroups;
     out->no_group = in->no_group;
@@ -114,9 +114,9 @@ int cc_stat_by_group(const cc_layer *l, const cc_ldata *in, cc_ldata *out, const
 oom:
     snprintf(err, errsz, "out of memory in stat");
 fail:
-    for (int g = 0; sub && res && g < ng; g++) cc_ldata_free(&sub[g]), cc_ldata_free(&res[g]);
+    for (int g = 0; sub && res && g < ng; g++) cy_ldata_free(&sub[g]), cy_ldata_free(&res[g]);
     free(sub), free(res), free(rc), free(errs);
-    cc_ldata_free(out);
+    cy_ldata_free(out);
     return -1;
 }
 
@@ -124,17 +124,17 @@ fail:
 /* stat_identity                                                             */
 /* ------------------------------------------------------------------------ */
 
-static int identity_compute(const cc_layer *l, const cc_ldata *in, cc_ldata *out,
-                            const cc_stat_ctx *ctx, char *err, size_t errsz)
+static int identity_compute(const cy_layer *l, const cy_ldata *in, cy_ldata *out,
+                            const cy_stat_ctx *ctx, char *err, size_t errsz)
 {
-    if (cc_ldata_subset(out, in, NULL, in->n)) {
+    if (cy_ldata_subset(out, in, NULL, in->n)) {
         snprintf(err, errsz, "out of memory in stat_identity");
         return -1;
     }
     return 0;
 }
 
-const cc_stat CC_STAT_IDENTITY = { .name = "identity", .compute = identity_compute };
+const cy_stat CY_STAT_IDENTITY = { .name = "identity", .compute = identity_compute };
 
 /* ------------------------------------------------------------------------ */
 /* stat_count                                                                */
@@ -146,15 +146,15 @@ static int cmp_d(const void *a, const void *b)
     return x < y ? -1 : x > y ? 1 : 0;
 }
 
-static int count_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, const cc_stat_ctx *ctx,
+static int count_group(const cy_layer *l, const cy_ldata *g, cy_ldata *res, const cy_stat_ctx *ctx,
                        char *err, size_t errsz)
 {
-    const double *x = cc_ldata_num(g, CC_A_X);
+    const double *x = cy_ldata_num(g, CY_A_X);
     if (!x) {
         snprintf(err, errsz, "stat_count() requires an x aesthetic");
         return -1;
     }
-    const double *w = cc_ldata_num(g, CC_A_WEIGHT);
+    const double *w = cy_ldata_num(g, CY_A_WEIGHT);
     double *u = malloc((size_t)(g->n > 0 ? g->n : 1) * sizeof *u);
     if (!u) goto oom;
     int m = 0;
@@ -166,11 +166,11 @@ static int count_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, cons
         if (k == 0 || u[k - 1] != u[i]) u[k++] = u[i];
 
     res->n = k;
-    double *rx = cc_ldata_set_num(res, CC_A_X);
-    double *cnt = cc_ldata_add_extra(res, "count");
-    double *prop = cc_ldata_add_extra(res, "prop");
+    double *rx = cy_ldata_set_num(res, CY_A_X);
+    double *cnt = cy_ldata_add_extra(res, "count");
+    double *prop = cy_ldata_add_extra(res, "prop");
     if (!rx || !cnt || !prop) goto oom;
-    res->aes[CC_A_X].mapped_discrete = g->aes[CC_A_X].mapped_discrete;
+    res->aes[CY_A_X].mapped_discrete = g->aes[CY_A_X].mapped_discrete;
     for (int j = 0; j < k; j++) rx[j] = u[j], cnt[j] = 0;
     for (int i = 0; i < g->n; i++) {
         if (x[i] != x[i]) continue;
@@ -187,7 +187,7 @@ static int count_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, cons
     for (int j = 0; j < k; j++) total += fabs(cnt[j]);
     for (int j = 0; j < k; j++) prop[j] = total > 0 ? cnt[j] / total : NAN;
     if (l->params.width == l->params.width) {
-        double *wd = cc_ldata_add_extra(res, "width");
+        double *wd = cy_ldata_add_extra(res, "width");
         if (!wd) goto oom;
         for (int j = 0; j < k; j++) wd[j] = l->params.width;
     }
@@ -199,18 +199,18 @@ oom:
     return -1;
 }
 
-static int count_compute(const cc_layer *l, const cc_ldata *in, cc_ldata *out, const cc_stat_ctx *ctx,
+static int count_compute(const cy_layer *l, const cy_ldata *in, cy_ldata *out, const cy_stat_ctx *ctx,
                          char *err, size_t errsz)
 {
-    if (cc_ldata_has(in, CC_A_Y)) {
+    if (cy_ldata_has(in, CY_A_Y)) {
         snprintf(err, errsz, "stat_count() must only have an x or y aesthetic, not both");
         return -1;
     }
-    return cc_stat_by_group(l, in, out, ctx, count_group, err, errsz);
+    return cy_stat_by_group(l, in, out, ctx, count_group, err, errsz);
 }
 
-const cc_stat CC_STAT_COUNT = { .name = "count", .compute = count_compute, .default_y = "count",
-    .orient = { .ok = 1, .main_orth = CC_OR_NO } };
+const cy_stat CY_STAT_COUNT = { .name = "count", .compute = count_compute, .default_y = "count",
+    .orient = { .ok = 1, .main_orth = CY_OR_NO } };
 
 /* ------------------------------------------------------------------------ */
 /* stat_bin (ggplot2's bin_breaks_* / bin_vector)                           */
@@ -218,7 +218,7 @@ const cc_stat CC_STAT_COUNT = { .name = "count", .compute = count_compute, .defa
 
 static int is_set(double v) { return v == v; }
 
-int cc_bin_breaks_width(const double range[2], double width, double center, double boundary,
+int cy_bin_breaks_width(const double range[2], double width, double center, double boundary,
                         double *breaks, int maxb)
 {
     if (!(width > 0)) return 0;
@@ -246,7 +246,7 @@ static double rmod(double x, double y)
     return t - floor(t / y) * y;
 }
 
-int cc_bin_breaks_bins(const double range[2], int bins, double center, double boundary,
+int cy_bin_breaks_bins(const double range[2], int bins, double center, double boundary,
                        double *breaks, int maxb)
 {
     double width;
@@ -265,20 +265,20 @@ int cc_bin_breaks_bins(const double range[2], int bins, double center, double bo
                                  rmod(range[1], width) == rmod(boundary, width)))
             width = (range[1] - range[0]) / bins;
     }
-    return cc_bin_breaks_width(range, width, center, boundary, breaks, maxb);
+    return cy_bin_breaks_width(range, width, center, boundary, breaks, maxb);
 }
 
 static int cmp_d2(const void *a, const void *b) { return cmp_d(a, b); }
 
-static int bin_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, const cc_stat_ctx *ctx,
+static int bin_group(const cy_layer *l, const cy_ldata *g, cy_ldata *res, const cy_stat_ctx *ctx,
                      char *err, size_t errsz)
 {
-    const double *x = cc_ldata_num(g, CC_A_X);
-    if (!x || g->aes[CC_A_X].mapped_discrete) {
+    const double *x = cy_ldata_num(g, CY_A_X);
+    if (!x || g->aes[CY_A_X].mapped_discrete) {
         snprintf(err, errsz, "stat_bin() requires a continuous x aesthetic");
         return -1;
     }
-    const CcLayerArgs *p = &l->params;
+    const CyLayerArgs *p = &l->params;
     double range[2] = { ctx->x_range[0], ctx->x_range[1] };
     enum { MAXB = 100002 };
     double *br = malloc(MAXB * sizeof *br);
@@ -290,7 +290,7 @@ static int bin_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, const 
             snprintf(err, errsz, "stat_bin(): binwidth must be positive");
             return -1;
         }
-        nb = cc_bin_breaks_width(range, p->binwidth, p->center, p->boundary, br, MAXB);
+        nb = cy_bin_breaks_width(range, p->binwidth, p->center, p->boundary, br, MAXB);
     } else {
         int bins = is_set(p->bins) ? (int)p->bins : 30;
         if (bins < 1) {
@@ -298,7 +298,7 @@ static int bin_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, const 
             snprintf(err, errsz, "stat_bin(): bins must be at least 1");
             return -1;
         }
-        nb = cc_bin_breaks_bins(range, bins, p->center, p->boundary, br, MAXB);
+        nb = cy_bin_breaks_bins(range, bins, p->center, p->boundary, br, MAXB);
     }
     if (nb < 2) {
         free(br);
@@ -327,21 +327,21 @@ static int bin_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, const 
 
     int pad = p->pad == 1; /* geom_freqpoly: an empty bin at each end */
     res->n = nbin + 2 * pad;
-    double *rx = cc_ldata_set_num(res, CC_A_X);
-    double *xmin = cc_ldata_set_num(res, CC_A_XMIN);
-    double *xmax = cc_ldata_set_num(res, CC_A_XMAX);
-    double *cnt = cc_ldata_add_extra(res, "count");
-    double *dens = cc_ldata_add_extra(res, "density");
-    double *ncnt = cc_ldata_add_extra(res, "ncount");
-    double *nden = cc_ldata_add_extra(res, "ndensity");
-    double *wd = cc_ldata_add_extra(res, "width");
+    double *rx = cy_ldata_set_num(res, CY_A_X);
+    double *xmin = cy_ldata_set_num(res, CY_A_XMIN);
+    double *xmax = cy_ldata_set_num(res, CY_A_XMAX);
+    double *cnt = cy_ldata_add_extra(res, "count");
+    double *dens = cy_ldata_add_extra(res, "density");
+    double *ncnt = cy_ldata_add_extra(res, "ncount");
+    double *nden = cy_ldata_add_extra(res, "ndensity");
+    double *wd = cy_ldata_add_extra(res, "width");
     if (!rx || !xmin || !xmax || !cnt || !dens || !ncnt || !nden || !wd) {
         free(fz);
         goto oom;
     }
     /* the real bins start after the leading pad row */
     rx += pad, xmin += pad, xmax += pad, cnt += pad, dens += pad, ncnt += pad, nden += pad, wd += pad;
-    const double *w = cc_ldata_num(g, CC_A_WEIGHT);
+    const double *w = cy_ldata_num(g, CY_A_WEIGHT);
     for (int i = 0; i < g->n; i++) {
         double v = x[i];
         if (v != v) continue;
@@ -397,29 +397,29 @@ oom:
     return -1;
 }
 
-static int bin_compute(const cc_layer *l, const cc_ldata *in, cc_ldata *out, const cc_stat_ctx *ctx,
+static int bin_compute(const cy_layer *l, const cy_ldata *in, cy_ldata *out, const cy_stat_ctx *ctx,
                        char *err, size_t errsz)
 {
-    if (cc_ldata_has(in, CC_A_Y)) {
+    if (cy_ldata_has(in, CY_A_Y)) {
         snprintf(err, errsz, "stat_bin() must only have an x or y aesthetic, not both");
         return -1;
     }
-    return cc_stat_by_group(l, in, out, ctx, bin_group, err, errsz);
+    return cy_stat_by_group(l, in, out, ctx, bin_group, err, errsz);
 }
 
-const cc_stat CC_STAT_BIN = { .name = "bin", .compute = bin_compute, .default_y = "count",
-    .orient = { .ok = 1, .main_orth = CC_OR_NO } };
+const cy_stat CY_STAT_BIN = { .name = "bin", .compute = bin_compute, .default_y = "count",
+    .orient = { .ok = 1, .main_orth = CY_OR_NO } };
 
 /* ------------------------------------------------------------------------ */
 /* Lookup                                                                    */
 /* ------------------------------------------------------------------------ */
 
-const cc_stat *cc_stat_find(const char *name)
+const cy_stat *cy_stat_find(const char *name)
 {
-    const cc_stat *all[] = { &CC_STAT_IDENTITY, &CC_STAT_COUNT, &CC_STAT_BIN, &CC_STAT_ALIGN,
-                             &CC_STAT_BOXPLOT, &CC_STAT_DENSITY,
-                             &CC_STAT_YDENSITY, &CC_STAT_SMOOTH, &CC_STAT_CONTOUR, &CC_STAT_DENSITY_2D,
-                             &CC_STAT_BIN_2D, &CC_STAT_BIN_HEX };
+    const cy_stat *all[] = { &CY_STAT_IDENTITY, &CY_STAT_COUNT, &CY_STAT_BIN, &CY_STAT_ALIGN,
+                             &CY_STAT_BOXPLOT, &CY_STAT_DENSITY,
+                             &CY_STAT_YDENSITY, &CY_STAT_SMOOTH, &CY_STAT_CONTOUR, &CY_STAT_DENSITY_2D,
+                             &CY_STAT_BIN_2D, &CY_STAT_BIN_HEX };
     for (size_t i = 0; i < sizeof all / sizeof *all; i++)
         if (name && strcmp(name, all[i]->name) == 0) return all[i];
     return NULL;

@@ -1,6 +1,6 @@
-# ccplot_bench baseline (mean ms per run)
+# cyplot_bench baseline (mean ms per run)
 # Windows 11, MinGW gcc 13 -O3 (gcc-release preset), 2026-11-29, before Phase 11
-ccplot 0.1.0 benchmark (mean per run)
+cyplot 0.1.0 benchmark (mean per run)
 mpg scatter 800x600: build + render                 16.43 ms
 mpg scatter 2400x1800: build + render               91.78 ms
 save PNG 800x600                                    33.75 ms
@@ -14,7 +14,7 @@ mpg facet_wrap(~class) + loess 1200x900             26.01 ms
 100k points density_2d                            2059.38 ms
 
 # After Phase 11, 2026-11-30, same machine (2 cores, 4 threads; render threads: one per processor)
-ccplot 0.1.0 benchmark (mean per run)
+cyplot 0.1.0 benchmark (mean per run)
 mpg scatter 800x600: build + render                  5.33 ms
 mpg scatter 2400x1800: build + render               29.26 ms
 save PNG 800x600                                     7.41 ms

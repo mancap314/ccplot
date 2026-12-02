@@ -7,29 +7,29 @@
  * yields their exact union. Overlaps are never painted twice, so
  * semi-transparent strokes stay uniform.
  */
-#ifndef CC_RASTER_STROKE_H
-#define CC_RASTER_STROKE_H
+#ifndef CY_RASTER_STROKE_H
+#define CY_RASTER_STROKE_H
 
 #include "raster/canvas.h"
 
 /* The defaults are R/grid's: round caps and round joins, mitre limit 10. */
-typedef enum { CC_CAP_ROUND = 0, CC_CAP_BUTT, CC_CAP_SQUARE } cc_line_cap;
-typedef enum { CC_JOIN_ROUND = 0, CC_JOIN_MITER, CC_JOIN_BEVEL } cc_line_join;
+typedef enum { CY_CAP_ROUND = 0, CY_CAP_BUTT, CY_CAP_SQUARE } cy_line_cap;
+typedef enum { CY_JOIN_ROUND = 0, CY_JOIN_MITER, CY_JOIN_BEVEL } cy_line_join;
 
-#define CC_MAX_DASHES 16
+#define CY_MAX_DASHES 16
 
 typedef struct {
     double width;        /* user-space line width */
-    cc_line_cap cap;
-    cc_line_join join;
+    cy_line_cap cap;
+    cy_line_join join;
     double miter_limit;  /* mitre length / line width; <= 0 means 10 */
-    double dashes[CC_MAX_DASHES]; /* on/off lengths in user units */
+    double dashes[CY_MAX_DASHES]; /* on/off lengths in user units */
     int ndash;           /* 0 = solid */
     double dash_offset;
-} cc_stroke_style;
+} cy_stroke_style;
 
 /* A solid style with the given width and R defaults. */
-cc_stroke_style cc_stroke_style_default(double width);
+cy_stroke_style cy_stroke_style_default(double width);
 
 /*
  * Sets the dash pattern from an R line type: "solid", "dashed", "dotted",
@@ -39,21 +39,21 @@ cc_stroke_style cc_stroke_style_default(double width);
  * Returns 0 on success, 1 for "blank" (draw nothing), -1 if invalid (the
  * style is left solid).
  */
-int cc_stroke_set_linetype(cc_stroke_style *st, const char *lty);
+int cy_stroke_set_linetype(cy_stroke_style *st, const char *lty);
 
 /* Splits device-space contours into dashes (open contours appended to `out`).
  * `dashes` holds on/off lengths. The pattern restarts at each contour, shifted
  * by `offset`. */
-void cc_dash_polyset(const cc_polyset *in, const double *dashes, int ndash, double offset,
-                     cc_polyset *out);
+void cy_dash_polyset(const cy_polyset *in, const double *dashes, int ndash, double offset,
+                     cy_polyset *out);
 
 /* Strokes the device-space contours of `in` with device-space `width`,
  * appending closed pieces to `out`. Ignores the dash fields. */
-void cc_stroke_polyset(const cc_polyset *in, double width, cc_line_cap cap,
-                       cc_line_join join, double miter_limit, cc_polyset *out);
+void cy_stroke_polyset(const cy_polyset *in, double width, cy_line_cap cap,
+                       cy_line_join join, double miter_limit, cy_polyset *out);
 
 /* Strokes a user-space path with the current transform and clip. */
-void cc_canvas_stroke_path(CcCanvas *cv, const CcPath *p, const cc_stroke_style *st,
-                           cc_rgba c);
+void cy_canvas_stroke_path(CyCanvas *cv, const CyPath *p, const cy_stroke_style *st,
+                           cy_rgba c);
 
-#endif /* CC_RASTER_STROKE_H */
+#endif /* CY_RASTER_STROKE_H */

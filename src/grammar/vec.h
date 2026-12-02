@@ -2,17 +2,17 @@
  * Evaluated aesthetic vectors: numeric or discrete.
  * SPDX-License-Identifier: MIT
  */
-#ifndef CC_GRAMMAR_VEC_H
-#define CC_GRAMMAR_VEC_H
+#ifndef CY_GRAMMAR_VEC_H
+#define CY_GRAMMAR_VEC_H
 
 #include <stddef.h>
 
-#include "ccplot.h"
+#include "cyplot.h"
 
-typedef enum { CC_VEC_NONE = 0, CC_VEC_NUM = 1, CC_VEC_DISC = 2 } cc_vec_kind;
+typedef enum { CY_VEC_NONE = 0, CY_VEC_NUM = 1, CY_VEC_DISC = 2 } cy_vec_kind;
 
 typedef struct {
-    cc_vec_kind kind;
+    cy_vec_kind kind;
     int n;
     double *num;          /* NUM: values, NaN = NA */
     int *code;            /* DISC: level index, -1 = NA */
@@ -21,29 +21,29 @@ typedef struct {
     int is_factor;        /* DISC: level order is meaningful (factor) */
     int mapped_discrete;  /* NUM: discrete positions mapped to 1..k */
     int time_kind;        /* NUM: 0, 1 = dates (days), 2 = date-times (s) */
-} cc_vec;
+} cy_vec;
 
-void cc_vec_free(cc_vec *v);
+void cy_vec_free(cy_vec *v);
 
 /* A new numeric vector of length n (values NaN). 0 on success. */
-int cc_vec_new_num(cc_vec *v, int n);
+int cy_vec_new_num(cy_vec *v, int n);
 
 /* Deep copy. 0 on success. */
-int cc_vec_copy(cc_vec *dst, const cc_vec *src);
+int cy_vec_copy(cy_vec *dst, const cy_vec *src);
 
 /* Copies of rows idx[0..m-1] (discrete levels are kept). 0 on success. */
-int cc_vec_subset(cc_vec *dst, const cc_vec *src, const int *idx, int m);
+int cy_vec_subset(cy_vec *dst, const cy_vec *src, const int *idx, int m);
 
 /* Level label of row i (NULL for NA or non-discrete). */
-const char *cc_vec_label(const cc_vec *v, int i);
+const char *cy_vec_label(const cy_vec *v, int i);
 
 /* Discrete vector of strings (NULL = NA): sorted unique levels with R-like
  * collation. 0, or -1 when out of memory. */
-int cc_vec_from_strings(const char *const *v, int n, cc_vec *out);
+int cy_vec_from_strings(const char *const *v, int n, cy_vec *out);
 
 /* factor() of numbers: levels are the sorted unique values, labelled like
  * as.character() (dates as YYYY-MM-DD). 0, or -1 when out of memory. */
-int cc_vec_factor_num(const double *v, int n, int time_kind, cc_vec *out);
+int cy_vec_factor_num(const double *v, int n, int time_kind, cy_vec *out);
 
 /*
  * Evaluates an aesthetic expression against a data frame: a column name or
@@ -52,13 +52,13 @@ int cc_vec_factor_num(const double *v, int n, int time_kind, cc_vec *out);
  * numeric order labelled as R's as.character() writes them. Returns 0, or -1
  * with a message in `err`.
  */
-int cc_eval_aes(const CcDataFrame *df, const char *expr, cc_vec *out, char *err, size_t errsz);
+int cy_eval_aes(const CyDataFrame *df, const char *expr, cy_vec *out, char *err, size_t errsz);
 
 /*
  * Group ids for the interaction of `cols` (length n each), as ggplot2's
  * plyr::id(drop = TRUE): discrete vectors in level order, numeric vectors
  * ascending, NA last. Returns ngroups (1 if ncols == 0), or -1.
  */
-int cc_vec_group_ids(const cc_vec *const *cols, int ncols, int n, int *group);
+int cy_vec_group_ids(const cy_vec *const *cols, int ncols, int n, int *group);
 
-#endif /* CC_GRAMMAR_VEC_H */
+#endif /* CY_GRAMMAR_VEC_H */

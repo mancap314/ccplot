@@ -49,7 +49,7 @@ static double density(int k, int m, double dmin, double dmax, double lmin, doubl
 
 static double density_max(int k, int m) { return k >= m ? 2.0 - (double)(k - 1) / (m - 1) : 1.0; }
 
-int cc_extended_breaks(double dmin, double dmax, int m, double *out, int max)
+int cy_extended_breaks(double dmin, double dmax, int m, double *out, int max)
 {
     if (!isfinite(dmin) || !isfinite(dmax) || max < 1) return 0;
     if (dmin > dmax) { double t = dmin; dmin = dmax; dmax = t; }
@@ -117,7 +117,7 @@ int cc_extended_breaks(double dmin, double dmax, int m, double *out, int max)
     return n;
 }
 
-int cc_minor_breaks(const double *major, int nmajor, double lo, double hi, double *out, int max)
+int cy_minor_breaks(const double *major, int nmajor, double lo, double hi, double *out, int max)
 {
     if (nmajor < 2) return 0;
     double b[1024];

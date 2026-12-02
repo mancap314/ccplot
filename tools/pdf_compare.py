@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Rasterises the PDFs written by test_pdf and compares them with the PNGs
-of the same plots (ccplot's own rasteriser).
+of the same plots (cyplot's own rasteriser).
 
     python tools/pdf_compare.py build/<preset>/tests/output
 

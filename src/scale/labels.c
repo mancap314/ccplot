@@ -74,7 +74,7 @@ static void group_digits(const char *num, const char *mark, const char *dec, cha
     out[o] = '\0';
 }
 
-static void number(const CcLabelFn *f, const double *x, int n, char (*out)[CC_LABEL_MAX], double accuracy)
+static void number(const CyLabelFn *f, const double *x, int n, char (*out)[CY_LABEL_MAX], double accuracy)
 {
     double scale = f->scale;
     double *sx = malloc((size_t)(n > 0 ? n : 1) * sizeof *sx);
@@ -99,7 +99,7 @@ static void number(const CcLabelFn *f, const double *x, int n, char (*out)[CC_LA
         }
         const char *neg = sx[i] < 0 && nearbyint(fabs(sx[i]) * pow(10, dec)) != 0 ? "-" : "";
         if (isinf(x[i])) {
-            snprintf(out[i], CC_LABEL_MAX, "%s", x[i] > 0 ? "Inf" : "-Inf");
+            snprintf(out[i], CY_LABEL_MAX, "%s", x[i] > 0 ? "Inf" : "-Inf");
             continue;
         }
         char raw[64], grouped[96];
@@ -107,14 +107,14 @@ static void number(const CcLabelFn *f, const double *x, int n, char (*out)[CC_LA
         group_digits(raw, f->big_mark, dm, grouped, sizeof grouped);
         char full[256];
         snprintf(full, sizeof full, "%s%s%s%s", neg, f->prefix ? f->prefix : "", grouped, f->suffix ? f->suffix : "");
-        snprintf(out[i], CC_LABEL_MAX, "%.*s", CC_LABEL_MAX - 1, full);
+        snprintf(out[i], CY_LABEL_MAX, "%.*s", CY_LABEL_MAX - 1, full);
     }
     free(sx);
 }
 
 /* format(signif(x * scale, digits), scientific = TRUE): a common number of
  * mantissa digits, the exponent with a sign and at least two digits. */
-static void scientific(const CcLabelFn *f, const double *x, int n, char (*out)[CC_LABEL_MAX])
+static void scientific(const CyLabelFn *f, const double *x, int n, char (*out)[CY_LABEL_MAX])
 {
     int digits = f->digits > 0 ? f->digits : 3, md = 0;
     double *v = malloc((size_t)(n > 0 ? n : 1) * sizeof *v);
@@ -146,20 +146,20 @@ static void scientific(const CcLabelFn *f, const double *x, int n, char (*out)[C
         char full[256];
         snprintf(full, sizeof full, "%s%se%c%02d%s", f->prefix ? f->prefix : "", md_s, e < 0 ? '-' : '+', abs(e),
                  f->suffix ? f->suffix : "");
-        snprintf(out[i], CC_LABEL_MAX, "%.*s", CC_LABEL_MAX - 1, full);
+        snprintf(out[i], CY_LABEL_MAX, "%.*s", CY_LABEL_MAX - 1, full);
     }
     free(v);
 }
 
-void cc_format_labels(const CcLabelFn *f, const double *x, int n, char (*out)[CC_LABEL_MAX])
+void cy_format_labels(const CyLabelFn *f, const double *x, int n, char (*out)[CY_LABEL_MAX])
 {
     if (n <= 0) return;
-    if (f->kind_ == CC_LABEL_SCIENTIFIC) {
+    if (f->kind_ == CY_LABEL_SCIENTIFIC) {
         scientific(f, x, n, out);
         return;
     }
     double accuracy = f->accuracy;
-    if (f->kind_ == CC_LABEL_DOLLAR && !(accuracy == accuracy)) {
+    if (f->kind_ == CY_LABEL_DOLLAR && !(accuracy == accuracy)) {
         /* needs_cents(): fractional values, all below largest_with_cents */
         double big = f->largest_with_cents == f->largest_with_cents ? f->largest_with_cents : 1e5;
         int frac = 0, small = 1;

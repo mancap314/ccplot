@@ -18,7 +18,7 @@
 /* Checksums                                                                 */
 /* ------------------------------------------------------------------------ */
 
-uint32_t cc_crc32(uint32_t crc, const uint8_t *data, size_t n)
+uint32_t cy_crc32(uint32_t crc, const uint8_t *data, size_t n)
 {
     /* slicing by 4: t[k][i] is the CRC of byte i followed by k zero bytes */
     uint32_t t[4][256];
@@ -38,7 +38,7 @@ uint32_t cc_crc32(uint32_t crc, const uint8_t *data, size_t n)
     return ~crc;
 }
 
-uint32_t cc_adler32(uint32_t adler, const uint8_t *data, size_t n)
+uint32_t cy_adler32(uint32_t adler, const uint8_t *data, size_t n)
 {
     uint32_t a = adler & 0xFFFF, b = adler >> 16;
     while (n > 0) {
@@ -647,13 +647,13 @@ typedef struct {
 static void run_part(void *c, int k)
 {
     parts_job *j = c;
-    size_t s = (size_t)k * CC_DEFLATE_PART, e = s + CC_DEFLATE_PART < j->n ? s + CC_DEFLATE_PART : j->n;
+    size_t s = (size_t)k * CY_DEFLATE_PART, e = s + CY_DEFLATE_PART < j->n ? s + CY_DEFLATE_PART : j->n;
     deflate_part(j->in, j->n, s, e, j->level, k == j->nparts - 1, &j->w[k]);
 }
 
-uint8_t *cc_zlib_pool(const uint8_t *data, size_t n, int level, struct cc_pool *pool, size_t *len)
+uint8_t *cy_zlib_pool(const uint8_t *data, size_t n, int level, struct cy_pool *pool, size_t *len)
 {
-    if (level < 0) level = CC_DEFLATE_DEFAULT;
+    if (level < 0) level = CY_DEFLATE_DEFAULT;
     if (level > 9) level = 9;
     if (!data && n) return NULL;
     bitw w;
@@ -665,7 +665,7 @@ uint8_t *cc_zlib_pool(const uint8_t *data, size_t n, int level, struct cc_pool *
     flg += (31 - (cmf * 256 + flg) % 31) % 31;
     w.buf[0] = (uint8_t)cmf, w.buf[1] = (uint8_t)flg;
     w.len = 2;
-    int nparts = level == 0 || n <= CC_DEFLATE_PART ? 1 : (int)((n + CC_DEFLATE_PART - 1) / CC_DEFLATE_PART);
+    int nparts = level == 0 || n <= CY_DEFLATE_PART ? 1 : (int)((n + CY_DEFLATE_PART - 1) / CY_DEFLATE_PART);
     if (level == 0) {
         deflater d;
         memset(&d, 0, sizeof d);
@@ -684,7 +684,7 @@ uint8_t *cc_zlib_pool(const uint8_t *data, size_t n, int level, struct cc_pool *
             return NULL;
         }
         parts_job j = { data, n, level, nparts, pw };
-        cc_pool_run(pool, nparts, run_part, &j);
+        cy_pool_run(pool, nparts, run_part, &j);
         size_t total = 0;
         for (int k = 0; k < nparts; k++) {
             w.oom |= pw[k].oom;
@@ -703,7 +703,7 @@ uint8_t *cc_zlib_pool(const uint8_t *data, size_t n, int level, struct cc_pool *
         return NULL;
     }
     align(&w);
-    uint32_t a = cc_adler32(1, data, n);
+    uint32_t a = cy_adler32(1, data, n);
     uint8_t *p = w.buf + w.len;
     p[0] = (uint8_t)(a >> 24), p[1] = (uint8_t)(a >> 16), p[2] = (uint8_t)(a >> 8), p[3] = (uint8_t)a;
     w.len += 4;
@@ -715,4 +715,4 @@ uint8_t *cc_zlib_pool(const uint8_t *data, size_t n, int level, struct cc_pool *
     return w.buf;
 }
 
-uint8_t *cc_zlib(const uint8_t *data, size_t n, int level, size_t *len) { return cc_zlib_pool(data, n, level, NULL, len); }
+uint8_t *cy_zlib(const uint8_t *data, size_t n, int level, size_t *len) { return cy_zlib_pool(data, n, level, NULL, len); }

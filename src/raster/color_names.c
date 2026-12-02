@@ -6,7 +6,7 @@
  */
 #include "raster/color.h"
 
-const cc_named_color cc_color_names[CC_NUM_COLOR_NAMES] = {
+const cy_named_color cy_color_names[CY_NUM_COLOR_NAMES] = {
     { "aliceblue", 0xF0, 0xF8, 0xFF },
     { "antiquewhite", 0xFA, 0xEB, 0xD7 },
     { "antiquewhite1", 0xFF, 0xEF, 0xDB },

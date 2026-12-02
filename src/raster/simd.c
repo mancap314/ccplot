@@ -4,7 +4,7 @@
  */
 #include "raster/simd.h"
 
-#if defined(CC_SIMD_X86) && defined(_MSC_VER) && !defined(__clang__)
+#if defined(CY_SIMD_X86) && defined(_MSC_VER) && !defined(__clang__)
 #include <intrin.h>
 #endif
 
@@ -12,7 +12,7 @@
 /* Reference                                                                 */
 /* ------------------------------------------------------------------------ */
 
-void cc_paint_span_scalar(float *d, const float *cov, int n, const float src[4])
+void cy_paint_span_scalar(float *d, const float *cov, int n, const float src[4])
 {
     const float sr = src[0], sg = src[1], sb = src[2], sa = src[3];
     for (int x = 0; x < n; x++, d += 4) {
@@ -26,7 +26,7 @@ void cc_paint_span_scalar(float *d, const float *cov, int n, const float src[4])
     }
 }
 
-void cc_coverage_nonzero_scalar(float *cov, int stride, int w, int h, float fxa, float fxb, float fya, float fyb)
+void cy_coverage_nonzero_scalar(float *cov, int stride, int w, int h, float fxa, float fxb, float fya, float fyb)
 {
     for (int y = 0; y < h; y++) {
         float *row = cov + (size_t)y * stride;
@@ -50,7 +50,7 @@ static uint8_t to_u8(float v)
     return (uint8_t)(v * 255.0f + 0.5f);
 }
 
-void cc_to_rgba8_scalar(const float *s, uint8_t *d, int n)
+void cy_to_rgba8_scalar(const float *s, uint8_t *d, int n)
 {
     for (int x = 0; x < n; x++, s += 4, d += 4) {
         float a = s[3];
@@ -71,7 +71,7 @@ void cc_to_rgba8_scalar(const float *s, uint8_t *d, int n)
 /* Detection                                                                 */
 /* ------------------------------------------------------------------------ */
 
-#if defined(CC_SIMD_X86)
+#if defined(CY_SIMD_X86)
 static int x86_avx2(void)
 {
 #if defined(_MSC_VER) && !defined(__clang__)
@@ -93,78 +93,78 @@ static int x86_avx2(void)
 }
 #endif
 
-int cc_simd_available(int level)
+int cy_simd_available(int level)
 {
     switch (level) {
-    case CC_SIMD_SCALAR: return 1;
-#if defined(CC_SIMD_X86)
-    case CC_SIMD_SSE2: return 1;
-    case CC_SIMD_AVX2: return x86_avx2();
+    case CY_SIMD_SCALAR: return 1;
+#if defined(CY_SIMD_X86)
+    case CY_SIMD_SSE2: return 1;
+    case CY_SIMD_AVX2: return x86_avx2();
 #endif
-#if defined(CC_SIMD_ARM64)
-    case CC_SIMD_NEON: return 1;
+#if defined(CY_SIMD_ARM64)
+    case CY_SIMD_NEON: return 1;
 #endif
     default: return 0;
     }
 }
 
-int cc_simd_best(void)
+int cy_simd_best(void)
 {
-    if (cc_simd_available(CC_SIMD_AVX2)) return CC_SIMD_AVX2;
-    if (cc_simd_available(CC_SIMD_SSE2)) return CC_SIMD_SSE2;
-    if (cc_simd_available(CC_SIMD_NEON)) return CC_SIMD_NEON;
-    return CC_SIMD_SCALAR;
+    if (cy_simd_available(CY_SIMD_AVX2)) return CY_SIMD_AVX2;
+    if (cy_simd_available(CY_SIMD_SSE2)) return CY_SIMD_SSE2;
+    if (cy_simd_available(CY_SIMD_NEON)) return CY_SIMD_NEON;
+    return CY_SIMD_SCALAR;
 }
 
-const char *cc_simd_name(int level)
+const char *cy_simd_name(int level)
 {
-    static const char *const names[CC_SIMD_LEVELS] = { "scalar", "sse2", "avx2", "neon" };
-    return level >= 0 && level < CC_SIMD_LEVELS ? names[level] : "?";
+    static const char *const names[CY_SIMD_LEVELS] = { "scalar", "sse2", "avx2", "neon" };
+    return level >= 0 && level < CY_SIMD_LEVELS ? names[level] : "?";
 }
 
 /* ------------------------------------------------------------------------ */
 /* Dispatch                                                                  */
 /* ------------------------------------------------------------------------ */
 
-void cc_simd_paint_span(int level, float *d, const float *cov, int n, const float src[4])
+void cy_simd_paint_span(int level, float *d, const float *cov, int n, const float src[4])
 {
     switch (level) {
-#if defined(CC_SIMD_X86)
-    case CC_SIMD_SSE2: cc_paint_span_sse2(d, cov, n, src); return;
-    case CC_SIMD_AVX2: cc_paint_span_avx2(d, cov, n, src); return;
+#if defined(CY_SIMD_X86)
+    case CY_SIMD_SSE2: cy_paint_span_sse2(d, cov, n, src); return;
+    case CY_SIMD_AVX2: cy_paint_span_avx2(d, cov, n, src); return;
 #endif
-#if defined(CC_SIMD_ARM64)
-    case CC_SIMD_NEON: cc_paint_span_neon(d, cov, n, src); return;
+#if defined(CY_SIMD_ARM64)
+    case CY_SIMD_NEON: cy_paint_span_neon(d, cov, n, src); return;
 #endif
-    default: cc_paint_span_scalar(d, cov, n, src); return;
+    default: cy_paint_span_scalar(d, cov, n, src); return;
     }
 }
 
-void cc_simd_coverage_nonzero(int level, float *cov, int stride, int w, int h, float fxa, float fxb, float fya,
+void cy_simd_coverage_nonzero(int level, float *cov, int stride, int w, int h, float fxa, float fxb, float fya,
                               float fyb)
 {
     switch (level) {
-#if defined(CC_SIMD_X86)
-    case CC_SIMD_SSE2: cc_coverage_nonzero_sse2(cov, stride, w, h, fxa, fxb, fya, fyb); return;
-    case CC_SIMD_AVX2: cc_coverage_nonzero_avx2(cov, stride, w, h, fxa, fxb, fya, fyb); return;
+#if defined(CY_SIMD_X86)
+    case CY_SIMD_SSE2: cy_coverage_nonzero_sse2(cov, stride, w, h, fxa, fxb, fya, fyb); return;
+    case CY_SIMD_AVX2: cy_coverage_nonzero_avx2(cov, stride, w, h, fxa, fxb, fya, fyb); return;
 #endif
-#if defined(CC_SIMD_ARM64)
-    case CC_SIMD_NEON: cc_coverage_nonzero_neon(cov, stride, w, h, fxa, fxb, fya, fyb); return;
+#if defined(CY_SIMD_ARM64)
+    case CY_SIMD_NEON: cy_coverage_nonzero_neon(cov, stride, w, h, fxa, fxb, fya, fyb); return;
 #endif
-    default: cc_coverage_nonzero_scalar(cov, stride, w, h, fxa, fxb, fya, fyb); return;
+    default: cy_coverage_nonzero_scalar(cov, stride, w, h, fxa, fxb, fya, fyb); return;
     }
 }
 
-void cc_simd_to_rgba8(int level, const float *s, uint8_t *d, int n)
+void cy_simd_to_rgba8(int level, const float *s, uint8_t *d, int n)
 {
     switch (level) {
-#if defined(CC_SIMD_X86)
-    case CC_SIMD_SSE2: cc_to_rgba8_sse2(s, d, n); return;
-    case CC_SIMD_AVX2: cc_to_rgba8_avx2(s, d, n); return;
+#if defined(CY_SIMD_X86)
+    case CY_SIMD_SSE2: cy_to_rgba8_sse2(s, d, n); return;
+    case CY_SIMD_AVX2: cy_to_rgba8_avx2(s, d, n); return;
 #endif
-#if defined(CC_SIMD_ARM64)
-    case CC_SIMD_NEON: cc_to_rgba8_neon(s, d, n); return;
+#if defined(CY_SIMD_ARM64)
+    case CY_SIMD_NEON: cy_to_rgba8_neon(s, d, n); return;
 #endif
-    default: cc_to_rgba8_scalar(s, d, n); return;
+    default: cy_to_rgba8_scalar(s, d, n); return;
     }
 }

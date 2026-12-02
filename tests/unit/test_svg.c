@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-#include "ccplot.h"
+#include "cyplot.h"
 #include "test.h"
 
 #include <ctype.h>
@@ -139,8 +139,8 @@ static const char *svg_diff(const char *a, const char *b)
 static void check_reference(const char *name, const char *svg)
 {
     char path[512];
-    snprintf(path, sizeof path, "%s/tests/golden/%s.svg", CCPLOT_SOURCE_DIR, name);
-    const char *upd = getenv("CCPLOT_UPDATE_GOLDEN");
+    snprintf(path, sizeof path, "%s/tests/golden/%s.svg", CYPLOT_SOURCE_DIR, name);
+    const char *upd = getenv("CYPLOT_UPDATE_GOLDEN");
     if (upd && *upd && strcmp(upd, "0") != 0) {
         CHECK(write_file(path, svg) == 0);
         printf("       updated reference %s\n", path);
@@ -148,7 +148,7 @@ static void check_reference(const char *name, const char *svg)
     }
     char *want = read_file(path);
     if (!want) {
-        CHECK_STR_EQ(path, "(missing reference: run with CCPLOT_UPDATE_GOLDEN=1)");
+        CHECK_STR_EQ(path, "(missing reference: run with CYPLOT_UPDATE_GOLDEN=1)");
         return;
     }
     /* line endings may change in a checkout */
@@ -161,7 +161,7 @@ static void check_reference(const char *name, const char *svg)
     CHECK(d == NULL);
     free(want);
     /* also written next to the test output, for viewing */
-    snprintf(path, sizeof path, "%s/%s.svg", CCPLOT_TEST_OUTPUT_DIR, name);
+    snprintf(path, sizeof path, "%s/%s.svg", CYPLOT_TEST_OUTPUT_DIR, name);
     write_file(path, svg);
 }
 
@@ -173,7 +173,7 @@ static void check_svg(const char *name, char *svg)
     if (!ok) printf("       %s: %s\n", name, why);
     CHECK(ok);
     check_reference(name, svg);
-    cc_string_free(svg);
+    cy_string_free(svg);
 }
 
 /* ------------------------------------------------------------------------ */
@@ -182,29 +182,29 @@ static void check_svg(const char *name, char *svg)
 
 static void test_svg_documents(void)
 {
-    ccplot_clear_error();
+    cyplot_clear_error();
     /* points, legend, title with characters to escape */
-    check_svg("svg_scatter", ccplot(mpg, aes("displ", "hwy", .colour = "class"))
+    check_svg("svg_scatter", cyplot(mpg, aes("displ", "hwy", .colour = "class"))
                                  ->geom_point()
                                  ->geom_smooth(aes(.group = "1"), .method = "lm", .colour = "black")
                                  ->labs(.title = "Fuel use & engine size <mpg>", .subtitle = "\"quoted\" 'text'")
                                  ->render_svg(560, 400));
     /* facets (clip paths), rotated text, dashed lines, bars */
-    check_svg("svg_facets", ccplot(mpg, aes("class", .fill = "drv"))
+    check_svg("svg_facets", cyplot(mpg, aes("class", .fill = "drv"))
                                 ->geom_bar()
                                 ->geom_hline(.yintercept = 20, .linetype = "dashed")
                                 ->facet_wrap("~ year")
                                 ->guides(.x = guide_axis(.angle = 45))
                                 ->render_svg(560, 360));
     /* polar coordinates (munched wedges) */
-    check_svg("svg_polar", ccplot(mpg, aes("class", .fill = "drv"))->geom_bar()->coord_polar()->render_svg(400, 360));
+    check_svg("svg_polar", cyplot(mpg, aes("class", .fill = "drv"))->geom_bar()->coord_polar()->render_svg(400, 360));
     /* geom_raster: one embedded PNG */
     DataFrame *grid = df_new()
                           ->col_d("x", (double[]){ 1, 2, 3, 1, 2, 3 }, 6)
                           ->col_d("y", (double[]){ 1, 1, 1, 2, 2, 2 }, 6)
                           ->col_d("z", (double[]){ 1, 2, 3, 4, 5, 6 }, 6)
                           ->$$;
-    char *svg = ccplot(grid, aes("x", "y", .fill = "z"))->geom_raster()->render_svg(400, 300);
+    char *svg = cyplot(grid, aes("x", "y", .fill = "z"))->geom_raster()->render_svg(400, 300);
     REQUIRE(svg != NULL);
     CHECK(strstr(svg, "<image") != NULL);
     CHECK(strstr(svg, "data:image/png;base64,iVBORw0KGgo") != NULL);
@@ -215,47 +215,47 @@ static void test_svg_documents(void)
 static void test_svg_text_options(void)
 {
     DataFrame *df = mtcars;
-    char *t = ccplot(df, aes("wt", "mpg"))->geom_point()->labs(.title = "A & B")->$$->render_svg(300, 200);
+    char *t = cyplot(df, aes("wt", "mpg"))->geom_point()->labs(.title = "A & B")->$$->render_svg(300, 200);
     REQUIRE(t != NULL);
     CHECK(strstr(t, "<text") != NULL);
     CHECK(strstr(t, "A &amp; B") != NULL);
     CHECK(strstr(t, "font-family=\"Liberation Sans") != NULL);
-    cc_string_free(t);
-    char *paths = ccplot(df, aes("wt", "mpg"))->geom_point()->render_svg(300, 200, .text_as_paths = 1);
+    cy_string_free(t);
+    char *paths = cyplot(df, aes("wt", "mpg"))->geom_point()->render_svg(300, 200, .text_as_paths = 1);
     REQUIRE(paths != NULL);
     CHECK(strstr(paths, "<text") == NULL);
     char why[160];
     CHECK(xml_ok(paths, why, sizeof why));
-    cc_string_free(paths);
+    cy_string_free(paths);
     /* the document size follows dpi: twice the pixels' worth of drawing */
-    char *big = ccplot(df, aes("wt", "mpg"))->geom_point()->render_svg(600, 400, .dpi = 192);
+    char *big = cyplot(df, aes("wt", "mpg"))->geom_point()->render_svg(600, 400, .dpi = 192);
     REQUIRE(big != NULL);
     CHECK(strstr(big, "width=\"600px\" height=\"400px\" viewBox=\"0 0 600 400\"") != NULL);
-    cc_string_free(big);
+    cy_string_free(big);
     df_free(df);
 }
 
 static void test_save_svg(void)
 {
     char path[512];
-    snprintf(path, sizeof path, "%s/save_svg_test.svg", CCPLOT_TEST_OUTPUT_DIR);
+    snprintf(path, sizeof path, "%s/save_svg_test.svg", CYPLOT_TEST_OUTPUT_DIR);
     remove(path);
-    CHECK(ccplot(mtcars, aes("wt", "mpg"))->geom_point()->save_svg(path, 320, 240) == 0);
+    CHECK(cyplot(mtcars, aes("wt", "mpg"))->geom_point()->save_svg(path, 320, 240) == 0);
     char *s = read_file(path);
     REQUIRE(s != NULL);
     char why[160];
     CHECK(xml_ok(s, why, sizeof why));
     free(s);
-    ccplot_clear_error();
-    CHECK(ccplot(mtcars, aes("wt", "mpg"))->geom_point()->save_svg(NULL, 320, 240) == -1);
-    CHECK(strstr(ccplot_last_error(), "save_svg(): path is NULL") != NULL);
-    ccplot_clear_error();
-    CHECK(ccplot(mtcars, aes("wt", "mpg"))->geom_point()->save_svg("no/such/dir/x.svg", 320, 240) == -1);
-    CHECK(strstr(ccplot_last_error(), "cannot write") != NULL);
-    ccplot_clear_error();
-    CHECK(ccplot(mtcars, aes("wt", "nope"))->geom_point()->render_svg(320, 240) == NULL);
-    CHECK(strstr(ccplot_last_error(), "column \"nope\" not found") != NULL);
-    ccplot_clear_error();
+    cyplot_clear_error();
+    CHECK(cyplot(mtcars, aes("wt", "mpg"))->geom_point()->save_svg(NULL, 320, 240) == -1);
+    CHECK(strstr(cyplot_last_error(), "save_svg(): path is NULL") != NULL);
+    cyplot_clear_error();
+    CHECK(cyplot(mtcars, aes("wt", "mpg"))->geom_point()->save_svg("no/such/dir/x.svg", 320, 240) == -1);
+    CHECK(strstr(cyplot_last_error(), "cannot write") != NULL);
+    cyplot_clear_error();
+    CHECK(cyplot(mtcars, aes("wt", "nope"))->geom_point()->render_svg(320, 240) == NULL);
+    CHECK(strstr(cyplot_last_error(), "column \"nope\" not found") != NULL);
+    cyplot_clear_error();
 }
 
 /* The checker itself */

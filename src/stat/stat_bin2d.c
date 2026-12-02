@@ -12,10 +12,10 @@
 #include <string.h>
 
 /* count, ncount, density, ndensity from the per-row counts */
-static int add_counts(cc_ldata *res, const double *value, int m)
+static int add_counts(cy_ldata *res, const double *value, int m)
 {
-    double *cnt = cc_ldata_add_extra(res, "count"), *nc = cc_ldata_add_extra(res, "ncount");
-    double *den = cc_ldata_add_extra(res, "density"), *nd = cc_ldata_add_extra(res, "ndensity");
+    double *cnt = cy_ldata_add_extra(res, "count"), *nc = cy_ldata_add_extra(res, "ncount");
+    double *den = cy_ldata_add_extra(res, "density"), *nd = cy_ldata_add_extra(res, "ndensity");
     if (!cnt || !nc || !den || !nd) return -1;
     double mx = -INFINITY, sum = 0;
     for (int k = 0; k < m; k++) mx = fmax(mx, value[k]), sum += value[k];
@@ -52,9 +52,9 @@ static int bin2d_breaks(const double range[2], double bins, double binwidth, dou
     int n;
     if (binwidth == binwidth) {
         if (!(binwidth > 0)) return 0;
-        n = cc_bin_breaks_width(range, binwidth, NAN, 0, b, max);
+        n = cy_bin_breaks_width(range, binwidth, NAN, 0, b, max);
     } else {
-        n = cc_bin_breaks_bins(range, bins == bins ? (int)bins : 30, NAN, 0, b, max);
+        n = cy_bin_breaks_bins(range, bins == bins ? (int)bins : 30, NAN, 0, b, max);
     }
     if (n < 2) return 0;
     double *d = malloc((size_t)(n - 1) * sizeof *d);
@@ -82,11 +82,11 @@ static int cut_bin(double v, const double *b, int n)
     return lo - 1;
 }
 
-static int bin2d_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, const cc_stat_ctx *ctx,
+static int bin2d_group(const cy_layer *l, const cy_ldata *g, cy_ldata *res, const cy_stat_ctx *ctx,
                        char *err, size_t errsz)
 {
-    const double *x = cc_ldata_num(g, CC_A_X), *y = cc_ldata_num(g, CC_A_Y);
-    const double *w = cc_ldata_num(g, CC_A_WEIGHT);
+    const double *x = cy_ldata_num(g, CY_A_X), *y = cy_ldata_num(g, CY_A_Y);
+    const double *w = cy_ldata_num(g, CY_A_WEIGHT);
     if (!x || !y) return 0;
     int rc = -1;
     double *xb = malloc(MAX_BINS * sizeof *xb), *yb = malloc(MAX_BINS * sizeof *yb);
@@ -123,8 +123,8 @@ static int bin2d_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, cons
         rc = 0;
         goto done;
     }
-    double *ox = cc_ldata_set_num(res, CC_A_X), *oy = cc_ldata_set_num(res, CC_A_Y);
-    double *ow = cc_ldata_add_extra(res, "width"), *oh = cc_ldata_add_extra(res, "height");
+    double *ox = cy_ldata_set_num(res, CY_A_X), *oy = cy_ldata_set_num(res, CY_A_Y);
+    double *ow = cy_ldata_add_extra(res, "width"), *oh = cy_ldata_add_extra(res, "height");
     value = malloc((size_t)m * sizeof *value);
     if (!ox || !oy || !ow || !oh || !value) goto oom;
     int r = 0;
@@ -155,13 +155,13 @@ done:
     return rc;
 }
 
-static int bin2d_compute(const cc_layer *l, const cc_ldata *in, cc_ldata *out, const cc_stat_ctx *ctx,
+static int bin2d_compute(const cy_layer *l, const cy_ldata *in, cy_ldata *out, const cy_stat_ctx *ctx,
                          char *err, size_t errsz)
 {
-    return cc_stat_by_group(l, in, out, ctx, bin2d_group, err, errsz);
+    return cy_stat_by_group(l, in, out, ctx, bin2d_group, err, errsz);
 }
 
-const cc_stat CC_STAT_BIN_2D = { .name = "bin_2d", .compute = bin2d_compute, .default_fill = "count" };
+const cy_stat CY_STAT_BIN_2D = { .name = "bin_2d", .compute = bin2d_compute, .default_fill = "count" };
 
 /* ------------------------------------------------------------------------ */
 /* stat_bin_hex                                                             */
@@ -191,7 +191,7 @@ static void hex_bounds(const double *v, int n, double bw, double out[2])
  * odd-row centre of its half cell (2 floor(v / 2) + 1, floor(u) + 0.5);
  * an exact tie goes to the even row. Cells are reported row by row.
  */
-int cc_hexbin(const double *x, const double *y, const double *w, int n, const double binwidth[2],
+int cy_hexbin(const double *x, const double *y, const double *w, int n, const double binwidth[2],
               double **ox, double **oy, double **value)
 {
     *ox = *oy = *value = NULL;
@@ -251,11 +251,11 @@ int cc_hexbin(const double *x, const double *y, const double *w, int n, const do
     return m;
 }
 
-static int binhex_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, const cc_stat_ctx *ctx,
+static int binhex_group(const cy_layer *l, const cy_ldata *g, cy_ldata *res, const cy_stat_ctx *ctx,
                         char *err, size_t errsz)
 {
-    const double *x0 = cc_ldata_num(g, CC_A_X), *y0 = cc_ldata_num(g, CC_A_Y);
-    const double *w0 = cc_ldata_num(g, CC_A_WEIGHT);
+    const double *x0 = cy_ldata_num(g, CY_A_X), *y0 = cy_ldata_num(g, CY_A_Y);
+    const double *w0 = cy_ldata_num(g, CY_A_WEIGHT);
     if (!x0 || !y0) return 0;
     /* hex_binwidth(): the scale dimensions / bins */
     double bins = l->params.bins == l->params.bins ? l->params.bins : 30;
@@ -278,7 +278,7 @@ static int binhex_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, con
     if (!x || !y || !w) goto oom;
     for (int i = 0; i < g->n; i++)
         if (isfinite(x0[i]) && isfinite(y0[i])) x[n] = x0[i], y[n] = y0[i], w[n] = w0 ? w0[i] : 1, n++;
-    int m = cc_hexbin(x, y, w, n, bw, &ox, &oy, &value);
+    int m = cy_hexbin(x, y, w, n, bw, &ox, &oy, &value);
     if (m == -2) {
         snprintf(err, errsz, "too many hexagons in stat_bin_hex");
         goto done;
@@ -286,8 +286,8 @@ static int binhex_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, con
     if (m < 0) goto oom;
     res->n = m;
     if (m > 0) {
-        double *rx = cc_ldata_set_num(res, CC_A_X), *ry = cc_ldata_set_num(res, CC_A_Y);
-        double *rw = cc_ldata_add_extra(res, "width"), *rh = cc_ldata_add_extra(res, "height");
+        double *rx = cy_ldata_set_num(res, CY_A_X), *ry = cy_ldata_set_num(res, CY_A_Y);
+        double *rw = cy_ldata_add_extra(res, "width"), *rh = cy_ldata_add_extra(res, "height");
         if (!rx || !ry || !rw || !rh) goto oom;
         for (int k = 0; k < m; k++) rx[k] = ox[k], ry[k] = oy[k], rw[k] = bw[0], rh[k] = bw[1];
         if (add_counts(res, value, m)) goto oom;
@@ -306,10 +306,10 @@ done:
     return rc;
 }
 
-static int binhex_compute(const cc_layer *l, const cc_ldata *in, cc_ldata *out, const cc_stat_ctx *ctx,
+static int binhex_compute(const cy_layer *l, const cy_ldata *in, cy_ldata *out, const cy_stat_ctx *ctx,
                           char *err, size_t errsz)
 {
-    return cc_stat_by_group(l, in, out, ctx, binhex_group, err, errsz);
+    return cy_stat_by_group(l, in, out, ctx, binhex_group, err, errsz);
 }
 
-const cc_stat CC_STAT_BIN_HEX = { .name = "binhex", .compute = binhex_compute, .default_fill = "count" };
+const cy_stat CY_STAT_BIN_HEX = { .name = "binhex", .compute = binhex_compute, .default_fill = "count" };

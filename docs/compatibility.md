@@ -1,13 +1,13 @@
 # Compatibility policy
 
-What a new ccplot version promises about code written for an older one.
+What a new cyplot version promises about code written for an older one.
 These promises take effect at 1.0.0. Until then, see
 [Before 1.0](#before-10) at the end.
 
 ## Version numbers
 
-ccplot uses [semantic versioning](https://semver.org): MAJOR.MINOR.PATCH.
-The version is in `CCPLOT_VERSION_STRING` and `ccplot_version()`.
+cyplot uses [semantic versioning](https://semver.org): MAJOR.MINOR.PATCH.
+The version is in `CYPLOT_VERSION_STRING` and `cyplot_version()`.
 
 | Release | Example | May contain |
 |---|---|---|
@@ -17,20 +17,20 @@ The version is in `CCPLOT_VERSION_STRING` and `ccplot_version()`.
 
 ## What the API is
 
-The API is everything declared in [include/ccplot.h](../include/ccplot.h)
+The API is everything declared in [include/cyplot.h](../include/cyplot.h)
 and documented in the [reference](reference.md), with these exceptions:
 
 - **Private names:** names ending in `_`. This covers the struct fields
-  `_cc`, `type_`, `kind_`, `set_` and `deprecated_`, the method members
+  `_cy`, `type_`, `kind_`, `set_` and `deprecated_`, the method members
   behind the argument macros (`geom_point_`, `coord_transform_`, ...), and
-  the helper macros such as `CC_COORD_ARGS_DEPRECATED_`. Call the
+  the helper macros such as `CY_COORD_ARGS_DEPRECATED_`. Call the
   documented names: `geom_point()`, not `geom_point_()`.
 - **Internal headers:** everything under `src/`, and the tools under
   `tools/`.
-- **Messages:** the wording of error messages from `ccplot_last_error()`.
+- **Messages:** the wording of error messages from `cyplot_last_error()`.
   Whether a call fails is part of the API; the exact text is not.
 
-The CMake target `ccplot::ccplot` and the documented CMake options are part
+The CMake target `cyplot::cyplot` and the documented CMake options are part
 of the API too.
 
 ## Source compatibility
@@ -48,8 +48,8 @@ compiles and runs with every later one, and does the same.**
   previous behaviour.
 - **New short names can collide with your identifiers.** A minor release
   may add short macros such as `geom_polygon`, which could clash with a
-  name in your code. If that's a concern, define `CCPLOT_NO_SHORT_NAMES`
-  and use the `cc_` names, which cannot collide.
+  name in your code. If that's a concern, define `CYPLOT_NO_SHORT_NAMES`
+  and use the `cy_` names, which cannot collide.
 
 ## Binary compatibility
 
@@ -66,7 +66,7 @@ loader never pairs a program with a library of a different minor version.
 
 ## Output
 
-The look of a plot is what ccplot is for, but its exact bytes are not part
+The look of a plot is what cyplot is for, but its exact bytes are not part
 of the API:
 
 - **Patch releases:** they change output only to fix a bug, such as a plot
@@ -82,8 +82,8 @@ of the API:
 
 ## Following ggplot2
 
-ccplot follows ggplot2's names and defaults. When ggplot2 renames or
-deprecates something, ccplot adds the new name in a minor release and
+cyplot follows ggplot2's names and defaults. When ggplot2 renames or
+deprecates something, cyplot adds the new name in a minor release and
 deprecates the old one. It removes the old name only in a major release.
 
 ## Deprecation
@@ -96,7 +96,7 @@ Removing a name takes at least one minor release in which it is deprecated:
    replacement. `tests/unit/test_deprecated.c` checks each one.
 3. **Compilers say so where they can.** A deprecated function or macro
    makes gcc, clang and MSVC warn where it is used. Define
-   `CCPLOT_NO_DEPRECATION_WARNINGS` to silence the warnings. A deprecated
+   `CYPLOT_NO_DEPRECATION_WARNINGS` to silence the warnings. A deprecated
    argument cannot warn portably, because C compilers do not report
    deprecated struct fields set through designated initializers, so it is
    marked in the reference only.
@@ -114,7 +114,7 @@ Removing a name takes at least one minor release in which it is deprecated:
 
 ## Platforms
 
-ccplot supports C11 compilers (gcc, clang, and MSVC 2019 16.8 or later) on
+cyplot supports C11 compilers (gcc, clang, and MSVC 2019 16.8 or later) on
 Linux, macOS and Windows, built with CMake 3.21 or later. CI builds and
 tests all of them.
 
@@ -129,6 +129,11 @@ changes since 0.2.0 come from the
 [API review for 1.0](api_review.md):
 
 - `ggtitle(.title = ...)` is now `ggtitle(.label = ...)`;
-- `guide_legend(.byrow = 1)` is now `theme(.legend_byrow = 1)`.
+- `guide_legend(.byrow = 1)` is now `theme(.legend_byrow = 1)`;
+- the project was renamed from ccplot to cyplot, because another plotting
+  library already uses that name. Every name changed accordingly: the
+  header `cyplot.h`, the entry point `cyplot()`, the prefixes `cy_`, `Cy`
+  and `CY_` (were `cc_`, `Cc`, `CC_`), `CYPLOT_*` macros and options, and
+  the CMake target `cyplot::cyplot`.
 
 From 1.0.0 on, the rules above apply.

@@ -7,16 +7,16 @@
 #include "raster/simd.h"
 
 /* keeps the file a translation unit where the paths do not apply */
-typedef int cc_simd_sse2_unit;
+typedef int cy_simd_sse2_unit;
 
-#if defined(CC_SIMD_X86)
+#if defined(CY_SIMD_X86)
 #include <emmintrin.h>
 #include <string.h>
 
 /* c ? a : b, lane by lane (c all ones or all zeros) */
 static inline __m128 sel(__m128 c, __m128 a, __m128 b) { return _mm_or_ps(_mm_and_ps(c, a), _mm_andnot_ps(c, b)); }
 
-void cc_paint_span_sse2(float *d, const float *cov, int n, const float src[4])
+void cy_paint_span_sse2(float *d, const float *cov, int n, const float src[4])
 {
     const __m128 s = _mm_loadu_ps(src), one = _mm_set1_ps(1.0f);
     const float sa = src[3];
@@ -53,7 +53,7 @@ static inline __m128 col_factor(__m128 c, int x, int w, float fxa, float fxb)
     return c;
 }
 
-void cc_coverage_nonzero_sse2(float *cov, int stride, int w, int h, float fxa, float fxb, float fya, float fyb)
+void cy_coverage_nonzero_sse2(float *cov, int stride, int w, int h, float fxa, float fxb, float fya, float fyb)
 {
     const __m128 one = _mm_set1_ps(1.0f), zero = _mm_setzero_ps();
     int y = 0;
@@ -92,11 +92,11 @@ void cc_coverage_nonzero_sse2(float *cov, int stride, int w, int h, float fxa, f
         int left = h - y;
         /* (a single row takes the first factor) */
         float fa = y == 0 ? fya : left == 1 ? fyb : 1.0f;
-        cc_coverage_nonzero_scalar(rest, stride, w, left, fxa, fxb, fa, fyb);
+        cy_coverage_nonzero_scalar(rest, stride, w, left, fxa, fxb, fa, fyb);
     }
 }
 
-void cc_to_rgba8_sse2(const float *s, uint8_t *d, int n)
+void cy_to_rgba8_sse2(const float *s, uint8_t *d, int n)
 {
     const __m128 zero = _mm_setzero_ps(), one = _mm_set1_ps(1.0f), k255 = _mm_set1_ps(255.0f),
                  half = _mm_set1_ps(0.5f);

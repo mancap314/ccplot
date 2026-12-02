@@ -1,11 +1,14 @@
-# ccplot
+# cyplot
+
+*cyplot was called ccplot up to version 0.2.0; it was renamed because another
+plotting library already uses that name.*
 
 **ggplot2-style plotting in pure C11.** You build a plot with a fluent
 grammar-of-graphics interface and get back an RGBA pixel array. Show it with
 SDL3 (or any other renderer), or save it as PNG, SVG or PDF.
 
 ```c
-Image *img = ccplot(mpg, aes("displ", "hwy", .colour = "class"))
+Image *img = cyplot(mpg, aes("displ", "hwy", .colour = "class"))
                  ->geom_point()
                  ->render(640, 440);
 ```
@@ -41,49 +44,49 @@ stable from one version to the next.
 Requirements: a C11 compiler (gcc, clang or MSVC 2019 16.8+) and CMake 3.21+.
 
 ```sh
-git clone https://github.com/mancap314/ccplot.git
-cd ccplot
+git clone https://github.com/mancap314/cyplot.git
+cd cyplot
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ctest --test-dir build          # optional: run the test suite
 ./build/examples/basic out/     # writes a few example PNGs into out/
 ```
 
-To use ccplot from your own CMake project, add it as a subdirectory or fetch
-it with FetchContent, then link `ccplot::ccplot`:
+To use cyplot from your own CMake project, add it as a subdirectory or fetch
+it with FetchContent, then link `cyplot::cyplot`:
 
 ```cmake
 include(FetchContent)
-FetchContent_Declare(ccplot GIT_REPOSITORY https://github.com/mancap314/ccplot.git GIT_TAG v0.2.0)
-FetchContent_MakeAvailable(ccplot)
-target_link_libraries(myapp PRIVATE ccplot::ccplot)
+FetchContent_Declare(cyplot GIT_REPOSITORY https://github.com/mancap314/cyplot.git GIT_TAG main)
+FetchContent_MakeAvailable(cyplot)
+target_link_libraries(myapp PRIVATE cyplot::cyplot)
 ```
 
 A first program:
 
 ```c
-#include "ccplot.h"
+#include "cyplot.h"
 
 int main(void)
 {
     /* build, render and save in one chain; the plot is freed afterwards */
-    ccplot(mpg, aes("class", .fill = "drv"))
+    cyplot(mpg, aes("class", .fill = "drv"))
         ->geom_bar()
         ->labs(.title = "Cars per class", .fill = "drive")
         ->theme_minimal()
         ->save_png("bars.png", 800, 600);
 
     /* keep a plot with ->$$ to render it several times */
-    Plot *p = ccplot(mtcars, aes("wt", "mpg", .colour = "factor(cyl)"))
+    Plot *p = cyplot(mtcars, aes("wt", "mpg", .colour = "factor(cyl)"))
                   ->geom_point(.size = 3)
                   ->facet_wrap("~ am")
                   ->$$;
     Image *img = $(p)->render_dpi(1600, 1200, 192);   /* 2x for high-DPI */
     image_save_png(img, "cars@2x.png");
     image_free(img);
-    ccplot_free(p);
+    cyplot_free(p);
 
-    if (ccplot_last_error()[0]) return 1;   /* errors are sticky; see below */
+    if (cyplot_last_error()[0]) return 1;   /* errors are sticky; see below */
     return 0;
 }
 ```
@@ -104,15 +107,15 @@ image_free(img);
 [examples/sdl3_viewer.c](examples/sdl3_viewer.c) is a complete resizable
 viewer that re-renders the plot whenever the window size or pixel density
 changes. CMake builds it when it finds SDL3 (`-DSDL3_DIR=<SDL3>/cmake`). For
-other toolkits, `image_convert(img, CC_FMT_BGRA | CC_PREMULTIPLIED)` produces
-the layout of Cairo `ARGB32` and Windows DIBs. The formats `CC_FMT_ARGB` and
-`CC_FMT_ABGR` are also available.
+other toolkits, `image_convert(img, CY_FMT_BGRA | CY_PREMULTIPLIED)` produces
+the layout of Cairo `ARGB32` and Windows DIBs. The formats `CY_FMT_ARGB` and
+`CY_FMT_ABGR` are also available.
 
 ## How the interface works
 
-| ggplot2 (R) | ccplot (C) |
+| ggplot2 (R) | cyplot (C) |
 |---|---|
-| `ggplot(df, aes(x, y, colour = g))` | `ccplot(df, aes("x", "y", .colour = "g"))` |
+| `ggplot(df, aes(x, y, colour = g))` | `cyplot(df, aes("x", "y", .colour = "g"))` |
 | `+ geom_point(size = 3)` | `->geom_point(.size = 3)` |
 | `+ facet_wrap(~ class, nrow = 2)` | `->facet_wrap("~ class", .nrow = 2)` |
 | `+ theme(legend.position = "bottom")` | `->theme(.legend_position = "bottom")` |
@@ -128,15 +131,15 @@ the layout of Cairo `ARGB32` and Windows DIBs. The formats `CC_FMT_ARGB` and
   - A chain owns the objects it creates. `->render()` and `->save_png()` end
     the chain and free a plot that was not kept.
   - `->$$` (or `->keep()`) keeps the object; free it later with
-    `ccplot_free()` or `df_free()`.
+    `cyplot_free()` or `df_free()`.
   - To continue a chain on a stored object, re-bind it with `$(p)` (or
-    `cc_bind(p)`).
-  - Without `$`: define `CCPLOT_NO_DOLLAR` and use `keep()` and `cc_bind()`.
+    `cy_bind(p)`).
+  - Without `$`: define `CYPLOT_NO_DOLLAR` and use `keep()` and `cy_bind()`.
 - **Errors never crash a chain.** A bad argument, an unknown column or an
   unbound object marks the chain as failed, and the rest of the chain does
   nothing. Then `render()` returns `NULL` and `save_png()` returns -1.
-  `ccplot_last_error()` returns the first message, `ccplot_clear_error()`
-  resets it, and `ccplot_failed(obj)` tells whether an object has failed.
+  `cyplot_last_error()` returns the first message, `cyplot_clear_error()`
+  resets it, and `cyplot_failed(obj)` tells whether an object has failed.
 - **Data.**
   - The built-in datasets `mtcars`, `iris`, `mpg` and `economics` match R's.
   - `read_csv("file.csv")` loads a CSV file.
@@ -150,10 +153,10 @@ the layout of Cairo `ARGB32` and Windows DIBs. The formats `CC_FMT_ARGB` and
   `->threads(n)` sets the count. The output is identical for every count.
   Separate plots can be built and rendered on separate threads, and plots on
   several threads can share a kept data frame.
-- **Names.** The short ggplot2 names are macros over `cc_`-prefixed
-  functions and types, such as `cc_ccplot`, `cc_read_csv`, `CcPlot` and
-  `cc_dataset("mtcars")`. If the short names clash with your code, define
-  `CCPLOT_NO_SHORT_NAMES` (or `CCPLOT_NO_DATASET_NAMES` for the datasets
+- **Names.** The short ggplot2 names are macros over `cy_`-prefixed
+  functions and types, such as `cy_cyplot`, `cy_read_csv`, `CyPlot` and
+  `cy_dataset("mtcars")`. If the short names clash with your code, define
+  `CYPLOT_NO_SHORT_NAMES` (or `CYPLOT_NO_DATASET_NAMES` for the datasets
   only).
 
 ## What is supported

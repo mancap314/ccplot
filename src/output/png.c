@@ -4,7 +4,7 @@
  * bytes), compressed with output/deflate.c.
  * SPDX-License-Identifier: MIT
  */
-#include "ccplot.h"
+#include "cyplot.h"
 #include "output/png.h"
 #include "output/deflate.h"
 #include "runtime/thread.h"
@@ -84,7 +84,7 @@ static uint8_t *chunk(uint8_t *p, const char *type, const uint8_t *data, size_t 
     be32(p, (uint32_t)n);
     memcpy(p + 4, type, 4);
     if (n) memcpy(p + 8, data, n);
-    be32(p + 8 + n, cc_crc32(0, p + 4, n + 4));
+    be32(p + 8 + n, cy_crc32(0, p + 4, n + 4));
     return p + 12 + n;
 }
 
@@ -126,13 +126,13 @@ static void filter_rows(void *c, int job)
     }
 }
 
-uint8_t *cc_png_encode(const uint8_t *rgba, int w, int h, int stride, double dpi, int level, size_t *len)
+uint8_t *cy_png_encode(const uint8_t *rgba, int w, int h, int stride, double dpi, int level, size_t *len)
 {
-    return cc_png_encode_pool(rgba, w, h, stride, dpi, level, NULL, len);
+    return cy_png_encode_pool(rgba, w, h, stride, dpi, level, NULL, len);
 }
 
-uint8_t *cc_png_encode_pool(const uint8_t *rgba, int w, int h, int stride, double dpi, int level,
-                            struct cc_pool *pool, size_t *len)
+uint8_t *cy_png_encode_pool(const uint8_t *rgba, int w, int h, int stride, double dpi, int level,
+                            struct cy_pool *pool, size_t *len)
 {
     if (!rgba || w <= 0 || h <= 0 || stride < w * 4 || !len) return NULL;
     const size_t rb = (size_t)w * 4;
@@ -143,12 +143,12 @@ uint8_t *cc_png_encode_pool(const uint8_t *rgba, int w, int h, int stride, doubl
         free(zero);
         return NULL;
     }
-    int jobs = (size_t)w * h >= 100000 ? cc_pool_threads(pool) * 4 : 1;
+    int jobs = (size_t)w * h >= 100000 ? cy_pool_threads(pool) * 4 : 1;
     filter_job fj = { rgba, h, stride, level, (h + jobs - 1) / jobs, rb, zero, filt };
-    cc_pool_run(jobs > 1 ? pool : NULL, (h + fj.rows - 1) / fj.rows, filter_rows, &fj);
+    cy_pool_run(jobs > 1 ? pool : NULL, (h + fj.rows - 1) / fj.rows, filter_rows, &fj);
     free(zero);
     size_t zlen = 0;
-    uint8_t *z = cc_zlib_pool(filt, (rb + 1) * (size_t)h, level, pool, &zlen);
+    uint8_t *z = cy_zlib_pool(filt, (rb + 1) * (size_t)h, level, pool, &zlen);
     free(filt);
     if (!z) return NULL;
 
@@ -184,22 +184,22 @@ uint8_t *cc_png_encode_pool(const uint8_t *rgba, int w, int h, int stride, doubl
     return png;
 }
 
-unsigned char *cc_zlib_compress(const unsigned char *data, int n, int *len)
+unsigned char *cy_zlib_compress(const unsigned char *data, int n, int *len)
 {
     if (!data || n < 0) return NULL;
     size_t l = 0;
-    uint8_t *z = cc_zlib(data, (size_t)n, CC_DEFLATE_DEFAULT, &l);
+    uint8_t *z = cy_zlib(data, (size_t)n, CY_DEFLATE_DEFAULT, &l);
     if (z) *len = (int)l;
     return z;
 }
 
-int cc_image_save_png_threads(const CcImage *img, const char *path, double dpi, int level, int threads)
+int cy_image_save_png_threads(const CyImage *img, const char *path, double dpi, int level, int threads)
 {
     if (!img || !img->pixels || !path) return -1;
     size_t len = 0;
-    cc_pool *pool = cc_pool_new(threads); /* threads start only for large images */
-    uint8_t *png = cc_png_encode_pool(img->pixels, img->width, img->height, img->stride, dpi, level, pool, &len);
-    cc_pool_free(pool);
+    cy_pool *pool = cy_pool_new(threads); /* threads start only for large images */
+    uint8_t *png = cy_png_encode_pool(img->pixels, img->width, img->height, img->stride, dpi, level, pool, &len);
+    cy_pool_free(pool);
     if (!png) return -1;
     FILE *f = fopen(path, "wb");
     int ok = f != NULL && fwrite(png, 1, len, f) == len;
@@ -209,14 +209,14 @@ int cc_image_save_png_threads(const CcImage *img, const char *path, double dpi, 
 }
 
 /* (the bytes do not depend on the threads: one per processor) */
-int cc_image_save_png_level(const CcImage *img, const char *path, double dpi, int level)
+int cy_image_save_png_level(const CyImage *img, const char *path, double dpi, int level)
 {
-    return cc_image_save_png_threads(img, path, dpi, level, 0);
+    return cy_image_save_png_threads(img, path, dpi, level, 0);
 }
 
-int cc_image_save_png(const CcImage *img, const char *path) { return cc_image_save_png_level(img, path, 0, -1); }
+int cy_image_save_png(const CyImage *img, const char *path) { return cy_image_save_png_level(img, path, 0, -1); }
 
-int cc_image_save_png_dpi(const CcImage *img, const char *path, double dpi)
+int cy_image_save_png_dpi(const CyImage *img, const char *path, double dpi)
 {
-    return cc_image_save_png_level(img, path, dpi, -1);
+    return cy_image_save_png_level(img, path, dpi, -1);
 }

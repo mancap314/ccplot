@@ -7,9 +7,9 @@
 # 2. Ticks the first unticked task whose text starts with the given string,
 #    then recounts the done/total numbers on the Status line.
 # 3. Commits all changes (git add -A; .gitignore keeps build output out),
-#    with the co-author trailer from $CCPLOT_COAUTHOR if set, and pushes.
+#    with the co-author trailer from $CYPLOT_COAUTHOR if set, and pushes.
 #
-# With CCPLOT_LOCAL=1 it skips the CI check and the push (for when CI cannot
+# With CYPLOT_LOCAL=1 it skips the CI check and the push (for when CI cannot
 # run); push later with `git push` and check CI then.
 #
 # Run tools/check.sh first: this script does not build or test.
@@ -21,7 +21,7 @@ ci_status() {
   gh run list --limit 1 --json status,conclusion,displayTitle \
     -q '.[0] | .status + " " + .conclusion + " | " + .displayTitle'
 }
-if [ -n "$CCPLOT_LOCAL" ]; then
+if [ -n "$CYPLOT_LOCAL" ]; then
   ci="skipped (local commit)"
 else
   ci=$(ci_status)
@@ -41,8 +41,8 @@ echo "previous CI: $ci"
 
 set -- -m "$subject"
 [ -n "$body" ] && set -- "$@" -m "$body"
-[ -n "$CCPLOT_COAUTHOR" ] && set -- "$@" -m "Co-Authored-By: $CCPLOT_COAUTHOR"
+[ -n "$CYPLOT_COAUTHOR" ] && set -- "$@" -m "Co-Authored-By: $CYPLOT_COAUTHOR"
 git add -A
 git commit -q "$@" || exit 1
-if [ -z "$CCPLOT_LOCAL" ]; then git push -q || exit 1; fi
+if [ -z "$CYPLOT_LOCAL" ]; then git push -q || exit 1; fi
 git log --oneline -1 && grep '^\*\*Status' TASKS.md

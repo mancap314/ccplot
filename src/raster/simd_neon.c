@@ -8,13 +8,13 @@
 #include "raster/simd.h"
 
 /* keeps the file a translation unit where the paths do not apply */
-typedef int cc_simd_neon_unit;
+typedef int cy_simd_neon_unit;
 
-#if defined(CC_SIMD_ARM64)
+#if defined(CY_SIMD_ARM64)
 #include <arm_neon.h>
 #include <string.h>
 
-void cc_paint_span_neon(float *d, const float *cov, int n, const float src[4])
+void cy_paint_span_neon(float *d, const float *cov, int n, const float src[4])
 {
     const float32x4_t s = vld1q_f32(src), one = vdupq_n_f32(1.0f);
     const float sa = src[3];
@@ -58,7 +58,7 @@ static inline void transpose4(float32x4_t *c0, float32x4_t *c1, float32x4_t *c2,
     *c3 = vcombine_f32(vget_high_f32(t01.val[1]), vget_high_f32(t23.val[1]));
 }
 
-void cc_coverage_nonzero_neon(float *cov, int stride, int w, int h, float fxa, float fxb, float fya, float fyb)
+void cy_coverage_nonzero_neon(float *cov, int stride, int w, int h, float fxa, float fxb, float fya, float fyb)
 {
     int y = 0;
     for (; y + 4 <= h; y += 4) {
@@ -92,11 +92,11 @@ void cc_coverage_nonzero_neon(float *cov, int stride, int w, int h, float fxa, f
     if (y < h) {
         int left = h - y;
         float fa = y == 0 ? fya : left == 1 ? fyb : 1.0f; /* a single row takes the first factor */
-        cc_coverage_nonzero_scalar(cov + (size_t)y * stride, stride, w, left, fxa, fxb, fa, fyb);
+        cy_coverage_nonzero_scalar(cov + (size_t)y * stride, stride, w, left, fxa, fxb, fa, fyb);
     }
 }
 
-void cc_to_rgba8_neon(const float *s, uint8_t *d, int n)
+void cy_to_rgba8_neon(const float *s, uint8_t *d, int n)
 {
     const float32x4_t zero = vdupq_n_f32(0.0f), one = vdupq_n_f32(1.0f), k255 = vdupq_n_f32(255.0f),
                       half = vdupq_n_f32(0.5f);

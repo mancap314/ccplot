@@ -1,6 +1,6 @@
 # Writes tests/unit/r_reference.inc: stat output columns from ggplot2's
 # layer_data() for the plots that tests/unit/test_rvalues.c rebuilds with
-# ccplot. Run from the repository root:
+# cyplot. Run from the repository root:
 #
 #   Rscript tools/r_reference.R
 #

@@ -6,23 +6,23 @@
 #include <stdlib.h>
 #include <string.h>
 
-#ifndef CCPLOT_SOURCE_DIR
-#error "CCPLOT_SOURCE_DIR must be defined by the build"
+#ifndef CYPLOT_SOURCE_DIR
+#error "CYPLOT_SOURCE_DIR must be defined by the build"
 #endif
-#ifndef CCPLOT_TEST_OUTPUT_DIR
-#error "CCPLOT_TEST_OUTPUT_DIR must be defined by the build"
+#ifndef CYPLOT_TEST_OUTPUT_DIR
+#error "CYPLOT_TEST_OUTPUT_DIR must be defined by the build"
 #endif
 
 int golden_update_mode(void)
 {
-    const char *v = getenv("CCPLOT_UPDATE_GOLDEN");
+    const char *v = getenv("CYPLOT_UPDATE_GOLDEN");
     return v && v[0] && strcmp(v, "0") != 0;
 }
 
-/* CCPLOT_UPDATE_GOLDEN=1 updates every golden; =name updates only that one. */
+/* CYPLOT_UPDATE_GOLDEN=1 updates every golden; =name updates only that one. */
 static int golden_update_this(const char *name)
 {
-    const char *v = getenv("CCPLOT_UPDATE_GOLDEN");
+    const char *v = getenv("CYPLOT_UPDATE_GOLDEN");
     if (!v || !v[0] || strcmp(v, "0") == 0) return 0;
     return strcmp(v, "1") == 0 || strcmp(v, name) == 0;
 }
@@ -40,9 +40,9 @@ golden_status golden_check(const char *name, const uint8_t *rgba, int width,
                            char *msg, size_t msg_size)
 {
     char golden_path[1024], actual_path[1024], diff_path[1024];
-    snprintf(golden_path, sizeof golden_path, "%s/tests/golden/%s.png", CCPLOT_SOURCE_DIR, name);
-    snprintf(actual_path, sizeof actual_path, "%s/%s.png", CCPLOT_TEST_OUTPUT_DIR, name);
-    snprintf(diff_path, sizeof diff_path, "%s/%s.diff.png", CCPLOT_TEST_OUTPUT_DIR, name);
+    snprintf(golden_path, sizeof golden_path, "%s/tests/golden/%s.png", CYPLOT_SOURCE_DIR, name);
+    snprintf(actual_path, sizeof actual_path, "%s/%s.png", CYPLOT_TEST_OUTPUT_DIR, name);
+    snprintf(diff_path, sizeof diff_path, "%s/%s.diff.png", CYPLOT_TEST_OUTPUT_DIR, name);
 
     imgcmp_image actual = { width, height, stride, (uint8_t *)rgba };
     if (imgcmp_save_png(actual_path, &actual)) {
@@ -61,7 +61,7 @@ golden_status golden_check(const char *name, const uint8_t *rgba, int width,
 
     if (!file_exists(golden_path)) {
         snprintf(msg, msg_size,
-                 "missing golden %s; inspect %s, then rerun with CCPLOT_UPDATE_GOLDEN=1",
+                 "missing golden %s; inspect %s, then rerun with CYPLOT_UPDATE_GOLDEN=1",
                  golden_path, actual_path);
         return GOLDEN_MISSING;
     }

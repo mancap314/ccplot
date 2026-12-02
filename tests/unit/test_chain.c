@@ -13,12 +13,12 @@ typedef struct Counter Counter;
 /* Optional/named arguments for ->scale(): value = value * mul + add.
  * mul = 0 means the default, 1. */
 typedef struct {
-    int _cc;
+    int _cy;
     int mul;
     int add;
     const char *label;
 } CounterScaleArgs;
-#define scale(...) scale_(CC_ARGS(CounterScaleArgs, __VA_ARGS__))
+#define scale(...) scale_(CY_ARGS(CounterScaleArgs, __VA_ARGS__))
 static const char *last_label;
 
 /* Trapped methods: M(return type, name, (params), value returned by the trap) */
@@ -30,44 +30,44 @@ static const char *last_label;
     M(Counter *, scale_, (CounterScaleArgs a), &counter_sink)
 
 struct Counter {
-    CcObj obj;
+    CyObj obj;
     Counter *(*bind)(Counter *self); /* never trapped */
-    COUNTER_METHODS(CC_METHOD_MEMBER)
+    COUNTER_METHODS(CY_METHOD_MEMBER)
     int value;
 };
-typedef struct { COUNTER_METHODS(CC_METHOD_MEMBER) } CounterMethods;
+typedef struct { COUNTER_METHODS(CY_METHOD_MEMBER) } CounterMethods;
 
 static int destroyed;
-static void counter_destroy(CcObj *o)
+static void counter_destroy(CyObj *o)
 {
     destroyed++;
     free(o);
 }
 
-CC_DEFINE_TOP_SLOT(counter_top)
-static cc_type COUNTER;  /* tentative definition, completed below (non-const:
+CY_DEFINE_TOP_SLOT(counter_top)
+static cy_type COUNTER;  /* tentative definition, completed below (non-const:
                             * MSVC warns on const tentative definitions) */
 static Counter counter_sink;
 
-#define M(r, n, p, t) CC_TRAP_FN(COUNTER, r, n, p, t)
+#define M(r, n, p, t) CY_TRAP_FN(COUNTER, r, n, p, t)
 COUNTER_METHODS(M)
 #undef M
 
-static Counter *self_(void) { return (Counter *)cc_obj_self(&COUNTER); }
-static Counter *impl_keep(void) { return (Counter *)cc_obj_keep_current(&COUNTER); }
+static Counter *self_(void) { return (Counter *)cy_obj_self(&COUNTER); }
+static Counter *impl_keep(void) { return (Counter *)cy_obj_keep_current(&COUNTER); }
 static Counter *impl_add(int k)
 {
     Counter *self = self_();
-    if (cc_obj_failed(&self->obj)) return self; /* sticky */
+    if (cy_obj_failed(&self->obj)) return self; /* sticky */
     self->value += k;
     return self;
 }
 static Counter *impl_div(int k)
 {
     Counter *self = self_();
-    if (cc_obj_failed(&self->obj)) return self;
+    if (cy_obj_failed(&self->obj)) return self;
     if (k == 0) {
-        cc_obj_fail(&self->obj, "div(): division by zero (value %d)", self->value);
+        cy_obj_fail(&self->obj, "div(): division by zero (value %d)", self->value);
         return self;
     }
     self->value /= k;
@@ -77,17 +77,17 @@ static int impl_get(void) { return self_()->value; }
 static Counter *impl_scale_(CounterScaleArgs a)
 {
     Counter *self = self_();
-    if (cc_obj_failed(&self->obj)) return self;
+    if (cy_obj_failed(&self->obj)) return self;
     self->value = self->value * (a.mul ? a.mul : 1) + a.add;
     last_label = a.label;
     return self;
 }
-static Counter *m_bind(Counter *self) { return (Counter *)cc_obj_bind(&self->obj); }
+static Counter *m_bind(Counter *self) { return (Counter *)cy_obj_bind(&self->obj); }
 
-static const CounterMethods counter_live = { COUNTER_METHODS(CC_LIVE_ENTRY) };
-static const CounterMethods counter_traps = { COUNTER_METHODS(CC_TRAP_ENTRY) };
+static const CounterMethods counter_live = { COUNTER_METHODS(CY_LIVE_ENTRY) };
+static const CounterMethods counter_traps = { COUNTER_METHODS(CY_TRAP_ENTRY) };
 
-static cc_type COUNTER = {
+static cy_type COUNTER = {
     "Counter", 0xC0FFEEu, counter_top, counter_destroy,
     offsetof(Counter, keep), sizeof(CounterMethods),
     &counter_live, &counter_traps, &counter_sink.obj,
@@ -95,7 +95,7 @@ static cc_type COUNTER = {
 static Counter counter_sink = {
     .obj = { .magic_ = 0xC0FFEEu, .refs_ = 1 << 29, .failed_ = 1, .type_ = &COUNTER },
     .bind = m_bind,
-    COUNTER_METHODS(CC_SINK_ENTRY)
+    COUNTER_METHODS(CY_SINK_ENTRY)
 };
 
 /* the method block must be laid out exactly like CounterMethods */
@@ -106,14 +106,14 @@ _Static_assert(offsetof(Counter, scale_) - offsetof(Counter, keep) ==
 static Counter *counter_new(int v)
 {
     Counter *c = calloc(1, sizeof *c);
-    cc_obj_init(&c->obj, &COUNTER);
+    cy_obj_init(&c->obj, &COUNTER);
     c->bind = m_bind;
     c->value = v;
-    cc_obj_push(&c->obj); /* installs the live methods */
+    cy_obj_push(&c->obj); /* installs the live methods */
     return c;
 }
 
-static Counter *current(void) { return (Counter *)cc_obj_current(&COUNTER); }
+static Counter *current(void) { return (Counter *)cy_obj_current(&COUNTER); }
 
 static void test_self_stack(void)
 {
@@ -123,26 +123,26 @@ static void test_self_stack(void)
     Counter *b = counter_new(2);
     Counter *c = counter_new(3);
     CHECK(current() == c);
-    CHECK_EQ_INT(cc_obj_stack_depth(&COUNTER), 3);
+    CHECK_EQ_INT(cy_obj_stack_depth(&COUNTER), 3);
 
     /* re-binding an object already in the stack moves it to the top,
      * without duplicating it */
-    cc_obj_push(&a->obj);
+    cy_obj_push(&a->obj);
     CHECK(current() == a);
-    CHECK_EQ_INT(cc_obj_stack_depth(&COUNTER), 3);
-    cc_obj_push(&a->obj); /* idempotent */
-    CHECK_EQ_INT(cc_obj_stack_depth(&COUNTER), 3);
+    CHECK_EQ_INT(cy_obj_stack_depth(&COUNTER), 3);
+    cy_obj_push(&a->obj); /* idempotent */
+    CHECK_EQ_INT(cy_obj_stack_depth(&COUNTER), 3);
 
     /* removing the top restores the one below (c, pushed before a) */
-    cc_obj_remove(&a->obj);
+    cy_obj_remove(&a->obj);
     CHECK(current() == c);
     /* removing from the middle keeps the top */
-    cc_obj_remove(&b->obj);
+    cy_obj_remove(&b->obj);
     CHECK(current() == c);
-    CHECK_EQ_INT(cc_obj_stack_depth(&COUNTER), 1);
-    cc_obj_remove(&c->obj);
+    CHECK_EQ_INT(cy_obj_stack_depth(&COUNTER), 1);
+    cy_obj_remove(&c->obj);
     CHECK(current() == NULL);
-    cc_obj_remove(&c->obj); /* not on the stack: no-op */
+    cy_obj_remove(&c->obj); /* not on the stack: no-op */
     free(a);
     free(b);
     free(c);
@@ -153,35 +153,35 @@ static void test_refcount_and_ephemeral(void)
     destroyed = 0;
     /* ephemeral: consumed by the end of a chain */
     Counter *e = counter_new(1);
-    CHECK(cc_obj_is(&e->obj, &COUNTER));
-    cc_obj_consume(&e->obj);
+    CHECK(cy_obj_is(&e->obj, &COUNTER));
+    cy_obj_consume(&e->obj);
     CHECK_EQ_INT(destroyed, 1);
     CHECK(current() == NULL); /* destroying unlinks from the self stack */
 
     /* kept: survives consumption, freed by the last release */
     Counter *k = counter_new(2);
-    cc_obj_retain(&k->obj);          /* the user keeps it ($$) */
-    cc_obj_retain(&k->obj);          /* a container stores it too */
-    cc_obj_consume(&k->obj);         /* not ephemeral: stays */
+    cy_obj_retain(&k->obj);          /* the user keeps it ($$) */
+    cy_obj_retain(&k->obj);          /* a container stores it too */
+    cy_obj_consume(&k->obj);         /* not ephemeral: stays */
     CHECK_EQ_INT(destroyed, 1);
-    cc_obj_release(&k->obj);         /* container drops it */
+    cy_obj_release(&k->obj);         /* container drops it */
     CHECK_EQ_INT(destroyed, 1);
     CHECK(current() == k);
-    cc_obj_release(&k->obj);         /* user frees it */
+    cy_obj_release(&k->obj);         /* user frees it */
     CHECK_EQ_INT(destroyed, 2);
     CHECK(current() == NULL);
 
     /* releasing an ephemeral object frees it immediately */
     Counter *f = counter_new(3);
-    cc_obj_release(&f->obj);
+    cy_obj_release(&f->obj);
     CHECK_EQ_INT(destroyed, 3);
 
     /* NULL is accepted everywhere */
-    cc_obj_release(NULL);
-    cc_obj_consume(NULL);
-    cc_obj_retain(NULL);
-    cc_obj_destroy(NULL);
-    CHECK(!cc_obj_is(NULL, &COUNTER));
+    cy_obj_release(NULL);
+    cy_obj_consume(NULL);
+    cy_obj_retain(NULL);
+    cy_obj_destroy(NULL);
+    CHECK(!cy_obj_is(NULL, &COUNTER));
 }
 
 static void test_dollar_macros(void)
@@ -201,47 +201,47 @@ static void test_dollar_macros(void)
     $(p)->add(7);
     CHECK_EQ_INT(p->value, 20);
     CHECK_EQ_INT(q->value, 105);
-    cc_bind(q)->add(1); /* the '$'-free spelling */
+    cy_bind(q)->add(1); /* the '$'-free spelling */
     CHECK_EQ_INT(q->value, 106);
 
-    cc_obj_release(&q->obj);
+    cy_obj_release(&q->obj);
     CHECK(current() == p); /* p is current again after q goes away */
-    cc_obj_release(&p->obj);
+    cy_obj_release(&p->obj);
     CHECK_EQ_INT(destroyed, 2);
     CHECK(current() == NULL);
 }
 
 static void test_sticky_errors(void)
 {
-    ccplot_clear_error();
-    CHECK_STR_EQ(ccplot_last_error(), "");
+    cyplot_clear_error();
+    CHECK_STR_EQ(cyplot_last_error(), "");
     Counter *c = counter_new(10)->div(2)->div(0)->add(100)->div(1)->$$;
-    CHECK(ccplot_failed(c));
+    CHECK(cyplot_failed(c));
     CHECK_EQ_INT(c->value, 5); /* nothing ran after the failure */
-    CHECK_STR_EQ(ccplot_last_error(), "Counter: div(): division by zero (value 5)");
+    CHECK_STR_EQ(cyplot_last_error(), "Counter: div(): division by zero (value 5)");
 
     /* a second error does not overwrite the first */
     Counter *d = counter_new(1)->div(0)->$$;
-    CHECK(ccplot_failed(d));
-    CHECK_STR_EQ(ccplot_last_error(), "Counter: div(): division by zero (value 5)");
-    ccplot_clear_error();
-    CHECK_STR_EQ(ccplot_last_error(), "");
+    CHECK(cyplot_failed(d));
+    CHECK_STR_EQ(cyplot_last_error(), "Counter: div(): division by zero (value 5)");
+    cyplot_clear_error();
+    CHECK_STR_EQ(cyplot_last_error(), "");
 
     Counter *ok = counter_new(1)->add(1)->$$;
-    CHECK(!ccplot_failed(ok));
-    CHECK(ccplot_failed(NULL));
+    CHECK(!cyplot_failed(ok));
+    CHECK(cyplot_failed(NULL));
 
-    cc_obj_release(&ok->obj);
-    cc_obj_release(&d->obj);
-    cc_obj_release(&c->obj);
-    cc_error("plain %s", "message");
-    CHECK_STR_EQ(ccplot_last_error(), "plain message");
-    ccplot_clear_error();
+    cy_obj_release(&ok->obj);
+    cy_obj_release(&d->obj);
+    cy_obj_release(&c->obj);
+    cy_error("plain %s", "message");
+    CHECK_STR_EQ(cyplot_last_error(), "plain message");
+    cyplot_clear_error();
 }
 
 static void test_wrong_self_is_trapped(void)
 {
-    ccplot_clear_error();
+    cyplot_clear_error();
     Counter *p = counter_new(1)->$$;
     Counter *q = counter_new(2)->$$;
     CHECK_EQ_INT(q->get(), 2);
@@ -251,34 +251,34 @@ static void test_wrong_self_is_trapped(void)
     CHECK(r == &counter_sink);
     CHECK_EQ_INT(p->value, 1);
     CHECK_EQ_INT(q->value, 2);          /* q was not silently modified */
-    CHECK(strstr(ccplot_last_error(), "->add() called on a Counter that is not the current one") != NULL);
-    CHECK(strstr(ccplot_last_error(), "$(obj)") != NULL);
+    CHECK(strstr(cyplot_last_error(), "->add() called on a Counter that is not the current one") != NULL);
+    CHECK(strstr(cyplot_last_error(), "$(obj)") != NULL);
     CHECK_EQ_INT(p->get(), -1);         /* non-chain return: trap value */
-    ccplot_clear_error();
+    cyplot_clear_error();
 
     /* re-binding makes p live and q trapped */
     CHECK_EQ_INT($(p)->add(5)->get(), 6);
     q->add(100);
     CHECK_EQ_INT(q->value, 2);
-    CHECK(ccplot_last_error()[0] != 0);
-    ccplot_clear_error();
+    CHECK(cyplot_last_error()[0] != 0);
+    cyplot_clear_error();
 
     /* freeing the current object makes the one below live again */
     $(q);
-    cc_obj_release(&q->obj);
+    cy_obj_release(&q->obj);
     CHECK_EQ_INT(p->add(1)->get(), 7);
-    CHECK_STR_EQ(ccplot_last_error(), "");
-    cc_obj_release(&p->obj);
+    CHECK_STR_EQ(cyplot_last_error(), "");
+    cy_obj_release(&p->obj);
 
     /* no current object at all: methods return the sink with an error */
-    CHECK(cc_obj_self(&COUNTER) == &counter_sink.obj);
-    CHECK(strstr(ccplot_last_error(), "no current Counter") != NULL);
-    ccplot_clear_error();
+    CHECK(cy_obj_self(&COUNTER) == &counter_sink.obj);
+    CHECK(strstr(cyplot_last_error(), "no current Counter") != NULL);
+    cyplot_clear_error();
     /* the sink survives release and bind attempts */
-    cc_obj_release(&counter_sink.obj);
+    cy_obj_release(&counter_sink.obj);
     $(&counter_sink);
-    CHECK(cc_obj_current(&COUNTER) == NULL);
-    CHECK(ccplot_failed(&counter_sink));
+    CHECK(cy_obj_current(&COUNTER) == NULL);
+    CHECK(cyplot_failed(&counter_sink));
 }
 
 static void test_named_arguments(void)
@@ -299,7 +299,7 @@ static void test_named_arguments(void)
     int k = ((int[]){ 5, 6 })[1];
     c->scale(.add = ((int[]){ 0, k })[1]);
     CHECK_EQ_INT(c->value, 26);
-    cc_obj_release(&c->obj);
+    cy_obj_release(&c->obj);
 }
 
 TEST_MAIN(TEST_CASE(test_self_stack),

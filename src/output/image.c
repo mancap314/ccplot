@@ -1,13 +1,13 @@
 /* SPDX-License-Identifier: MIT */
-#include "ccplot.h"
+#include "cyplot.h"
 
 #include <stdlib.h>
 
-CcImage *cc_image_new(int width, int height)
+CyImage *cy_image_new(int width, int height)
 {
     if (width <= 0 || height <= 0 || width > (1 << 15) || height > (1 << 15))
         return NULL;
-    CcImage *img = malloc(sizeof *img);
+    CyImage *img = malloc(sizeof *img);
     if (!img) return NULL;
     img->width = width;
     img->height = height;
@@ -20,21 +20,21 @@ CcImage *cc_image_new(int width, int height)
     return img;
 }
 
-void cc_image_free(CcImage *img)
+void cy_image_free(CyImage *img)
 {
     if (!img) return;
     free(img->pixels);
     free(img);
 }
 
-CcImage *cc_image_convert(const CcImage *src, int format)
+CyImage *cy_image_convert(const CyImage *src, int format)
 {
     if (!src || !src->pixels) return NULL;
-    int order = format & 0xFF, premul = (format & CC_PREMULTIPLIED) != 0;
-    if ((format & ~(0xFF | CC_PREMULTIPLIED)) != 0 || order > CC_FMT_ABGR) return NULL;
+    int order = format & 0xFF, premul = (format & CY_PREMULTIPLIED) != 0;
+    if ((format & ~(0xFF | CY_PREMULTIPLIED)) != 0 || order > CY_FMT_ABGR) return NULL;
     /* destination byte index of R, G, B, A for each order */
     static const int pos[4][4] = { { 0, 1, 2, 3 }, { 2, 1, 0, 3 }, { 1, 2, 3, 0 }, { 3, 2, 1, 0 } };
-    CcImage *dst = cc_image_new(src->width, src->height);
+    CyImage *dst = cy_image_new(src->width, src->height);
     if (!dst) return NULL;
     const int *ps = pos[order];
     for (int y = 0; y < src->height; y++) {

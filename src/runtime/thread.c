@@ -17,36 +17,36 @@
 #define WIN32_LEAN_AND_MEAN
 #include <process.h>
 #include <windows.h>
-typedef SRWLOCK cc_lock;
-typedef CONDITION_VARIABLE cc_cond;
-typedef HANDLE cc_thread;
-static void lock_init(cc_lock *l) { InitializeSRWLock(l); }
-static void lock_free(cc_lock *l) { (void)l; }
-static void lock(cc_lock *l) { AcquireSRWLockExclusive(l); }
-static void unlock(cc_lock *l) { ReleaseSRWLockExclusive(l); }
-static void cond_init(cc_cond *c) { InitializeConditionVariable(c); }
-static void cond_free(cc_cond *c) { (void)c; }
-static void cond_wait(cc_cond *c, cc_lock *l) { SleepConditionVariableSRW(c, l, INFINITE, 0); }
-static void cond_broadcast(cc_cond *c) { WakeAllConditionVariable(c); }
-static void cond_signal(cc_cond *c) { WakeConditionVariable(c); }
+typedef SRWLOCK cy_lock;
+typedef CONDITION_VARIABLE cy_cond;
+typedef HANDLE cy_thread;
+static void lock_init(cy_lock *l) { InitializeSRWLock(l); }
+static void lock_free(cy_lock *l) { (void)l; }
+static void lock(cy_lock *l) { AcquireSRWLockExclusive(l); }
+static void unlock(cy_lock *l) { ReleaseSRWLockExclusive(l); }
+static void cond_init(cy_cond *c) { InitializeConditionVariable(c); }
+static void cond_free(cy_cond *c) { (void)c; }
+static void cond_wait(cy_cond *c, cy_lock *l) { SleepConditionVariableSRW(c, l, INFINITE, 0); }
+static void cond_broadcast(cy_cond *c) { WakeAllConditionVariable(c); }
+static void cond_signal(cy_cond *c) { WakeConditionVariable(c); }
 #else
 #include <pthread.h>
 #include <unistd.h>
-typedef pthread_mutex_t cc_lock;
-typedef pthread_cond_t cc_cond;
-typedef pthread_t cc_thread;
-static void lock_init(cc_lock *l) { pthread_mutex_init(l, NULL); }
-static void lock_free(cc_lock *l) { pthread_mutex_destroy(l); }
-static void lock(cc_lock *l) { pthread_mutex_lock(l); }
-static void unlock(cc_lock *l) { pthread_mutex_unlock(l); }
-static void cond_init(cc_cond *c) { pthread_cond_init(c, NULL); }
-static void cond_free(cc_cond *c) { pthread_cond_destroy(c); }
-static void cond_wait(cc_cond *c, cc_lock *l) { pthread_cond_wait(c, l); }
-static void cond_broadcast(cc_cond *c) { pthread_cond_broadcast(c); }
-static void cond_signal(cc_cond *c) { pthread_cond_signal(c); }
+typedef pthread_mutex_t cy_lock;
+typedef pthread_cond_t cy_cond;
+typedef pthread_t cy_thread;
+static void lock_init(cy_lock *l) { pthread_mutex_init(l, NULL); }
+static void lock_free(cy_lock *l) { pthread_mutex_destroy(l); }
+static void lock(cy_lock *l) { pthread_mutex_lock(l); }
+static void unlock(cy_lock *l) { pthread_mutex_unlock(l); }
+static void cond_init(cy_cond *c) { pthread_cond_init(c, NULL); }
+static void cond_free(cy_cond *c) { pthread_cond_destroy(c); }
+static void cond_wait(cy_cond *c, cy_lock *l) { pthread_cond_wait(c, l); }
+static void cond_broadcast(cy_cond *c) { pthread_cond_broadcast(c); }
+static void cond_signal(cy_cond *c) { pthread_cond_signal(c); }
 #endif
 
-int cc_cpu_count(void)
+int cy_cpu_count(void)
 {
 #if defined(_WIN32)
     SYSTEM_INFO si;
@@ -58,18 +58,18 @@ int cc_cpu_count(void)
 #endif
 }
 
-int cc_pool_resolve(int n)
+int cy_pool_resolve(int n)
 {
-    if (n <= 0) n = cc_cpu_count();
-    return n > CC_POOL_MAX_THREADS ? CC_POOL_MAX_THREADS : n;
+    if (n <= 0) n = cy_cpu_count();
+    return n > CY_POOL_MAX_THREADS ? CY_POOL_MAX_THREADS : n;
 }
 
-struct cc_pool {
+struct cy_pool {
     int threads;            /* in all, counting the caller */
     int started;            /* workers running */
-    cc_thread th[CC_POOL_MAX_THREADS];
-    cc_lock mu;
-    cc_cond work, done_cv;  /* a run is ready; the last job of a run ended */
+    cy_thread th[CY_POOL_MAX_THREADS];
+    cy_lock mu;
+    cy_cond work, done_cv;  /* a run is ready; the last job of a run ended */
     /* the current run, guarded by mu */
     void (*fn)(void *, int);
     void *ctx;
@@ -81,7 +81,7 @@ struct cc_pool {
 
 /* Takes jobs of the current run until none are left; mu held on entry and
  * exit. */
-static void take_jobs(cc_pool *p)
+static void take_jobs(cy_pool *p)
 {
     while (p->next < p->njobs) {
         int j = p->next++;
@@ -100,7 +100,7 @@ static unsigned __stdcall worker(void *arg)
 static void *worker(void *arg)
 #endif
 {
-    cc_pool *p = arg;
+    cy_pool *p = arg;
     unsigned seen = 0;
     lock(&p->mu);
     for (;;) {
@@ -113,11 +113,11 @@ static void *worker(void *arg)
     return 0;
 }
 
-cc_pool *cc_pool_new(int threads)
+cy_pool *cy_pool_new(int threads)
 {
-    threads = cc_pool_resolve(threads);
+    threads = cy_pool_resolve(threads);
     if (threads <= 1) return NULL;
-    cc_pool *p = calloc(1, sizeof *p);
+    cy_pool *p = calloc(1, sizeof *p);
     if (!p) return NULL;
     p->threads = threads;
     lock_init(&p->mu);
@@ -127,10 +127,10 @@ cc_pool *cc_pool_new(int threads)
 }
 
 /* Starts the workers (threads - 1 of them); mu held. Returns how many run. */
-static int start(cc_pool *p)
+static int start(cy_pool *p)
 {
     while (p->started < p->threads - 1) {
-        cc_thread *t = &p->th[p->started];
+        cy_thread *t = &p->th[p->started];
 #if defined(_WIN32)
         uintptr_t h = _beginthreadex(NULL, 0, worker, p, 0, NULL);
         if (!h) break;
@@ -143,7 +143,7 @@ static int start(cc_pool *p)
     return p->started;
 }
 
-void cc_pool_free(cc_pool *p)
+void cy_pool_free(cy_pool *p)
 {
     if (!p) return;
     lock(&p->mu);
@@ -164,9 +164,9 @@ void cc_pool_free(cc_pool *p)
     free(p);
 }
 
-int cc_pool_threads(const cc_pool *p) { return p ? p->threads : 1; }
+int cy_pool_threads(const cy_pool *p) { return p ? p->threads : 1; }
 
-void cc_pool_run(cc_pool *p, int njobs, void (*fn)(void *ctx, int job), void *ctx)
+void cy_pool_run(cy_pool *p, int njobs, void (*fn)(void *ctx, int job), void *ctx)
 {
     if (njobs <= 0) return;
     if (p) {

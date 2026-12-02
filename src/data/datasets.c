@@ -4,34 +4,34 @@
 
 #include <string.h>
 
-CcDataFrame *cc_dataset(const char *name)
+CyDataFrame *cy_dataset(const char *name)
 {
-    for (int k = 0; k < cc_ds_count; k++) {
-        const cc_ds_def *d = &cc_ds_defs[k];
+    for (int k = 0; k < cy_ds_count; k++) {
+        const cy_ds_def *d = &cy_ds_defs[k];
         if (!name || strcmp(d->name, name) != 0) continue;
-        CcDataFrame *df = cc_df_alloc();
-        for (int j = 0; j < d->ncol && !cc_obj_failed(&df->obj); j++) {
-            const cc_ds_col *c = &d->cols[j];
+        CyDataFrame *df = cy_df_alloc();
+        for (int j = 0; j < d->ncol && !cy_obj_failed(&df->obj); j++) {
+            const cy_ds_col *c = &d->cols[j];
             switch (c->kind) {
-            case CC_DS_NUM:
-                cc_df_add_num(df, c->name, c->num, d->nrow);
+            case CY_DS_NUM:
+                cy_df_add_num(df, c->name, c->num, d->nrow);
                 break;
-            case CC_DS_STR:
-                cc_df_add_str(df, c->name, c->str, d->nrow);
+            case CY_DS_STR:
+                cy_df_add_str(df, c->name, c->str, d->nrow);
                 break;
-            case CC_DS_DATE:
-                cc_df_add_time(df, c->name, c->num, d->nrow, CC_COL_DATE);
+            case CY_DS_DATE:
+                cy_df_add_time(df, c->name, c->num, d->nrow, CY_COL_DATE);
                 break;
-            case CC_DS_FACTOR:
-                cc_df_add_factor(df, c->name, c->str, d->nrow, c->levels, c->nlevels);
+            case CY_DS_FACTOR:
+                cy_df_add_factor(df, c->name, c->str, d->nrow, c->levels, c->nlevels);
                 break;
             }
         }
-        if (d->rownames) cc_df_set_rownames(df, d->rownames, d->nrow);
+        if (d->rownames) cy_df_set_rownames(df, d->rownames, d->nrow);
         return df;
     }
-    CcDataFrame *df = cc_df_alloc();
-    cc_obj_fail(&df->obj, "unknown dataset \"%s\" (available: mtcars, iris, mpg, economics)",
+    CyDataFrame *df = cy_df_alloc();
+    cy_obj_fail(&df->obj, "unknown dataset \"%s\" (available: mtcars, iris, mpg, economics)",
                 name ? name : "(null)");
     return df;
 }

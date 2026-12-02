@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-#include "ccplot.h"
+#include "cyplot.h"
 #include "test.h"
 
 #include <stdio.h>
@@ -89,11 +89,11 @@ static int pdf_structure(const unsigned char *s, size_t n, char *why, size_t why
 
 /* Writes the PDF and the PNG of the same plot side by side (CI rasterises
  * the PDF and compares; see tools/pdf_compare.py). */
-static void pair(const char *name, CcPlot *plot, int w, int h)
+static void pair(const char *name, CyPlot *plot, int w, int h)
 {
     char pdf[512], png[512];
-    snprintf(pdf, sizeof pdf, "%s/%s.pdf", CCPLOT_TEST_OUTPUT_DIR, name);
-    snprintf(png, sizeof png, "%s/%s.png", CCPLOT_TEST_OUTPUT_DIR, name);
+    snprintf(pdf, sizeof pdf, "%s/%s.pdf", CYPLOT_TEST_OUTPUT_DIR, name);
+    snprintf(png, sizeof png, "%s/%s.png", CYPLOT_TEST_OUTPUT_DIR, name);
     REQUIRE(plot->save_png(png, w, h) == 0);
     REQUIRE(plot->save_pdf(pdf, w, h) == 0);
     size_t n;
@@ -112,15 +112,15 @@ static void pair(const char *name, CcPlot *plot, int w, int h)
 
 static void test_pdf_documents(void)
 {
-    ccplot_clear_error();
-    CcPlot *a = ccplot(mpg, aes("displ", "hwy", .colour = "class"))
+    cyplot_clear_error();
+    CyPlot *a = cyplot(mpg, aes("displ", "hwy", .colour = "class"))
                     ->geom_point(.alpha = 0.7)
                     ->geom_smooth(aes(.group = "1"), .method = "lm", .colour = "black")
                     ->labs(.title = "Fuel use & engine size", .subtitle = "Kerning: AVATAR Wave To")
                     ->$$;
     pair("pdf_scatter", a, 560, 400);
-    ccplot_free(a);
-    CcPlot *b = ccplot(mpg, aes("class", .fill = "drv"))
+    cyplot_free(a);
+    CyPlot *b = cyplot(mpg, aes("class", .fill = "drv"))
                     ->geom_bar()
                     ->geom_hline(.yintercept = 20, .linetype = "dashed")
                     ->facet_wrap("~ year")
@@ -128,29 +128,29 @@ static void test_pdf_documents(void)
                     ->theme_bw()
                     ->$$;
     pair("pdf_facets", b, 560, 360);
-    ccplot_free(b);
-    CcPlot *c = ccplot(mpg, aes("class", .fill = "drv"))->geom_bar()->coord_polar()->$$;
+    cyplot_free(b);
+    CyPlot *c = cyplot(mpg, aes("class", .fill = "drv"))->geom_bar()->coord_polar()->$$;
     pair("pdf_polar", c, 400, 360);
-    ccplot_free(c);
+    cyplot_free(c);
     DataFrame *grid = df_new()
                           ->col_d("x", (double[]){ 1, 2, 3, 1, 2, 3 }, 6)
                           ->col_d("y", (double[]){ 1, 1, 1, 2, 2, 2 }, 6)
                           ->col_d("z", (double[]){ 1, 2, 3, 4, 5, 6 }, 6)
                           ->$$;
-    CcPlot *d = ccplot(grid, aes("x", "y", .fill = "z"))
+    CyPlot *d = cyplot(grid, aes("x", "y", .fill = "z"))
                     ->geom_raster(.alpha = 0.8)
                     ->labs(.title = "Bold italic", .caption = "\xc3\xa9t\xc3\xa9 \xe2\x80\x94 x\xc2\xb2")
                     ->theme(.plot_title = element_text(.face = "bold.italic"))
                     ->$$;
     pair("pdf_raster", d, 400, 300);
-    ccplot_free(d);
+    cyplot_free(d);
     df_free(grid);
 }
 
 static void test_pdf_content(void)
 {
     char path[512];
-    snprintf(path, sizeof path, "%s/pdf_raster.pdf", CCPLOT_TEST_OUTPUT_DIR);
+    snprintf(path, sizeof path, "%s/pdf_raster.pdf", CYPLOT_TEST_OUTPUT_DIR);
     size_t n;
     unsigned char *s = read_file(path, &n);
     REQUIRE(s != NULL);
@@ -172,16 +172,16 @@ static void test_pdf_content(void)
 
 static void test_pdf_errors(void)
 {
-    ccplot_clear_error();
-    CHECK(ccplot(mtcars, aes("wt", "mpg"))->geom_point()->save_pdf(NULL, 320, 240) == -1);
-    CHECK(strstr(ccplot_last_error(), "save_pdf(): path is NULL") != NULL);
-    ccplot_clear_error();
-    CHECK(ccplot(mtcars, aes("wt", "mpg"))->geom_point()->save_pdf("no/such/dir/x.pdf", 320, 240) == -1);
-    CHECK(strstr(ccplot_last_error(), "cannot write") != NULL);
-    ccplot_clear_error();
-    CHECK(ccplot(mtcars, aes("wt", "nope"))->geom_point()->save_pdf("x.pdf", 320, 240) == -1);
-    CHECK(strstr(ccplot_last_error(), "column \"nope\" not found") != NULL);
-    ccplot_clear_error();
+    cyplot_clear_error();
+    CHECK(cyplot(mtcars, aes("wt", "mpg"))->geom_point()->save_pdf(NULL, 320, 240) == -1);
+    CHECK(strstr(cyplot_last_error(), "save_pdf(): path is NULL") != NULL);
+    cyplot_clear_error();
+    CHECK(cyplot(mtcars, aes("wt", "mpg"))->geom_point()->save_pdf("no/such/dir/x.pdf", 320, 240) == -1);
+    CHECK(strstr(cyplot_last_error(), "cannot write") != NULL);
+    cyplot_clear_error();
+    CHECK(cyplot(mtcars, aes("wt", "nope"))->geom_point()->save_pdf("x.pdf", 320, 240) == -1);
+    CHECK(strstr(cyplot_last_error(), "column \"nope\" not found") != NULL);
+    cyplot_clear_error();
 }
 
 TEST_MAIN(TEST_CASE(test_pdf_documents),

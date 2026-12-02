@@ -23,7 +23,7 @@ enum { MT_WORDS = 624, MT_SHIFT = 397 };
 
 static uint32_t lcg(uint32_t s) { return 69069u * s + 1u; }
 
-void cc_rng_seed(cc_rng *r, uint32_t seed)
+void cy_rng_seed(cy_rng *r, uint32_t seed)
 {
     uint32_t s = seed;
     for (int k = 0; k < 50; k++) s = lcg(s);
@@ -38,7 +38,7 @@ void cc_rng_seed(cc_rng *r, uint32_t seed)
 
 /* Replaces word k by the recurrence (the words it reads are already
  * replaced when they precede k in this pass, as the definition requires). */
-static void twist_one(cc_rng *r, int k)
+static void twist_one(cy_rng *r, int k)
 {
     uint32_t hi = r->mt[k] & 0x80000000u;
     uint32_t lo = r->mt[(k + 1) % MT_WORDS] & 0x7fffffffu;
@@ -47,7 +47,7 @@ static void twist_one(cc_rng *r, int k)
     r->mt[k] = r->mt[(k + MT_SHIFT) % MT_WORDS] ^ xa;
 }
 
-static uint32_t next_word(cc_rng *r)
+static uint32_t next_word(cy_rng *r)
 {
     if (r->fresh) { /* the seeded words are the previous generation */
         for (int k = 0; k < MT_WORDS; k++) twist_one(r, k);
@@ -67,7 +67,7 @@ static uint32_t next_word(cc_rng *r)
     return y;
 }
 
-double cc_rng_unif(cc_rng *r)
+double cy_rng_unif(cy_rng *r)
 {
     const double eps = 0.5 / 4294967295.0; /* half of 1 / (2^32 - 1) */
     double x = (double)next_word(r) * (1.0 / 4294967296.0);

@@ -3,15 +3,15 @@
  * legend position combined with a theme.
  * SPDX-License-Identifier: MIT
  */
-#include "ccplot.h"
+#include "cyplot.h"
 #include "test.h"
 #include "golden.h"
 
 static void golden_plot(const char *name, Image *img)
 {
     if (!img) {
-        CCT_FAIL_("render failed: %s", ccplot_last_error());
-        ccplot_clear_error();
+        CYT_FAIL_("render failed: %s", cyplot_last_error());
+        cyplot_clear_error();
         return;
     }
     CHECK_GOLDEN(name, img->pixels, img->width, img->height, img->stride);
@@ -21,7 +21,7 @@ static void golden_plot(const char *name, Image *img)
 /* Title, subtitle, caption, a colour and a size legend, a reference line. */
 static Plot *rich(void)
 {
-    return ccplot(mpg, aes("displ", "hwy", .colour = "drv", .size = "cyl"))
+    return cyplot(mpg, aes("displ", "hwy", .colour = "drv", .size = "cyl"))
         ->geom_point(.alpha = 0.7)
         ->geom_hline(.yintercept = 30, .linetype = "dashed")
         ->labs(.title = "Engine size and highway mileage", .subtitle = "234 cars, 1999 and 2008",
@@ -31,7 +31,7 @@ static Plot *rich(void)
 
 static void test_all_themes(void)
 {
-    ccplot_clear_error();
+    cyplot_clear_error();
     golden_plot("matrix_theme_grey", rich()->theme_grey()->render(560, 420));
     golden_plot("matrix_theme_bw", rich()->theme_bw()->render(560, 420));
     golden_plot("matrix_theme_minimal", rich()->theme_minimal()->render(560, 420));
@@ -43,7 +43,7 @@ static void test_all_themes(void)
 
 static void test_positions_with_theme(void)
 {
-    ccplot_clear_error();
+    cyplot_clear_error();
     golden_plot("matrix_bw_top", rich()->theme_bw()->theme(.legend_position = "top")->render(560, 420));
     golden_plot("matrix_bw_bottom",
                 rich()->theme_bw()->theme(.legend_position = "bottom")->render(560, 420));

@@ -1,18 +1,18 @@
 /*
- * ccplot benchmark: wall-clock times of typical and heavy workloads, to
+ * cyplot benchmark: wall-clock times of typical and heavy workloads, to
  * track performance (run it by hand on a Release build; timings are too
  * noisy for CI).
  *
- *   build/gcc-release/tools/ccplot_bench [repeat-factor]
+ *   build/gcc-release/tools/cyplot_bench [repeat-factor]
  *       each line: the mean time per run in milliseconds
- *   build/gcc-release/tools/ccplot_bench --compare [reps] [threads]
+ *   build/gcc-release/tools/cyplot_bench --compare [reps] [threads]
  *       the workloads of tools/bench_ggplot2.R, end to end as ggsave() does
  *       there (build, render, write the PNG at 96 dpi): the median of `reps`
  *       runs (5) after a warm-up, on `threads` threads (0: one per
  *       processor). See docs/benchmarks.md.
  * SPDX-License-Identifier: MIT
  */
-#include "ccplot.h"
+#include "cyplot.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -75,24 +75,24 @@ static int compare(int reps, int threads)
     }
     DataFrame *big = df_new()->col_d("x", x, N)->col_d("y", y, N)->col_d("g", g, N)->$$;
     DataFrame *labels = df_new()->col_d("x", x, 10000)->col_d("y", y, 10000)->$$;
-    const char *out = "ccplot_bench_compare.png";
-    if (threads > 0) printf("ccplot %s, %d thread(s), median of %d runs (ms)\n", CCPLOT_VERSION_STRING, threads, reps);
-    else printf("ccplot %s, one thread per processor, median of %d runs (ms)\n", CCPLOT_VERSION_STRING, reps);
-    MEDIAN("mpg scatter 800x600", reps, SAVE(ccplot(mpg, aes("displ", "hwy", .colour = "class"))->geom_point(), 800, 600));
+    const char *out = "cyplot_bench_compare.png";
+    if (threads > 0) printf("cyplot %s, %d thread(s), median of %d runs (ms)\n", CYPLOT_VERSION_STRING, threads, reps);
+    else printf("cyplot %s, one thread per processor, median of %d runs (ms)\n", CYPLOT_VERSION_STRING, reps);
+    MEDIAN("mpg scatter 800x600", reps, SAVE(cyplot(mpg, aes("displ", "hwy", .colour = "class"))->geom_point(), 800, 600));
     MEDIAN("mpg scatter 2400x1800", reps,
-           SAVE(ccplot(mpg, aes("displ", "hwy", .colour = "class"))->geom_point(), 2400, 1800));
-    MEDIAN("economics line 800x600", reps, SAVE(ccplot(economics, aes("date", "unemploy"))->geom_line(), 800, 600));
+           SAVE(cyplot(mpg, aes("displ", "hwy", .colour = "class"))->geom_point(), 2400, 1800));
+    MEDIAN("economics line 800x600", reps, SAVE(cyplot(economics, aes("date", "unemploy"))->geom_line(), 800, 600));
     MEDIAN("mpg facet_wrap(~class) + loess 1200x900", reps,
-           SAVE(ccplot(mpg, aes("displ", "hwy"))->geom_point()->geom_smooth(.method = "loess")->facet_wrap("~ class"),
+           SAVE(cyplot(mpg, aes("displ", "hwy"))->geom_point()->geom_smooth(.method = "loess")->facet_wrap("~ class"),
                 1200, 900));
-    MEDIAN("100k points scatter 800x600", reps, SAVE(ccplot(big, aes("x", "y"))->geom_point(.alpha = 0.1), 800, 600));
-    MEDIAN("100k points histogram", reps, SAVE(ccplot(big, aes("x"))->geom_histogram(.bins = 30), 800, 600));
+    MEDIAN("100k points scatter 800x600", reps, SAVE(cyplot(big, aes("x", "y"))->geom_point(.alpha = 0.1), 800, 600));
+    MEDIAN("100k points histogram", reps, SAVE(cyplot(big, aes("x"))->geom_histogram(.bins = 30), 800, 600));
     MEDIAN("100k points density, 4 groups", reps,
-           SAVE(ccplot(big, aes("x", .colour = "factor(g)"))->geom_density(), 800, 600));
-    MEDIAN("100k points bin_2d", reps, SAVE(ccplot(big, aes("x", "y"))->geom_bin_2d(.bins = 30), 800, 600));
-    MEDIAN("100k points density_2d", reps, SAVE(ccplot(big, aes("x", "y"))->geom_density_2d(), 800, 600));
+           SAVE(cyplot(big, aes("x", .colour = "factor(g)"))->geom_density(), 800, 600));
+    MEDIAN("100k points bin_2d", reps, SAVE(cyplot(big, aes("x", "y"))->geom_bin_2d(.bins = 30), 800, 600));
+    MEDIAN("100k points density_2d", reps, SAVE(cyplot(big, aes("x", "y"))->geom_density_2d(), 800, 600));
     MEDIAN("10k text labels 800x600", reps,
-           SAVE(ccplot(labels, aes("x", "y", .label = "round(x * 1000)"))->geom_text(.size = 3), 800, 600));
+           SAVE(cyplot(labels, aes("x", "y", .label = "round(x * 1000)"))->geom_text(.size = 3), 800, 600));
     df_free(labels);
     df_free(big);
     remove(out);
@@ -117,37 +117,37 @@ int main(int argc, char **argv)
     }
     DataFrame *big = df_new()->col_d("x", x, N)->col_d("y", y, N)->col_d("g", g, N)->$$;
     DataFrame *labels = df_new()->col_d("x", x, 10000)->col_d("y", y, 10000)->$$; /* the first 10k points */
-    const char *tmp = "ccplot_bench_tmp.png";
+    const char *tmp = "cyplot_bench_tmp.png";
     Image *img;
 
-    printf("ccplot %s benchmark (mean per run)\n", CCPLOT_VERSION_STRING);
+    printf("cyplot %s benchmark (mean per run)\n", CYPLOT_VERSION_STRING);
     BENCH("mpg scatter 800x600: build + render", 20,
-          img = ccplot(mpg, aes("displ", "hwy", .colour = "class"))->geom_point()->render(800, 600);
+          img = cyplot(mpg, aes("displ", "hwy", .colour = "class"))->geom_point()->render(800, 600);
           image_free(img));
     BENCH("mpg scatter 2400x1800: build + render", 5,
-          img = ccplot(mpg, aes("displ", "hwy", .colour = "class"))->geom_point()->render(2400, 1800);
+          img = cyplot(mpg, aes("displ", "hwy", .colour = "class"))->geom_point()->render(2400, 1800);
           image_free(img));
-    img = ccplot(mpg, aes("displ", "hwy", .colour = "class"))->geom_point()->render(800, 600);
+    img = cyplot(mpg, aes("displ", "hwy", .colour = "class"))->geom_point()->render(800, 600);
     BENCH("save PNG 800x600", 10, image_save_png(img, tmp));
     image_free(img);
-    img = ccplot(mpg, aes("displ", "hwy"))->geom_point()->render(2400, 1800);
+    img = cyplot(mpg, aes("displ", "hwy"))->geom_point()->render(2400, 1800);
     BENCH("save PNG 2400x1800", 3, image_save_png(img, tmp));
     image_free(img);
     BENCH("economics line 800x600", 20,
-          img = ccplot(economics, aes("date", "unemploy"))->geom_line()->render(800, 600); image_free(img));
+          img = cyplot(economics, aes("date", "unemploy"))->geom_line()->render(800, 600); image_free(img));
     BENCH("mpg facet_wrap(~class) + loess 1200x900", 3,
-          img = ccplot(mpg, aes("displ", "hwy"))->geom_point()->geom_smooth()->facet_wrap("~ class")->render(1200, 900);
+          img = cyplot(mpg, aes("displ", "hwy"))->geom_point()->geom_smooth()->facet_wrap("~ class")->render(1200, 900);
           image_free(img));
     BENCH("100k points scatter 800x600", 1,
-          img = ccplot(big, aes("x", "y"))->geom_point(.alpha = 0.1)->render(800, 600); image_free(img));
-    BENCH("100k points histogram", 3, img = ccplot(big, aes("x"))->geom_histogram()->render(800, 600); image_free(img));
+          img = cyplot(big, aes("x", "y"))->geom_point(.alpha = 0.1)->render(800, 600); image_free(img));
+    BENCH("100k points histogram", 3, img = cyplot(big, aes("x"))->geom_histogram()->render(800, 600); image_free(img));
     BENCH("100k points density, 4 groups", 3,
-          img = ccplot(big, aes("x", .colour = "factor(g)"))->geom_density()->render(800, 600); image_free(img));
-    BENCH("100k points bin_2d", 3, img = ccplot(big, aes("x", "y"))->geom_bin_2d()->render(800, 600); image_free(img));
+          img = cyplot(big, aes("x", .colour = "factor(g)"))->geom_density()->render(800, 600); image_free(img));
+    BENCH("100k points bin_2d", 3, img = cyplot(big, aes("x", "y"))->geom_bin_2d()->render(800, 600); image_free(img));
     BENCH("100k points density_2d", 1,
-          img = ccplot(big, aes("x", "y"))->geom_density_2d()->render(800, 600); image_free(img));
+          img = cyplot(big, aes("x", "y"))->geom_density_2d()->render(800, 600); image_free(img));
     BENCH("10k text labels 800x600", 1,
-          img = ccplot(labels, aes("x", "y", .label = "round(x * 1000)"))->geom_text(.size = 3)->render(800, 600);
+          img = cyplot(labels, aes("x", "y", .label = "round(x * 1000)"))->geom_text(.size = 3)->render(800, 600);
           image_free(img));
     df_free(labels);
     df_free(big);

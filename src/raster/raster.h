@@ -8,14 +8,14 @@
  * The even-odd rule folds it with a triangle wave. Overlapping same-direction
  * pieces therefore union cleanly under non-zero, which the stroker relies on.
  */
-#ifndef CC_RASTER_RASTER_H
-#define CC_RASTER_RASTER_H
+#ifndef CY_RASTER_RASTER_H
+#define CY_RASTER_RASTER_H
 
 #include <stddef.h>
 
 #include "raster/path.h"
 
-typedef enum { CC_FILL_NONZERO = 0, CC_FILL_EVENODD = 1 } cc_fill_rule;
+typedef enum { CY_FILL_NONZERO = 0, CY_FILL_EVENODD = 1 } cy_fill_rule;
 
 /* Coverage mask over the integer pixel box [x0, x0+w) x [y0, y0+h). */
 typedef struct {
@@ -28,10 +28,10 @@ typedef struct {
      * band of a canvas); other rows are left out. The rows computed are
      * the same as without the window. */
     int win_y0, win_y1;
-} cc_mask;
+} cy_mask;
 
-void cc_mask_init(cc_mask *m);
-void cc_mask_free(cc_mask *m);
+void cy_mask_init(cy_mask *m);
+void cy_mask_free(cy_mask *m);
 
 /*
  * Rasterizes the closed contours of `s` (device space; open contours are
@@ -39,6 +39,6 @@ void cc_mask_free(cc_mask *m);
  * Returns 1 if the mask may contain non-zero coverage, 0 if it is empty,
  * and -1 on allocation failure.
  */
-int cc_raster_coverage(const cc_polyset *s, cc_rect clip, cc_fill_rule rule, cc_mask *m);
+int cy_raster_coverage(const cy_polyset *s, cy_rect clip, cy_fill_rule rule, cy_mask *m);
 
-#endif /* CC_RASTER_RASTER_H */
+#endif /* CY_RASTER_RASTER_H */

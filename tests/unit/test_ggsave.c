@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-#include "ccplot.h"
+#include "cyplot.h"
 #include "test.h"
 
 #include <stdio.h>
@@ -32,7 +32,7 @@ static unsigned long be32(const unsigned char *p)
 static const char *out(const char *name)
 {
     static char path[512]; /* test-local scratch, single-threaded */
-    snprintf(path, sizeof path, "%s/%s", CCPLOT_TEST_OUTPUT_DIR, name);
+    snprintf(path, sizeof path, "%s/%s", CYPLOT_TEST_OUTPUT_DIR, name);
     return path;
 }
 
@@ -69,7 +69,7 @@ static int file_has(const char *path, const char *needle)
     return found;
 }
 
-#define PLOT ccplot(mtcars, aes("wt", "mpg"))->geom_point()->labs(.title = "Weight and fuel use")
+#define PLOT cyplot(mtcars, aes("wt", "mpg"))->geom_point()->labs(.title = "Weight and fuel use")
 
 static void test_units_png(void)
 {
@@ -134,25 +134,25 @@ static void test_units_vector(void)
 
 static void test_ggsave_errors(void)
 {
-    ccplot_clear_error();
+    cyplot_clear_error();
     CHECK(PLOT->ggsave(out("gg.bmp"), 4, 3) == -1);
-    CHECK(strstr(ccplot_last_error(), "ggsave(): unknown device \"bmp\"") != NULL);
-    ccplot_clear_error();
+    CHECK(strstr(cyplot_last_error(), "ggsave(): unknown device \"bmp\"") != NULL);
+    cyplot_clear_error();
     CHECK(PLOT->ggsave(out("gg.png"), 4, 3, .units = "pt") == -1);
-    CHECK(strstr(ccplot_last_error(), "units must be \"in\", \"cm\", \"mm\" or \"px\", not \"pt\"") != NULL);
-    ccplot_clear_error();
+    CHECK(strstr(cyplot_last_error(), "units must be \"in\", \"cm\", \"mm\" or \"px\", not \"pt\"") != NULL);
+    cyplot_clear_error();
     CHECK(PLOT->ggsave(out("gg.png"), 100, 100, .dpi = 600) == -1);
-    CHECK(strstr(ccplot_last_error(), "60000 x 60000 pixels") != NULL);
-    ccplot_clear_error();
+    CHECK(strstr(cyplot_last_error(), "60000 x 60000 pixels") != NULL);
+    cyplot_clear_error();
     CHECK(PLOT->ggsave(out("gg.png"), -1, 3) == -1);
-    CHECK(strstr(ccplot_last_error(), "width and height must be positive") != NULL);
-    ccplot_clear_error();
+    CHECK(strstr(cyplot_last_error(), "width and height must be positive") != NULL);
+    cyplot_clear_error();
     CHECK(PLOT->ggsave(NULL, 4, 3) == -1);
-    CHECK(strstr(ccplot_last_error(), "filename is NULL") != NULL);
-    ccplot_clear_error();
+    CHECK(strstr(cyplot_last_error(), "filename is NULL") != NULL);
+    cyplot_clear_error();
     CHECK(PLOT->ggsave("no/such/dir/x.pdf", 4, 3) == -1);
-    CHECK(strstr(ccplot_last_error(), "cannot write") != NULL);
-    ccplot_clear_error();
+    CHECK(strstr(cyplot_last_error(), "cannot write") != NULL);
+    cyplot_clear_error();
 }
 
 TEST_MAIN(TEST_CASE(test_units_png),

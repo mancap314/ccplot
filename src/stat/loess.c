@@ -396,10 +396,10 @@ static void lowesa(double trl, int n, int d, int tau, double *delta1, double *de
 }
 
 /* ------------------------------------------------------------------------ */
-/* cc_loess                                                                 */
+/* cy_loess                                                                 */
 /* ------------------------------------------------------------------------ */
 
-int cc_loess(const double *x0, const double *y0, const double *w0, int n, double span, int degree,
+int cy_loess(const double *x0, const double *y0, const double *w0, int n, double span, int degree,
              const double *xs, int nout, double *fit, double *se, double *df_out)
 {
     if (n < 1 || !(span > 0) || degree < 0 || degree > 2) return -1;

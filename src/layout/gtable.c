@@ -5,22 +5,22 @@
 #include <math.h>
 #include <string.h>
 
-void cc_gt_init(cc_gtable *g) { memset(g, 0, sizeof *g); }
+void cy_gt_init(cy_gtable *g) { memset(g, 0, sizeof *g); }
 
-static int add(cc_tracks *t, double v, int null)
+static int add(cy_tracks *t, double v, int null)
 {
-    if (t->n >= CC_GT_MAX) return t->n - 1;
+    if (t->n >= CY_GT_MAX) return t->n - 1;
     t->size[t->n] = v > 0 ? v : 0;
     t->null[t->n] = null;
     return t->n++;
 }
 
-int cc_gt_add_row(cc_gtable *g, double s) { return add(&g->rows, s, 0); }
-int cc_gt_add_col(cc_gtable *g, double s) { return add(&g->cols, s, 0); }
-int cc_gt_add_null_row(cc_gtable *g, double w) { return add(&g->rows, w, 1); }
-int cc_gt_add_null_col(cc_gtable *g, double w) { return add(&g->cols, w, 1); }
+int cy_gt_add_row(cy_gtable *g, double s) { return add(&g->rows, s, 0); }
+int cy_gt_add_col(cy_gtable *g, double s) { return add(&g->cols, s, 0); }
+int cy_gt_add_null_row(cy_gtable *g, double w) { return add(&g->rows, w, 1); }
+int cy_gt_add_null_col(cy_gtable *g, double w) { return add(&g->cols, w, 1); }
 
-static int lay(cc_tracks *t, double start, double len)
+static int lay(cy_tracks *t, double start, double len)
 {
     double fixed = 0, weight = 0;
     for (int i = 0; i < t->n; i++) {
@@ -39,7 +39,7 @@ static int lay(cc_tracks *t, double start, double len)
     return ok ? 0 : -1;
 }
 
-static void sums(const cc_tracks *t, double *fixed, double *weight)
+static void sums(const cy_tracks *t, double *fixed, double *weight)
 {
     *fixed = *weight = 0;
     for (int i = 0; i < t->n; i++) {
@@ -48,7 +48,7 @@ static void sums(const cc_tracks *t, double *fixed, double *weight)
     }
 }
 
-int cc_gt_layout(cc_gtable *g, cc_box a)
+int cy_gt_layout(cy_gtable *g, cy_box a)
 {
     double w = a.x1 - a.x0, h = a.y1 - a.y0;
     if (g->respect > 0) {
@@ -68,15 +68,15 @@ int cc_gt_layout(cc_gtable *g, cc_box a)
     return r | c;
 }
 
-cc_box cc_gt_cell(const cc_gtable *g, int t, int l, int b, int r)
+cy_box cy_gt_cell(const cy_gtable *g, int t, int l, int b, int r)
 {
-    cc_box x = { g->cols.pos[l], g->rows.pos[t], g->cols.pos[r + 1], g->rows.pos[b + 1] };
+    cy_box x = { g->cols.pos[l], g->rows.pos[t], g->cols.pos[r + 1], g->rows.pos[b + 1] };
     return x;
 }
 
 /* --- text cells ----------------------------------------------------------- */
 
-void cc_rotate_just(double angle, double hjust, double vjust, double *hnew, double *vnew)
+void cy_rotate_just(double angle, double hjust, double vjust, double *hnew, double *vnew)
 {
     /* ggplot2's rotate_just(): by quadrant of the angle in [0, 360) */
     double a = fmod(angle, 360);
@@ -93,19 +93,19 @@ void cc_rotate_just(double angle, double hjust, double vjust, double *hnew, doub
 }
 
 /* Unrotated text box (width, height without descent) and the descent. */
-static void text_box(cc_fontset *fs, const cc_text_el *el, const char *s, double pt, double *w,
+static void text_box(cy_fontset *fs, const cy_text_el *el, const char *s, double pt, double *w,
                      double *h, double *desc)
 {
     double size = el->size * pt;
-    cc_text_metrics m = cc_text_measure(fs, el->face, size, el->lineheight, s);
+    cy_text_metrics m = cy_text_measure(fs, el->face, size, el->lineheight, s);
     *w = m.width;
-    *h = (m.nlines - 1) * el->lineheight * size + cc_text_m_ascent(fs, el->face, size);
-    *desc = cc_text_g_descent(fs, el->face, size);
+    *h = (m.nlines - 1) * el->lineheight * size + cy_text_m_ascent(fs, el->face, size);
+    *desc = cy_text_g_descent(fs, el->face, size);
 }
 
-cc_size cc_text_cell(cc_fontset *fs, const cc_text_el *el, const char *s, double pt)
+cy_size cy_text_cell(cy_fontset *fs, const cy_text_el *el, const char *s, double pt)
 {
-    cc_size z = { 0, 0 };
+    cy_size z = { 0, 0 };
     if (el->blank || !s || !*s) return z;
     double w, h, d;
     text_box(fs, el, s, pt, &w, &h, &d);
@@ -117,8 +117,8 @@ cc_size cc_text_cell(cc_fontset *fs, const cc_text_el *el, const char *s, double
     return z;
 }
 
-void cc_text_in_cell(CcCanvas *cv, cc_fontset *fs, const cc_text_el *el, const char *s, double pt,
-                     cc_box cell)
+void cy_text_in_cell(CyCanvas *cv, cy_fontset *fs, const cy_text_el *el, const char *s, double pt,
+                     cy_box cell)
 {
     if (el->blank || !s || !*s) return;
     double w, h, d;
@@ -130,7 +130,7 @@ void cc_text_in_cell(CcCanvas *cv, cc_fontset *fs, const cc_text_el *el, const c
     double x0 = cell.x0 + el->margin[3] * pt, x1 = cell.x1 - el->margin[1] * pt;
     double y0 = cell.y0 + el->margin[0] * pt, y1 = cell.y1 - el->margin[2] * pt;
     double hn, vn;
-    cc_rotate_just(el->angle, el->hjust, el->vjust, &hn, &vn);
+    cy_rotate_just(el->angle, el->hjust, el->vjust, &hn, &vn);
     /* the descent is reserved on the side the text's baseline faces */
     double dx = sn * d, dy = c * d;
     double cx0 = x0, cx1 = x1, cy0 = y0, cy1 = y1;
@@ -140,39 +140,39 @@ void cc_text_in_cell(CcCanvas *cv, cc_fontset *fs, const cc_text_el *el, const c
     if (sa > 1e-9) cx1 -= dx; /* rotated CCW: baseline faces right */
     else if (sa < -1e-9) cx0 += dx;
     double ax = cx0 + hn * (cx1 - cx0), ay = cy1 - vn * (cy1 - cy0);
-    cc_canvas_text(cv, fs, el->face, el->size * pt, el->lineheight, s, ax, ay, el->hjust, el->vjust,
+    cy_canvas_text(cv, fs, el->face, el->size * pt, el->lineheight, s, ax, ay, el->hjust, el->vjust,
                    el->angle, el->colour);
 }
 
 /* --- line / rect elements -------------------------------------------------- */
 
-void cc_draw_line_el(CcCanvas *cv, const cc_line_el *el, double lw, double x0, double y0, double x1,
+void cy_draw_line_el(CyCanvas *cv, const cy_line_el *el, double lw, double x0, double y0, double x1,
                      double y1)
 {
     if (el->blank || el->colour.a <= 0) return;
-    cc_stroke_style st = cc_stroke_style_default(el->linewidth * lw);
-    st.cap = el->lineend == 1 ? CC_CAP_ROUND : el->lineend == 2 ? CC_CAP_SQUARE : CC_CAP_BUTT;
-    if (cc_stroke_set_linetype(&st, el->linetype) == 1) return;
-    CcPath p;
-    cc_path_init(&p);
-    cc_path_move_to(&p, x0, y0);
-    cc_path_line_to(&p, x1, y1);
-    cc_canvas_stroke_path(cv, &p, &st, el->colour);
-    cc_path_free(&p);
+    cy_stroke_style st = cy_stroke_style_default(el->linewidth * lw);
+    st.cap = el->lineend == 1 ? CY_CAP_ROUND : el->lineend == 2 ? CY_CAP_SQUARE : CY_CAP_BUTT;
+    if (cy_stroke_set_linetype(&st, el->linetype) == 1) return;
+    CyPath p;
+    cy_path_init(&p);
+    cy_path_move_to(&p, x0, y0);
+    cy_path_line_to(&p, x1, y1);
+    cy_canvas_stroke_path(cv, &p, &st, el->colour);
+    cy_path_free(&p);
 }
 
-void cc_draw_rect_el(CcCanvas *cv, const cc_rect_el *el, double lw, cc_box b)
+void cy_draw_rect_el(CyCanvas *cv, const cy_rect_el *el, double lw, cy_box b)
 {
     if (el->blank) return;
-    CcPath p;
-    cc_path_init(&p);
-    cc_path_rect(&p, b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
-    if (el->fill.a > 0) cc_canvas_fill_path(cv, &p, CC_FILL_NONZERO, el->fill);
+    CyPath p;
+    cy_path_init(&p);
+    cy_path_rect(&p, b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+    if (el->fill.a > 0) cy_canvas_fill_path(cv, &p, CY_FILL_NONZERO, el->fill);
     if (el->colour.a > 0 && el->linewidth > 0) {
-        cc_stroke_style st = cc_stroke_style_default(el->linewidth * lw);
-        st.join = CC_JOIN_ROUND;
-        st.cap = CC_CAP_BUTT;
-        if (cc_stroke_set_linetype(&st, el->linetype) != 1) cc_canvas_stroke_path(cv, &p, &st, el->colour);
+        cy_stroke_style st = cy_stroke_style_default(el->linewidth * lw);
+        st.join = CY_JOIN_ROUND;
+        st.cap = CY_CAP_BUTT;
+        if (cy_stroke_set_linetype(&st, el->linetype) != 1) cy_canvas_stroke_path(cv, &p, &st, el->colour);
     }
-    cc_path_free(&p);
+    cy_path_free(&p);
 }

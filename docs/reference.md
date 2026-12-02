@@ -1,15 +1,15 @@
-# ccplot API reference
+# cyplot API reference
 
-ccplot is a ggplot2-style plotting library in pure C11. This page lists the
-whole public API of [`include/ccplot.h`](../include/ccplot.h), grouped as in
+cyplot is a ggplot2-style plotting library in pure C11. This page lists the
+whole public API of [`include/cyplot.h`](../include/cyplot.h), grouped as in
 ggplot2. For worked examples with images, see the [gallery](gallery/README.md).
 
 Every name follows ggplot2, with R's `.` written as `_` (`plot.title`
-becomes `.plot_title`). Where ccplot differs from ggplot2, this page says so.
+becomes `.plot_title`). Where cyplot differs from ggplot2, this page says so.
 
 **Contents**
 
-1. [How a ccplot program looks](#1-how-a-ccplot-program-looks)
+1. [How a cyplot program looks](#1-how-a-cyplot-program-looks)
 2. [Arguments, NA and defaults](#2-arguments-na-and-defaults)
 3. [Objects, ownership and errors](#3-objects-ownership-and-errors)
 4. [Data frames](#4-data-frames)
@@ -28,21 +28,21 @@ becomes `.plot_title`). Where ccplot differs from ggplot2, this page says so.
 
 ---
 
-## 1. How a ccplot program looks
+## 1. How a cyplot program looks
 
 ```c
-#include "ccplot.h"
+#include "cyplot.h"
 
 int main(void)
 {
-    Image *img = ccplot(mpg, aes("displ", "hwy", .colour = "class"))
+    Image *img = cyplot(mpg, aes("displ", "hwy", .colour = "class"))
                      ->geom_point()
                      ->geom_smooth(.method = "lm")
                      ->labs(.title = "Fuel economy")
                      ->theme_bw()
                      ->render(800, 600);
     if (!img) {
-        fprintf(stderr, "%s\n", ccplot_last_error());
+        fprintf(stderr, "%s\n", cyplot_last_error());
         return 1;
     }
     image_save_png(img, "plot.png");
@@ -51,7 +51,7 @@ int main(void)
 }
 ```
 
-- `ccplot(data, mapping)` starts a plot, like `ggplot(data, aes(...))`.
+- `cyplot(data, mapping)` starts a plot, like `ggplot(data, aes(...))`.
 - Each `->method(...)` adds to it, like `+` in ggplot2. Methods are function
   pointers that act on the current plot, so you never pass `self`.
 - `render()`, `save_png()`, `save_svg()`, `save_pdf()` and `ggsave()` end
@@ -69,18 +69,18 @@ ggplot2's default:
 - **Positional arguments.** Some arguments may come first without a name:
   `aes("wt", "mpg")` (x, y), `geom_point(aes(...), data)` (mapping, data),
   `facet_wrap("~ class")`, `coord_polar()`'s arguments are all named.
-- **`CC_NA`.** NaN means "not given" for numbers, so `.hjust = 0` is a real
+- **`CY_NA`.** NaN means "not given" for numbers, so `.hjust = 0` is a real
   value, different from leaving `.hjust` out.
-- **Vectors.** `cc_c(1, 2, 3)` is R's `c(1, 2, 3)` for numbers (a
-  `CcDoubles`); `cc_s("a", "b")` is `c("a", "b")` for strings (a
-  `CcStrings`). They live as long as the enclosing statement, which is
-  long enough: ccplot copies what it keeps.
+- **Vectors.** `cy_c(1, 2, 3)` is R's `c(1, 2, 3)` for numbers (a
+  `CyDoubles`); `cy_s("a", "b")` is `c("a", "b")` for strings (a
+  `CyStrings`). They live as long as the enclosing statement, which is
+  long enough: cyplot copies what it keeps.
 - **Fixed-size pairs.** Limits and positions take C arrays:
   `.xlim = { 2, 4 }`, `.bounds = { 0, INFINITY }`.
-- **`CC_NO_BREAKS`, `CC_NO_LABELS`.** R's `breaks = NULL` and
+- **`CY_NO_BREAKS`, `CY_NO_LABELS`.** R's `breaks = NULL` and
   `labels = NULL`: no breaks or labels at all.
 - **Short and long names.** Every short name (`geom_point`, `Image`,
-  `labs`) has a `cc_`-prefixed form. Define `CCPLOT_NO_SHORT_NAMES` before
+  `labs`) has a `cy_`-prefixed form. Define `CYPLOT_NO_SHORT_NAMES` before
   including the header to get only the long ones (for example if `labs`
   clashes with C's `labs()`).
 
@@ -88,7 +88,7 @@ ggplot2's default:
 
 **The current object.** Plots and data frames are fluent objects. Creating
 one makes it the current object of its type (per thread); each method acts
-on it. `$(p)` (or `cc_bind(p)`) makes a stored object current again so a
+on it. `$(p)` (or `cy_bind(p)`) makes a stored object current again so a
 chain can continue on it.
 
 **Ownership.** An object made in a chain belongs to that chain and is freed
@@ -97,18 +97,18 @@ frame). To keep one, end the chain with `->$$` (or `->keep()`) and free it
 yourself:
 
 ```c
-Plot *p = ccplot(mtcars, aes("wt", "mpg"))->geom_point()->$$;
+Plot *p = cyplot(mtcars, aes("wt", "mpg"))->geom_point()->$$;
 Image *a = $(p)->render(400, 300);         /* p is kept: still usable */
 Image *b = $(p)->theme_bw()->render(400, 300);
-ccplot_free(p);
+cyplot_free(p);
 ```
 
-- `ccplot_free(Plot *)`, `df_free(DataFrame *)` free kept objects (and are
+- `cyplot_free(Plot *)`, `df_free(DataFrame *)` free kept objects (and are
   fine on objects that were never kept).
 - A plot keeps a reference to every data frame it uses, so you may free your
   own data frame right after building the plot.
 - `$`, `$$`: '$' in identifiers works in gcc, clang and MSVC. Define
-  `CCPLOT_NO_DOLLAR` and use `cc_bind()` / `->keep()` if you prefer.
+  `CYPLOT_NO_DOLLAR` and use `cy_bind()` / `->keep()` if you prefer.
 
 **Errors.** A failing method marks its object as failed and records a
 message; later methods do nothing, and `render()` returns NULL (the
@@ -116,13 +116,13 @@ message; later methods do nothing, and `render()` returns NULL (the
 
 | Function | Meaning |
 |---|---|
-| `ccplot_last_error()` | The first error message of this thread, or `""`. |
-| `ccplot_clear_error()` | Clears it. |
-| `ccplot_failed(obj)` | 1 if a plot or data frame has failed. |
-| `ccplot_version()`, `CCPLOT_VERSION_STRING` | The library version. |
+| `cyplot_last_error()` | The first error message of this thread, or `""`. |
+| `cyplot_clear_error()` | Clears it. |
+| `cyplot_failed(obj)` | 1 if a plot or data frame has failed. |
+| `cyplot_version()`, `CYPLOT_VERSION_STRING` | The library version. |
 
 **Threads.** The current object and the error message are per thread, and
-ccplot keeps no other global mutable state, so separate plots can be built
+cyplot keeps no other global mutable state, so separate plots can be built
 and rendered on separate threads at once.
 
 - A kept data frame can be shared by plots on several threads (its
@@ -151,7 +151,7 @@ DataFrame *df = df_new()
 | Method | Column |
 |---|---|
 | `col_d(name, values, n)` | Numbers (doubles); NaN is NA. |
-| `col_i(name, values, n)` | Numbers from ints; `CC_NA_INT` is NA. |
+| `col_i(name, values, n)` | Numbers from ints; `CY_NA_INT` is NA. |
 | `col_s(name, values, n)` | Strings (copied); NULL is NA. |
 | `col_f(name, values, n, .levels, .nlevels)` | A factor; levels default to the sorted unique values. |
 | `col_date(name, values, n)` | Dates from `"YYYY-MM-DD"` strings (stored as days since 1970-01-01). |
@@ -169,14 +169,14 @@ rest are strings. On error the data frame is failed, never NULL.
 **Datasets.** `mtcars`, `iris`, `mpg` and `economics` give fresh copies of R's
 and ggplot2's datasets.
 
-**Reading columns.** `cc_df_nrow`, `cc_df_ncol`, `cc_df_find` (index or -1),
-`cc_df_name`, `cc_df_type` (`CC_COL_NUM`, `CC_COL_STR`, `CC_COL_FACTOR`,
-`CC_COL_DATE`, `CC_COL_DATETIME`), `cc_df_num`, `cc_df_str`, `cc_df_codes`,
-`cc_df_nlevels`, `cc_df_level`, `cc_df_rowname`, `cc_is_na`.
+**Reading columns.** `cy_df_nrow`, `cy_df_ncol`, `cy_df_find` (index or -1),
+`cy_df_name`, `cy_df_type` (`CY_COL_NUM`, `CY_COL_STR`, `CY_COL_FACTOR`,
+`CY_COL_DATE`, `CY_COL_DATETIME`), `cy_df_num`, `cy_df_str`, `cy_df_codes`,
+`cy_df_nlevels`, `cy_df_level`, `cy_df_rowname`, `cy_is_na`.
 
 ## 5. Plots and aesthetics
 
-`ccplot(data, mapping)`: both optional, both positional. Layers without data
+`cyplot(data, mapping)`: both optional, both positional. Layers without data
 of their own use the plot's.
 
 `aes(x, y, ...)` maps aesthetics to data. Each value is a column name or an
@@ -206,7 +206,7 @@ aes(.colour = "'fixed label'")      /* a string literal: one constant level */
   `Inf`, `NaN`, `NULL`, `pi`, column names (`` `odd name` `` in backticks).
 - **Operators**, with R's precedence: `^`, unary `-` and `+`, `%%`, `%/%`,
   `*`, `/`, `+`, `-`, comparisons (`==`, `!=`, `<`, `>`, `<=`, `>=`), `!`,
-  `&`, `|`, `&&`, `||` (element-wise in ccplot).
+  `&`, `|`, `&&`, `||` (element-wise in cyplot).
 - **Functions:** `log(x, base)`, `log10`, `log2`, `log1p`, `exp`, `expm1`,
   `sqrt`, `abs`, `floor`, `ceiling`, `trunc`, `round(x, digits)`, `sin`,
   `cos`, `tan`, `factor(x, levels, labels)`, `as.factor`, `cut_width(x,
@@ -296,7 +296,7 @@ paper, smooths and contours in the accent.
 | `"fill"`, `position_fill()` | `.vjust`, `.reverse` |
 | `"dodge"`, `position_dodge(width)` | `.preserve` (`"total"`, `"single"`), `.reverse` |
 | `"dodge2"`, `position_dodge2(width)` | `.preserve`, `.padding`, `.reverse` |
-| `"jitter"`, `position_jitter(width, height)` | `.seed` (ccplot uses seed 1 when none is given; offsets match R's `runif()` for a seed) |
+| `"jitter"`, `position_jitter(width, height)` | `.seed` (cyplot uses seed 1 when none is given; offsets match R's `runif()` for a seed) |
 | `"nudge"`, `position_nudge()` | `.x`, `.y` |
 
 ## 9. Annotations
@@ -307,12 +307,12 @@ inheriting the plot mapping and not shown in legends:
 ```c
 ->annotate("rect", .xmin = 3, .xmax = 4.2, .ymin = -INFINITY, .ymax = INFINITY, .fill = "blue", .alpha = 0.2)
 ->annotate("text", .x = 4, .y = 25, .label = "Note")
-->annotate("point", .xs = cc_c(2, 4), .ys = cc_c(20, 30), .size = 4)
+->annotate("point", .xs = cy_c(2, 4), .ys = cy_c(20, 30), .size = 4)
 ```
 
 - Positions: `.x`, `.y`, `.xmin`, `.xmax`, `.ymin`, `.ymax`, `.xend`,
-  `.yend` (one value), or `.xs`, `.ys`, ... (`cc_c()` vectors); labels:
-  `.label` or `.labels = cc_s(...)`. Length-1 values recycle.
+  `.yend` (one value), or `.xs`, `.ys`, ... (`cy_c()` vectors); labels:
+  `.label` or `.labels = cy_s(...)`. Length-1 values recycle.
 - Constants: `.colour`, `.fill`, `.alpha`, `.size`, `.linewidth`,
   `.linetype`, `.shape`, `.stroke`, `.hjust`, `.vjust`, `.angle`,
   `.lineheight`, `.fontface`, `.label_padding`, `.label_r` (`.label_size`
@@ -329,8 +329,8 @@ plus the shortcuts `scale_x_log10()`, `scale_y_log10()`, `scale_x_sqrt()`,
 |---|---|
 | `.name` | Axis title (wins over `labs()`). |
 | `.transform` | `"identity"`, `"log10"`, `"sqrt"`, `"reverse"`; applied before stats. `.trans` is its deprecated name. |
-| `.limits = { lo, hi }` | Data outside becomes NA (`CC_NA` ends follow the data). |
-| `.breaks = cc_c(...)`, `.labels = cc_s(...)` | Breaks in data units and their labels. |
+| `.limits = { lo, hi }` | Data outside becomes NA (`CY_NA` ends follow the data). |
+| `.breaks = cy_c(...)`, `.labels = cy_s(...)` | Breaks in data units and their labels. |
 | `.label_fn` | A label formatter: `label_number()`, `label_comma()`, `label_percent()`, `label_dollar()`, `label_scientific()`, with `.accuracy`, `.scale`, `.prefix`, `.suffix`, `.big_mark`, `.decimal_mark` (`.digits` for scientific). |
 | `.expand` | `expansion(.mult = { lo, hi }, .add = { lo, hi })`; `expansion()` for none. |
 
@@ -351,11 +351,11 @@ plus the shortcuts `scale_x_log10()`, `scale_y_log10()`, `scale_x_sqrt()`,
 
 | Scale | Arguments |
 |---|---|
-| `scale_colour_manual`, `scale_fill_manual`, `scale_size_manual`, `scale_shape_manual`, `scale_linetype_manual`, `scale_alpha_manual`, `scale_linewidth_manual` | `.values = cc_s(...)` (in level order) |
+| `scale_colour_manual`, `scale_fill_manual`, `scale_size_manual`, `scale_shape_manual`, `scale_linetype_manual`, `scale_alpha_manual`, `scale_linewidth_manual` | `.values = cy_s(...)` (in level order) |
 | `scale_colour_identity`, `scale_fill_identity`, `scale_size_identity`, `scale_shape_identity`, `scale_linetype_identity`, `scale_alpha_identity`, `scale_linewidth_identity` | the data are the values; no legend unless `.guide = "legend"` |
 | `scale_colour_gradient`, `scale_fill_gradient` | `.low`, `.high` |
 | `scale_colour_gradient2`, `scale_fill_gradient2` | `.low`, `.mid`, `.high`, `.midpoint` (default 0) |
-| `scale_colour_gradientn`, `scale_fill_gradientn` | `.colours = cc_s(...)`, `.values = cc_c(...)` |
+| `scale_colour_gradientn`, `scale_fill_gradientn` | `.colours = cy_s(...)`, `.values = cy_c(...)` |
 | `scale_colour_continuous`, `scale_fill_continuous` | the default gradient |
 | `scale_colour_brewer`, `scale_fill_brewer` | `.palette` (`"Set2"`, `"Blues"`, ...), `.type`, `.direction` |
 | `scale_colour_distiller`, `scale_fill_distiller` | ColorBrewer palettes for continuous data |
@@ -464,7 +464,7 @@ matching greys and geom defaults.
 | `->render(width, height)` | An `Image *` of that many pixels at 96 dpi, or NULL on error. |
 | `->render_dpi(width, height, dpi)` | The same at another dpi (text, points and lines scale with it). |
 | `->save_png(path, width, height)` | A PNG file; 0 on success. |
-| `->render_svg(width, height, .dpi, .text_as_paths)` | The plot as an SVG 1.1 string; free it with `cc_string_free()`. |
+| `->render_svg(width, height, .dpi, .text_as_paths)` | The plot as an SVG 1.1 string; free it with `cy_string_free()`. |
 | `->save_svg(path, width, height, .dpi, .text_as_paths)` | An SVG file. |
 | `->save_pdf(path, width, height, .dpi)` | A one-page PDF 1.4 file (the page is the pixel size at dpi, in points). |
 | `->ggsave(filename, width, height, .units, .dpi, .device, .text_as_paths, .compression)` | A PNG, SVG or PDF at a physical size (see below). |
@@ -489,12 +489,12 @@ zlib level: 0 stores, 1 is the fastest, 9 the smallest, and the default
 | Function | Meaning |
 |---|---|
 | `image_new(w, h)`, `image_free(img)` | Create (transparent) or free an image. |
-| `image_save_png(img, path)`, `cc_image_save_png_dpi(img, path, dpi)`, `cc_image_save_png_level(img, path, dpi, level)` | Write a PNG (with a resolution; at a zlib level 0..9, -1 for the default 6). |
-| `image_convert(img, format)` | Another pixel layout: `CC_FMT_BGRA`, `CC_FMT_ARGB`, `CC_FMT_ABGR`, combined with `CC_PREMULTIPLIED` (for Cairo, Win32 DIBs, ...). SDL3 `SDL_PIXELFORMAT_RGBA32` and OpenGL `GL_RGBA` take the native layout. |
+| `image_save_png(img, path)`, `cy_image_save_png_dpi(img, path, dpi)`, `cy_image_save_png_level(img, path, dpi, level)` | Write a PNG (with a resolution; at a zlib level 0..9, -1 for the default 6). |
+| `image_convert(img, format)` | Another pixel layout: `CY_FMT_BGRA`, `CY_FMT_ARGB`, `CY_FMT_ABGR`, combined with `CY_PREMULTIPLIED` (for Cairo, Win32 DIBs, ...). SDL3 `SDL_PIXELFORMAT_RGBA32` and OpenGL `GL_RGBA` take the native layout. |
 
 ## 16. Differences from ggplot2
 
-ccplot follows ggplot2 4.0 and checks its output against R, but some things
+cyplot follows ggplot2 4.0 and checks its output against R, but some things
 differ:
 
 - **Expressions** are a subset of R: no user functions, no `stage()`, and

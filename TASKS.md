@@ -1,4 +1,4 @@
-# ccplot — Task List
+# cyplot — Task List
 
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
@@ -10,7 +10,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 ## Phase 0 — Scaffolding
 - [x] Create directory layout (`include/`, `src/`, `third_party/`, `assets/`, `examples/`, `tests/`, `tools/`)
 - [x] `LICENSE` (MIT)
-- [x] Private GitHub repo `mancap314/ccplot`, push to `main`
+- [x] Private GitHub repo `mancap314/cyplot`, push to `main`
 - [x] CI workflow: Linux gcc/clang, macOS clang, Windows MSVC/MinGW, ASan
 - [x] Release builds warning-free with -Werror (gcc -O3, MSVC /O2) and tested in CI
 - [x] Dev scripts in the repo: `tools/check.sh` (gcc + MSVC build and test) and `tools/commit.sh` (tick task, commit, push)
@@ -46,7 +46,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [x] `chain.c`: generic header struct, `self()` stack (`_Thread_local`)
 - [x] Reference counting and freeing of ephemeral objects (`refs == 0`)
 - [x] `$()` bind and `$$` save macros
-- [x] Sticky-error mechanism and `ccplot_last_error()`
+- [x] Sticky-error mechanism and `cyplot_last_error()`
 - [x] Debug assertion for a wrong current self
 - [x] Designated-initializer argument macro pattern (`geom_x(...)` → `geom_x_((Args){...})`)
 - [x] `DataFrame`: double, string and factor columns, with NA
@@ -57,7 +57,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 - [x] Unit tests: CSV, factors, grouping, refcount lifetime (clean under ASan)
 
 ## Phase 3 — Grammar pipeline MVP
-- [x] `Plot` and `Layer` structs, `ccplot(df, aes)` entry point
+- [x] `Plot` and `Layer` structs, `cyplot(df, aes)` entry point
 - [x] `aes()`: x, y, colour, fill, size, shape, alpha, linetype, group, label
 - [x] Aesthetic evaluation: column lookup plus the `factor(col)` special case
 - [x] Automatic `group` from discrete aesthetics
@@ -176,7 +176,7 @@ finished, meaning it builds on gcc and MSVC and its tests pass.
 ## Phase 11 — Performance optimisation
 Baseline: [tools/bench_baseline.txt](tools/bench_baseline.txt). Every optimisation keeps output identical (goldens and R reference tests unchanged).
 - [x] No hidden mutable global state: rule in CLAUDE.md; fix the statics in `viridis.c` and `loess.c`
-- [x] Benchmark program `tools/ccplot_bench` and a recorded baseline
+- [x] Benchmark program `tools/cyplot_bench` and a recorded baseline
 - [x] Point sprites: shapes pre-rasterised at sub-pixel offsets and blended (target: 100k-point scatter at least 10x faster)
 - [x] Text speed for plots with many labels (glyph sprites measured and dropped: within the golden tolerance they need ~4,000 offsets per glyph, about one per glyph drawn): exact rasterizer savings and band culling of text instead
 - [x] Fast PNG encoder: faster deflate, compression level option (target: 5x)
@@ -190,13 +190,13 @@ Baseline: [tools/bench_baseline.txt](tools/bench_baseline.txt). Every optimisati
 
 ## Phase 12 — Toward 1.0
 1.0 promises a stable API: what compiles against 1.x keeps compiling, and
-plots keep their look. This phase settles the API, makes ccplot installable
+plots keep their look. This phase settles the API, makes cyplot installable
 and closes the gaps users meet first.
-- [x] API review: names, argument structs and defaults against ggplot2 4.0, and every public short name and `cc_` long name; fix inconsistencies now, listing each breaking change
+- [x] API review: names, argument structs and defaults against ggplot2 4.0, and every public short name and `cy_` long name; fix inconsistencies now, listing each breaking change
 - [x] Compatibility policy (`docs/compatibility.md`): semantic versioning, what is API (source compatibility) and what is not (the layout of method structs, internal headers, exact pixels within the golden tolerance), deprecation before removal
-- [ ] Install and packaging: `install()` rules (library, header, licences), a CMake package config (`find_package(ccplot)` giving `ccplot::ccplot`), a pkg-config file; a CI job builds an example against the installed package
+- [ ] Install and packaging: `install()` rules (library, header, licences), a CMake package config (`find_package(cyplot)` giving `cyplot::cyplot`), a pkg-config file; a CI job builds an example against the installed package
 - [ ] Shared-library build (`BUILD_SHARED_LIBS`): only the public API exported (visibility, `__declspec(dllexport)`), a versioned soname; built and tested in CI on Linux, macOS and Windows
-- [ ] `CHANGELOG.md` (0.1.0 and 0.2.0 written up, then every release) and a release checklist (version in `CMakeLists.txt` and `ccplot.h`, changelog, tag, release notes)
+- [ ] `CHANGELOG.md` (0.1.0 and 0.2.0 written up, then every release) and a release checklist (version in `CMakeLists.txt` and `cyplot.h`, changelog, tag, release notes)
 - [ ] `geom_polygon` (with `subgroup` holes), checked against R
 - [ ] Facet labellers: `label_value`, `label_both`, `labeller()` per variable, lookup tables (`as_labeller`)
 - [ ] Plot tags: `labs(.tag)`, `theme(.plot_tag, .plot_tag_position)`
@@ -207,7 +207,7 @@ and closes the gaps users meet first.
 - [ ] Release 1.0.0: final API check against the compatibility policy, version bump, changelog, tag and release notes
 
 ## Phase 13 — 3D plots (beyond ggplot2; planned for a future version)
-ggplot2 has no 3D. ccplot adds static 3D views projected onto the 2D canvas,
+ggplot2 has no 3D. cyplot adds static 3D views projected onto the 2D canvas,
 in the manner of R's `persp()` (viewing parameters `theta`, `phi`, `r`, `d`,
 `expand`; shading `ltheta`, `lphi`, `shade`), checked against R numerically.
 As everywhere, implemented from R's documentation and observed behaviour,

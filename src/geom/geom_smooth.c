@@ -23,19 +23,19 @@ static int cmp_smooth(const void *a, const void *b)
 }
 
 /* GeomLine$setup_data: rows ordered by group and x. */
-static int setup_smooth(cc_ldata *d, const cc_layer *l, char *err, size_t errsz)
+static int setup_smooth(cy_ldata *d, const cy_layer *l, char *err, size_t errsz)
 {
-    const double *x = cc_ldata_num(d, CC_A_X);
+    const double *x = cy_ldata_num(d, CY_A_X);
     if (!x || d->n == 0) return 0;
     smooth_rec *r = malloc((size_t)d->n * sizeof *r);
     int *idx = malloc((size_t)d->n * sizeof *idx);
-    cc_ldata sorted;
+    cy_ldata sorted;
     if (!r || !idx) goto oom;
     for (int i = 0; i < d->n; i++) r[i].row = i, r[i].group = d->group ? d->group[i] : 0, r[i].x = x[i];
     qsort(r, (size_t)d->n, sizeof *r, cmp_smooth);
     for (int i = 0; i < d->n; i++) idx[i] = r[i].row;
-    if (cc_ldata_subset(&sorted, d, idx, d->n)) goto oom;
-    cc_ldata_free(d);
+    if (cy_ldata_subset(&sorted, d, idx, d->n)) goto oom;
+    cy_ldata_free(d);
     *d = sorted;
     free(r);
     free(idx);
@@ -47,17 +47,17 @@ oom:
     return -1;
 }
 
-static void draw_smooth(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer *l)
+static void draw_smooth(const cy_draw_ctx *c, const cy_ldata *d, const cy_layer *l)
 {
-    const double *x = cc_ldata_num(d, CC_A_X), *y = cc_ldata_num(d, CC_A_Y);
-    const double *ymin = cc_ldata_num(d, CC_A_YMIN), *ymax = cc_ldata_num(d, CC_A_YMAX);
+    const double *x = cy_ldata_num(d, CY_A_X), *y = cy_ldata_num(d, CY_A_Y);
+    const double *ymin = cy_ldata_num(d, CY_A_YMIN), *ymax = cy_ldata_num(d, CY_A_YMAX);
     if (!x || !y || d->n == 0) return;
     int ribbon = l->params.se && ymin && ymax;
     int *rows = malloc((size_t)d->n * sizeof *rows);
-    cc_dline dl = { 0 };
+    cy_dline dl = { 0 };
     if (!rows) goto done;
-    CcPath p;
-    cc_path_init(&p);
+    CyPath p;
+    cy_path_init(&p);
     for (int g = 0; g < d->ngroups; g++) {
         int m = 0;
         for (int i = 0; i < d->n; i++)
@@ -65,58 +65,58 @@ static void draw_smooth(const cc_draw_ctx *c, const cc_ldata *d, const cc_layer 
         if (m < 2) continue;
         int r0 = rows[0];
         if (ribbon) { /* the band: fill with alpha, no outline */
-            cc_path_reset(&p);
-            cc_dline_reset(&dl);
-            for (int k = 0; k < m; k++) cc_dline_add(c, &dl, x[rows[k]], ymax[rows[k]]);
-            for (int k = m - 1; k >= 0; k--) cc_dline_add(c, &dl, x[rows[k]], ymin[rows[k]]);
-            cc_dline_close(c, &dl);
-            cc_dline_to_path(&dl, &p);
-            cc_path_close(&p);
-            cc_rgba fill = cc_with_alpha(cc_geom_fill(d, l, r0), cc_geom_alpha(d, l, r0));
-            if (fill.a > 0) cc_canvas_fill_path(c->cv, &p, CC_FILL_NONZERO, fill);
+            cy_path_reset(&p);
+            cy_dline_reset(&dl);
+            for (int k = 0; k < m; k++) cy_dline_add(c, &dl, x[rows[k]], ymax[rows[k]]);
+            for (int k = m - 1; k >= 0; k--) cy_dline_add(c, &dl, x[rows[k]], ymin[rows[k]]);
+            cy_dline_close(c, &dl);
+            cy_dline_to_path(&dl, &p);
+            cy_path_close(&p);
+            cy_rgba fill = cy_with_alpha(cy_geom_fill(d, l, r0), cy_geom_alpha(d, l, r0));
+            if (fill.a > 0) cy_canvas_fill_path(c->cv, &p, CY_FILL_NONZERO, fill);
         }
         /* the line: no alpha */
-        cc_dline_reset(&dl);
-        for (int k = 0; k < m; k++) cc_dline_add(c, &dl, x[rows[k]], y[rows[k]]);
-        cc_rgba col = cc_geom_colour(d, l, r0);
-        double lw = cc_lwd_px(c, cc_geom_linewidth(d, l, r0) * CC_PT);
-        if (col.a > 0 && lw > 0) cc_draw_polyline(c->cv, dl.x, dl.y, dl.n, col, lw, cc_geom_linetype(d, l, r0), 0);
+        cy_dline_reset(&dl);
+        for (int k = 0; k < m; k++) cy_dline_add(c, &dl, x[rows[k]], y[rows[k]]);
+        cy_rgba col = cy_geom_colour(d, l, r0);
+        double lw = cy_lwd_px(c, cy_geom_linewidth(d, l, r0) * CY_PT);
+        if (col.a > 0 && lw > 0) cy_draw_polyline(c->cv, dl.x, dl.y, dl.n, col, lw, cy_geom_linetype(d, l, r0), 0);
     }
-    cc_path_free(&p);
+    cy_path_free(&p);
 done:
     free(rows);
-    cc_dline_free(&dl);
+    cy_dline_free(&dl);
 }
 
 /* draw_key_smooth: the band's fill (with alpha) over the whole key when
  * se is on, then the line as draw_key_path with alpha 1. */
-static void draw_key_smooth(const cc_draw_ctx *c, const cc_key_data *k, double x0, double y0, double x1,
+static void draw_key_smooth(const cy_draw_ctx *c, const cy_key_data *k, double x0, double y0, double x1,
                             double y1)
 {
-    cc_rgba fill = cc_with_alpha(k->fill, k->alpha);
+    cy_rgba fill = cy_with_alpha(k->fill, k->alpha);
     if (k->se && fill.a > 0) {
-        CcPath p;
-        cc_path_init(&p);
-        cc_path_rect(&p, x0, y0, x1 - x0, y1 - y0);
-        cc_canvas_fill_path(c->cv, &p, CC_FILL_NONZERO, fill);
-        cc_path_free(&p);
+        CyPath p;
+        cy_path_init(&p);
+        cy_path_rect(&p, x0, y0, x1 - x0, y1 - y0);
+        cy_canvas_fill_path(c->cv, &p, CY_FILL_NONZERO, fill);
+        cy_path_free(&p);
     }
-    cc_key_data line = *k;
+    cy_key_data line = *k;
     line.alpha = 1;
-    cc_draw_key_path(c, &line, x0, y0, x1, y1);
+    cy_draw_key_path(c, &line, x0, y0, x1, y1);
 }
 
-const cc_geom CC_GEOM_SMOOTH = {
+const cy_geom CY_GEOM_SMOOTH = {
     .name = "smooth",
-    .stat = &CC_STAT_SMOOTH,
-    .position = &CC_POS_IDENTITY,
-    .required = { CC_A_X, CC_A_Y },
+    .stat = &CY_STAT_SMOOTH,
+    .position = &CY_POS_IDENTITY,
+    .required = { CY_A_X, CY_A_Y },
     .nrequired = 2,
     .setup_data = setup_smooth,
     .draw = draw_smooth,
     .draw_key = draw_key_smooth,
     .def = { .colour = "accent", .fill = "mix:0.6", .linetype = "solid", .size = NAN,
              .linewidth = 1, .alpha = 0.4, .shape = NAN, .stroke = NAN },
-    .aes_used = CC_AES_USED_RECT,
+    .aes_used = CY_AES_USED_RECT,
     .orient = { .ok = 1, .ambiguous = 1 },
 };

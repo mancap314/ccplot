@@ -1,6 +1,6 @@
 # API review for 1.0
 
-The public API ([include/ccplot.h](../include/ccplot.h)) compared with
+The public API ([include/cyplot.h](../include/cyplot.h)) compared with
 ggplot2 4.0.4, before the API is frozen for 1.0. The review covers names,
 argument structs, defaults and namespaces.
 
@@ -14,16 +14,16 @@ names. The check compares them, with ggplot2's dots written as
 underscores:
 
 ```sh
-python tools/api_check.py include/ccplot.h x x names.txt     # the names to look up
+python tools/api_check.py include/cyplot.h x x names.txt     # the names to look up
 Rscript tools/api_formals.R names.txt formals.tsv aes.txt
-python tools/api_check.py include/ccplot.h formals.tsv aes.txt > report.md
+python tools/api_check.py include/cyplot.h formals.tsv aes.txt > report.md
 ```
 
 The report lists:
 
 - the fields a function's struct has that the ggplot2 function does not;
 - the explicit defaults on both sides;
-- the ggplot2 arguments that ccplot does not take.
+- the ggplot2 arguments that cyplot does not take.
 
 Run it again before each release.
 
@@ -53,16 +53,16 @@ spellings:
 
 Both `colour` and `color` are accepted.
 
-**Defaults.** Every default that ccplot sets explicitly agrees with
-ggplot2's. `CC_NA` and `NULL` stand for ggplot2's `NULL`, `NA` and
+**Defaults.** Every default that cyplot sets explicitly agrees with
+ggplot2's. `CY_NA` and `NULL` stand for ggplot2's `NULL`, `NA` and
 `waiver()`: "not given, use the default". For example, `theme_grey()`
 without `.base_size` means 11, and `guide_axis()` without `.n_dodge`
 means 1.
 
-**Namespace.** Every function and type is prefixed `cc_`, `ccplot_`, `Cc`
-or `CC_`. The short ggplot2 names (`ccplot`, `geom_point`, `Plot`, ...)
-are macros that can be switched off: `CCPLOT_NO_SHORT_NAMES` turns them all
-off, `CCPLOT_NO_DATASET_NAMES` the datasets only, and `CCPLOT_NO_DOLLAR`
+**Namespace.** Every function and type is prefixed `cy_`, `cyplot_`, `Cc`
+or `CY_`. The short ggplot2 names (`cyplot`, `geom_point`, `Plot`, ...)
+are macros that can be switched off: `CYPLOT_NO_SHORT_NAMES` turns them all
+off, `CYPLOT_NO_DATASET_NAMES` the datasets only, and `CYPLOT_NO_DOLLAR`
 turns off `$` / `$$`.
 
 ## Differences kept on purpose
@@ -74,14 +74,14 @@ These follow from C, not from oversight:
   `.bw_rule = "nrd"`. Scale labels are `.labels` (strings) or `.label_fn`
   (`label_percent()`, ...).
 - **Vectors in `annotate()`:** R takes vectors through `x`, `y` and so
-  on. In C, `.x` sets one annotation, and `.xs = cc_c(2, 4)` sets many
+  on. In C, `.x` sets one annotation, and `.xs = cy_c(2, 4)` sets many
   (also `.ys`, `.xmins`, `.labels`, ...).
-- **Shared argument structs:** the geoms share `CcLayerArgs`; the coords,
+- **Shared argument structs:** the geoms share `CyLayerArgs`; the coords,
   some scale families, the positions and the elements each share one
   struct. A field set on a function that does not use it is ignored, for
   example `coord_cartesian(.theta = "y")`. The task on error messages
   (TASKS.md, Phase 12) should report these instead.
-- **ccplot's own additions:**
+- **cyplot's own additions:**
   - `->threads(n)`;
   - `render()`, `render_dpi()`, `render_svg()`, `save_png()`, `save_svg()`,
     `save_pdf()`;

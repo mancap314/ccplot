@@ -10,8 +10,8 @@
 /* Expected strings are what R prints for format(x) / as.character(x). */
 static void check_format(const double *x, int n, const char *const *expect)
 {
-    char out[8][CC_NUMBUF];
-    cc_format_numbers(x, n, 7, out);
+    char out[8][CY_NUMBUF];
+    cy_format_numbers(x, n, 7, out);
     for (int i = 0; i < n; i++) CHECK_STR_EQ(out[i], expect[i]);
 }
 
@@ -34,19 +34,19 @@ static void test_r_number_format(void)
     /* floating-point noise from break computations disappears at 7 digits */
     check_format((double[]){ 0.1 + 0.2, 0.6000000000000001 }, 2, (const char *[]){ "0.3", "0.6" });
 
-    char b[CC_NUMBUF];
-    cc_format_number(0.1 + 0.2, b);  CHECK_STR_EQ(b, "0.3");
-    cc_format_number(1.0 / 3, b);    CHECK_STR_EQ(b, "0.333333333333333");
-    cc_format_number(4, b);          CHECK_STR_EQ(b, "4");
-    cc_format_number(1e-20, b);      CHECK_STR_EQ(b, "1e-20");
-    cc_format_number(-2.875, b);     CHECK_STR_EQ(b, "-2.875");
+    char b[CY_NUMBUF];
+    cy_format_number(0.1 + 0.2, b);  CHECK_STR_EQ(b, "0.3");
+    cy_format_number(1.0 / 3, b);    CHECK_STR_EQ(b, "0.333333333333333");
+    cy_format_number(4, b);          CHECK_STR_EQ(b, "4");
+    cy_format_number(1e-20, b);      CHECK_STR_EQ(b, "1e-20");
+    cy_format_number(-2.875, b);     CHECK_STR_EQ(b, "-2.875");
 }
 
 /* printf rounding of exact halves, made portable (R / glibc: to even) */
 static void check_g(double x, int sig, const char *want)
 {
     char b[48];
-    snprintf(b, sizeof b, "%.*g", sig, cc_tie_even(x, sig));
+    snprintf(b, sizeof b, "%.*g", sig, cy_tie_even(x, sig));
     CHECK_STR_EQ(b, want);
 }
 
@@ -73,77 +73,77 @@ static void test_eval_columns(void)
 {
     DataFrame *df = mtcars->$$;
     char err[200];
-    cc_vec v;
-    REQUIRE(cc_eval_aes(df, "wt", &v, err, sizeof err) == 0);
-    CHECK_EQ_INT(v.kind, CC_VEC_NUM);
+    cy_vec v;
+    REQUIRE(cy_eval_aes(df, "wt", &v, err, sizeof err) == 0);
+    CHECK_EQ_INT(v.kind, CY_VEC_NUM);
     CHECK_NEAR(v.num[0], 2.62, 0);
-    cc_vec_free(&v);
+    cy_vec_free(&v);
 
     /* factor(numeric): numeric level order, as.character labels */
-    REQUIRE(cc_eval_aes(df, " factor( cyl ) ", &v, err, sizeof err) == 0);
-    CHECK_EQ_INT(v.kind, CC_VEC_DISC);
+    REQUIRE(cy_eval_aes(df, " factor( cyl ) ", &v, err, sizeof err) == 0);
+    CHECK_EQ_INT(v.kind, CY_VEC_DISC);
     CHECK_EQ_INT(v.nlevels, 3);
     CHECK_STR_EQ(v.levels[0], "4");
     CHECK_STR_EQ(v.levels[2], "8");
-    CHECK_STR_EQ(cc_vec_label(&v, 0), "6"); /* Mazda RX4 */
+    CHECK_STR_EQ(cy_vec_label(&v, 0), "6"); /* Mazda RX4 */
     CHECK(v.is_factor);
-    cc_vec_free(&v);
+    cy_vec_free(&v);
 
-    REQUIRE(cc_eval_aes(df, "factor(wt)", &v, err, sizeof err) == 0);
+    REQUIRE(cy_eval_aes(df, "factor(wt)", &v, err, sizeof err) == 0);
     CHECK_STR_EQ(v.levels[0], "1.513");
-    cc_vec_free(&v);
+    cy_vec_free(&v);
 
-    CHECK_EQ_INT(cc_eval_aes(df, "weight", &v, err, sizeof err), -1);
+    CHECK_EQ_INT(cy_eval_aes(df, "weight", &v, err, sizeof err), -1);
     CHECK_STR_EQ(err, "column \"weight\" not found in the data");
-    CHECK_EQ_INT(cc_eval_aes(NULL, "wt", &v, err, sizeof err), -1);
+    CHECK_EQ_INT(cy_eval_aes(NULL, "wt", &v, err, sizeof err), -1);
     df_free(df);
 
     /* character column: sorted levels; factor column: its own levels */
     df = mpg->$$;
-    REQUIRE(cc_eval_aes(df, "class", &v, err, sizeof err) == 0);
+    REQUIRE(cy_eval_aes(df, "class", &v, err, sizeof err) == 0);
     CHECK_EQ_INT(v.nlevels, 7);
     CHECK_STR_EQ(v.levels[0], "2seater");
     CHECK_STR_EQ(v.levels[6], "suv");
-    CHECK_STR_EQ(cc_vec_label(&v, 0), "compact");
+    CHECK_STR_EQ(cy_vec_label(&v, 0), "compact");
     CHECK(!v.is_factor);
-    cc_vec_free(&v);
+    cy_vec_free(&v);
     df_free(df);
 
     df = iris->$$;
-    REQUIRE(cc_eval_aes(df, "Species", &v, err, sizeof err) == 0);
+    REQUIRE(cy_eval_aes(df, "Species", &v, err, sizeof err) == 0);
     CHECK_EQ_INT(v.nlevels, 3);
-    CHECK_STR_EQ(cc_vec_label(&v, 149), "virginica");
-    cc_vec copy, sub;
-    REQUIRE(cc_vec_copy(&copy, &v) == 0);
+    CHECK_STR_EQ(cy_vec_label(&v, 149), "virginica");
+    cy_vec copy, sub;
+    REQUIRE(cy_vec_copy(&copy, &v) == 0);
     int idx[2] = { 149, 0 };
-    REQUIRE(cc_vec_subset(&sub, &v, idx, 2) == 0);
-    CHECK_STR_EQ(cc_vec_label(&sub, 1), "setosa");
-    CHECK_STR_EQ(cc_vec_label(&copy, 75), "versicolor");
-    cc_vec_free(&v);
-    cc_vec_free(&copy);
-    cc_vec_free(&sub);
+    REQUIRE(cy_vec_subset(&sub, &v, idx, 2) == 0);
+    CHECK_STR_EQ(cy_vec_label(&sub, 1), "setosa");
+    CHECK_STR_EQ(cy_vec_label(&copy, 75), "versicolor");
+    cy_vec_free(&v);
+    cy_vec_free(&copy);
+    cy_vec_free(&sub);
     df_free(df);
 }
 
 static void test_eval_dates(void)
 {
     DataFrame *df = economics;
-    cc_vec v;
+    cy_vec v;
     char err[128];
-    REQUIRE(cc_eval_aes(df, "date", &v, err, sizeof err) == 0);
-    CHECK_EQ_INT(v.kind, CC_VEC_NUM);
+    REQUIRE(cy_eval_aes(df, "date", &v, err, sizeof err) == 0);
+    CHECK_EQ_INT(v.kind, CY_VEC_NUM);
     CHECK_EQ_INT(v.time_kind, 1);
     CHECK_NEAR(v.num[0], -915, 0);
-    cc_vec sub;
+    cy_vec sub;
     int idx[2] = { 573, 0 };
-    REQUIRE(cc_vec_subset(&sub, &v, idx, 2) == 0);
+    REQUIRE(cy_vec_subset(&sub, &v, idx, 2) == 0);
     CHECK_EQ_INT(sub.time_kind, 1); /* the tag survives subsetting */
-    cc_vec_free(&sub);
-    cc_vec_free(&v);
-    REQUIRE(cc_eval_aes(df, "factor(date)", &v, err, sizeof err) == 0);
-    CHECK_EQ_INT(v.kind, CC_VEC_DISC);
-    CHECK_STR_EQ(cc_vec_label(&v, 0), "1967-07-01");
-    cc_vec_free(&v);
+    cy_vec_free(&sub);
+    cy_vec_free(&v);
+    REQUIRE(cy_eval_aes(df, "factor(date)", &v, err, sizeof err) == 0);
+    CHECK_EQ_INT(v.kind, CY_VEC_DISC);
+    CHECK_STR_EQ(cy_vec_label(&v, 0), "1967-07-01");
+    cy_vec_free(&v);
     df_free(df);
 }
 

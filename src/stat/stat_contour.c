@@ -31,7 +31,7 @@
  * and 10b and u5.bias for the step to 5b. The result runs over whole units
  * from below lo to above hi, widened symmetrically to min.n intervals.
  */
-int cc_pretty(double lo, double hi, int n, double *out, int max)
+int cy_pretty(double lo, double hi, int n, double *out, int max)
 {
     if (!(lo == lo) || !(hi == hi) || max < 1) return 0;
     const double h = 1.5, h5 = 0.5 + 1.5 * h, shrink = 0.75, fuzz = 1e-10;
@@ -78,7 +78,7 @@ int cc_pretty(double lo, double hi, int n, double *out, int max)
 
 /* seq(from, to, by = by): from, from + by, ... up to to (with a 1e-10
  * tolerance on the count), the last value clipped to `to`. */
-int cc_seq_by(double from, double to, double by, double *out, int max)
+int cy_seq_by(double from, double to, double by, double *out, int max)
 {
     double del = to - from;
     if (del == 0 && to == 0) {
@@ -107,7 +107,7 @@ static int fullseq(const double r[2], double size, double *out, int max)
         out[1] = r[1] + size / 2;
         return 2;
     }
-    return cc_seq_by(floor(r[0] / size) * size, ceil(r[1] / size) * size, size, out, max);
+    return cy_seq_by(floor(r[0] / size) * size, ceil(r[1] / size) * size, size, out, max);
 }
 
 /* signif(x, 1) */
@@ -118,9 +118,9 @@ static double signif1(double x)
     return round(x / p) * p;
 }
 
-int cc_contour_breaks(const double z_range[2], double bins, double binwidth, double *out, int max)
+int cy_contour_breaks(const double z_range[2], double bins, double binwidth, double *out, int max)
 {
-    if (!(bins == bins) && !(binwidth == binwidth)) return cc_pretty(z_range[0], z_range[1], 10, out, max);
+    if (!(bins == bins) && !(binwidth == binwidth)) return cy_pretty(z_range[0], z_range[1], 10, out, max);
     if (bins == bins) {
         double r[2] = { z_range[0], z_range[1] };
         double acc = signif1(r[1] - r[0]) / 10;
@@ -199,8 +199,8 @@ static void edge_point(const double *xs, int nx, const double *ys, const double 
     }
 }
 
-int cc_isolines(const double *xs, int nx, const double *ys, int ny, const double *z, double level,
-                cc_isoline **lines)
+int cy_isolines(const double *xs, int nx, const double *ys, int ny, const double *z, double level,
+                cy_isoline **lines)
 {
     *lines = NULL;
     if (nx < 2 || ny < 2) return 0;
@@ -255,7 +255,7 @@ int cc_isolines(const double *xs, int nx, const double *ys, int ny, const double
     size_t ne = (size_t)2 * (size_t)nx * (size_t)ny;
     int *touch = malloc(ne * 2 * sizeof *touch);
     char *used = calloc((size_t)nseg, 1);
-    cc_isoline *out = NULL;
+    cy_isoline *out = NULL;
     int nout = 0, capout = 0;
     if (!touch || !used) {
         free(touch);
@@ -299,7 +299,7 @@ int cc_isolines(const double *xs, int nx, const double *ys, int ny, const double
             }
             if (nout == capout) {
                 capout = capout ? 2 * capout : 8;
-                cc_isoline *no = realloc(out, (size_t)capout * sizeof *no);
+                cy_isoline *no = realloc(out, (size_t)capout * sizeof *no);
                 if (!no) goto oom_line;
                 out = no;
             }
@@ -366,10 +366,10 @@ static int find_value(const double *s, int n, double v)
 #define MAX_BREAKS 1024
 
 /* Isolines of the heights zv over one group's x/y grid (compute_group). */
-static int contour_xyz(const cc_layer *l, const cc_ldata *g, const double *zv, cc_ldata *res,
-                       const cc_stat_ctx *ctx, char *err, size_t errsz)
+static int contour_xyz(const cy_layer *l, const cy_ldata *g, const double *zv, cy_ldata *res,
+                       const cy_stat_ctx *ctx, char *err, size_t errsz)
 {
-    const double *x = cc_ldata_num(g, CC_A_X), *y = cc_ldata_num(g, CC_A_Y);
+    const double *x = cy_ldata_num(g, CY_A_X), *y = cy_ldata_num(g, CY_A_Y);
     if (!x || !y || !zv) return 0;
     double breaks[MAX_BREAKS];
     int nb;
@@ -377,14 +377,14 @@ static int contour_xyz(const cc_layer *l, const cc_ldata *g, const double *zv, c
         nb = l->params.breaks.n < MAX_BREAKS ? l->params.breaks.n : MAX_BREAKS;
         memcpy(breaks, l->params.breaks.v, (size_t)nb * sizeof *breaks);
     } else {
-        nb = cc_contour_breaks(ctx->z_range, l->params.bins, l->params.binwidth, breaks, MAX_BREAKS);
+        nb = cy_contour_breaks(ctx->z_range, l->params.bins, l->params.binwidth, breaks, MAX_BREAKS);
     }
 
     int n = g->n;
     double *xs = malloc((size_t)(n > 0 ? n : 1) * sizeof *xs);
     double *ys = malloc((size_t)(n > 0 ? n : 1) * sizeof *ys);
     double *z = NULL;
-    cc_isoline **lines = calloc((size_t)(nb > 0 ? nb : 1), sizeof *lines);
+    cy_isoline **lines = calloc((size_t)(nb > 0 ? nb : 1), sizeof *lines);
     int *nlines = calloc((size_t)(nb > 0 ? nb : 1), sizeof *nlines);
     int rc = -1;
     if (!xs || !ys || !lines || !nlines) goto done;
@@ -401,7 +401,7 @@ static int contour_xyz(const cc_layer *l, const cc_ldata *g, const double *zv, c
     int total = 0;
     double maxlevel = -INFINITY;
     for (int b = 0; b < nb; b++) {
-        nlines[b] = cc_isolines(xs, nx, ys, ny, z, breaks[b], &lines[b]);
+        nlines[b] = cy_isolines(xs, nx, ys, ny, z, breaks[b], &lines[b]);
         if (nlines[b] < 0) {
             nlines[b] = 0;
             goto done;
@@ -414,9 +414,9 @@ static int contour_xyz(const cc_layer *l, const cc_ldata *g, const double *zv, c
         rc = 0;
         goto done;
     }
-    double *ox = cc_ldata_set_num(res, CC_A_X), *oy = cc_ldata_set_num(res, CC_A_Y);
-    double *olevel = cc_ldata_add_extra(res, "level"), *onlevel = cc_ldata_add_extra(res, "nlevel");
-    double *opiece = cc_ldata_add_extra(res, "piece");
+    double *ox = cy_ldata_set_num(res, CY_A_X), *oy = cy_ldata_set_num(res, CY_A_Y);
+    double *olevel = cy_ldata_add_extra(res, "level"), *onlevel = cy_ldata_add_extra(res, "nlevel");
+    double *opiece = cy_ldata_add_extra(res, "piece");
     if (!ox || !oy || !olevel || !onlevel || !opiece) goto done;
     int r = 0, piece = 0;
     for (int b = 0; b < nb; b++) {
@@ -446,16 +446,16 @@ done:
     return rc;
 }
 
-static int contour_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, const cc_stat_ctx *ctx,
+static int contour_group(const cy_layer *l, const cy_ldata *g, cy_ldata *res, const cy_stat_ctx *ctx,
                          char *err, size_t errsz)
 {
-    return contour_xyz(l, g, cc_ldata_num(g, CC_A_Z), res, ctx, err, errsz);
+    return contour_xyz(l, g, cy_ldata_num(g, CY_A_Z), res, ctx, err, errsz);
 }
 
 /* Each isoline becomes its own group (ggplot2: group-level-piece). */
-static void group_by_piece(cc_ldata *out)
+static void group_by_piece(cy_ldata *out)
 {
-    const double *piece = cc_ldata_extra(out, "piece");
+    const double *piece = cy_ldata_extra(out, "piece");
     int ng = 0, prev = -1;
     for (int i = 0; i < out->n; i++) {
         int g = out->group[i];
@@ -467,19 +467,19 @@ static void group_by_piece(cc_ldata *out)
     out->no_group = 0;
 }
 
-static int compute_contour(const cc_layer *l, const cc_ldata *in, cc_ldata *out, const cc_stat_ctx *ctx,
+static int compute_contour(const cy_layer *l, const cy_ldata *in, cy_ldata *out, const cy_stat_ctx *ctx,
                            char *err, size_t errsz)
 {
-    if (in->n > 0 && !cc_ldata_has(in, CC_A_Z)) {
+    if (in->n > 0 && !cy_ldata_has(in, CY_A_Z)) {
         snprintf(err, errsz, "stat_contour() requires the z aesthetic");
         return -1;
     }
-    if (cc_stat_by_group(l, in, out, ctx, contour_group, err, errsz)) return -1;
+    if (cy_stat_by_group(l, in, out, ctx, contour_group, err, errsz)) return -1;
     group_by_piece(out);
     return 0;
 }
 
-const cc_stat CC_STAT_CONTOUR = { .name = "contour", .compute = compute_contour };
+const cy_stat CY_STAT_CONTOUR = { .name = "contour", .compute = compute_contour };
 
 /* ------------------------------------------------------------------------ */
 /* stat_density_2d                                                          */
@@ -505,7 +505,7 @@ typedef struct {
     double hx, hy;
     const double *gx, *gy;
     double *z;
-    unsigned char failed[CC_POOL_MAX_THREADS]; /* per job */
+    unsigned char failed[CY_POOL_MAX_THREADS]; /* per job */
 } kde_job;
 
 /* Grid rows j0 .. j1 - 1: z there, from all the points. */
@@ -527,10 +527,10 @@ static void kde_rows(void *ctx, int job)
     for (size_t m = 0; m < (size_t)nx * ny; m++) z[m] = 0;
     for (int k0 = 0; k0 < k->n; k0 += KDE_TILE) {
         int kt = k->n - k0 < KDE_TILE ? k->n - k0 : KDE_TILE;
-        for (int kk = 0; kk < kt; kk++) cc_kde_span_gq(k->level, k->gx, nx, k->x[k0 + kk], k->hx, bx + (size_t)kk * nx);
+        for (int kk = 0; kk < kt; kk++) cy_kde_span_gq(k->level, k->gx, nx, k->x[k0 + kk], k->hx, bx + (size_t)kk * nx);
         for (int j = 0; j < ny; j++)
-            cc_kde_span_qx(k->level, k->gy[j0 + j], k->y + k0, kt, k->hy, ay + (size_t)j * KDE_TILE);
-        cc_kde_gram(k->level, z, ay, KDE_TILE, bx, ny, nx, kt);
+            cy_kde_span_qx(k->level, k->gy[j0 + j], k->y + k0, kt, k->hy, ay + (size_t)j * KDE_TILE);
+        cy_kde_gram(k->level, z, ay, KDE_TILE, bx, ny, nx, kt);
     }
     double norm = k->n * k->hx * k->hy;
     for (size_t m = 0; m < (size_t)nx * ny; m++) z[m] = z[m] / norm;
@@ -538,7 +538,7 @@ static void kde_rows(void *ctx, int job)
     free(ay);
 }
 
-int cc_kde2d_pool(struct cc_pool *pool, int level, const double *x, const double *y, int n, const double h[2],
+int cy_kde2d_pool(struct cy_pool *pool, int level, const double *x, const double *y, int n, const double h[2],
                   int nx, int ny, const double lims[4], double *gx, double *gy, double *z)
 {
     for (int i = 0; i < nx; i++) gx[i] = nx > 1 ? lims[0] + i * ((lims[1] - lims[0]) / (nx - 1)) : lims[0];
@@ -547,33 +547,33 @@ int cc_kde2d_pool(struct cc_pool *pool, int level, const double *x, const double
     if (ny > 1) gy[ny - 1] = lims[3];
     /* bands of grid rows, one per thread when the work is large enough
      * (each band recomputes the x kernels, about 1/ny of its cost) */
-    int threads = (double)n * nx * ny >= 4e6 ? cc_pool_threads(pool) : 1;
+    int threads = (double)n * nx * ny >= 4e6 ? cy_pool_threads(pool) : 1;
     int nrows = (ny + threads - 1) / threads;
     int njobs = (ny + nrows - 1) / nrows; /* at most `threads` */
     kde_job k = { level, x, y, n, nx, ny, nrows, h[0] / 4, h[1] / 4, gx, gy, z, { 0 } };
-    cc_pool_run(threads > 1 ? pool : NULL, njobs, kde_rows, &k);
+    cy_pool_run(threads > 1 ? pool : NULL, njobs, kde_rows, &k);
     for (int j = 0; j < njobs; j++)
         if (k.failed[j]) return -1;
     return 0;
 }
 
-int cc_kde2d_level(int level, const double *x, const double *y, int n, const double h[2], int nx, int ny,
+int cy_kde2d_level(int level, const double *x, const double *y, int n, const double h[2], int nx, int ny,
                    const double lims[4], double *gx, double *gy, double *z)
 {
-    return cc_kde2d_pool(NULL, level, x, y, n, h, nx, ny, lims, gx, gy, z);
+    return cy_kde2d_pool(NULL, level, x, y, n, h, nx, ny, lims, gx, gy, z);
 }
 
-int cc_kde2d(const double *x, const double *y, int n, const double h[2], int nx, int ny, const double lims[4],
+int cy_kde2d(const double *x, const double *y, int n, const double h[2], int nx, int ny, const double lims[4],
              double *gx, double *gy, double *z)
 {
-    return cc_kde2d_level(cc_simd_best(), x, y, n, h, nx, ny, lims, gx, gy, z);
+    return cy_kde2d_level(cy_simd_best(), x, y, n, h, nx, ny, lims, gx, gy, z);
 }
 
 /* StatDensity2d$compute_group: the density grid of one group. */
-static int density2d_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, const cc_stat_ctx *ctx,
+static int density2d_group(const cy_layer *l, const cy_ldata *g, cy_ldata *res, const cy_stat_ctx *ctx,
                            char *err, size_t errsz)
 {
-    const double *x0 = cc_ldata_num(g, CC_A_X), *y0 = cc_ldata_num(g, CC_A_Y);
+    const double *x0 = cy_ldata_num(g, CY_A_X), *y0 = cy_ldata_num(g, CY_A_Y);
     if (!x0 || !y0) return 0;
     double *x = malloc((size_t)(g->n > 0 ? g->n : 1) * sizeof *x);
     double *y = malloc((size_t)(g->n > 0 ? g->n : 1) * sizeof *y);
@@ -588,14 +588,14 @@ static int density2d_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, 
         if (isfinite(x0[i]) && isfinite(y0[i])) x[n] = x0[i], y[n] = y0[i], n++;
     /* precompute_2d_bw(): MASS::bandwidth.nrd = 4 * bw.nrd, times adjust */
     double h[2];
-    const CcDoubles *hp = &l->params.h;
+    const CyDoubles *hp = &l->params.h;
     if (hp->n > 0) {
         h[0] = hp->v[0];
         h[1] = hp->v[hp->n > 1 ? 1 : 0];
     } else {
         double adj = l->params.adjust == l->params.adjust ? l->params.adjust : 1;
-        h[0] = n >= 2 ? 4 * cc_bw_nrd(x, n) * adj : NAN;
-        h[1] = n >= 2 ? 4 * cc_bw_nrd(y, n) * adj : NAN;
+        h[0] = n >= 2 ? 4 * cy_bw_nrd(x, n) * adj : NAN;
+        h[1] = n >= 2 ? 4 * cy_bw_nrd(y, n) * adj : NAN;
     }
     if (!(h[0] > 0) || !(h[1] > 0)) {
         free(x);
@@ -608,11 +608,11 @@ static int density2d_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, 
     int m = grid * grid, rc = -1;
     double *gx = malloc((size_t)grid * sizeof *gx), *gy = malloc((size_t)grid * sizeof *gy);
     double *z = malloc((size_t)m * sizeof *z);
-    if (!gx || !gy || !z || cc_kde2d_pool(ctx->pool, cc_simd_best(), x, y, n, h, grid, grid, lims, gx, gy, z)) goto done;
+    if (!gx || !gy || !z || cy_kde2d_pool(ctx->pool, cy_simd_best(), x, y, n, h, grid, grid, lims, gx, gy, z)) goto done;
     res->n = m;
-    double *ox = cc_ldata_set_num(res, CC_A_X), *oy = cc_ldata_set_num(res, CC_A_Y);
-    double *dens = cc_ldata_add_extra(res, "density"), *nd = cc_ldata_add_extra(res, "ndensity");
-    double *cnt = cc_ldata_add_extra(res, "count"), *nn = cc_ldata_add_extra(res, "n");
+    double *ox = cy_ldata_set_num(res, CY_A_X), *oy = cy_ldata_set_num(res, CY_A_Y);
+    double *dens = cy_ldata_add_extra(res, "density"), *nd = cy_ldata_add_extra(res, "ndensity");
+    double *cnt = cy_ldata_add_extra(res, "count"), *nn = cy_ldata_add_extra(res, "n");
     if (!ox || !oy || !dens || !nd || !cnt || !nn) goto done;
     double zmax = 0;
     for (int k = 0; k < m; k++) zmax = fmax(zmax, z[k]);
@@ -636,7 +636,7 @@ done:
     return rc;
 }
 
-static int density2d_compute(const cc_layer *l, const cc_ldata *in, cc_ldata *out, const cc_stat_ctx *ctx,
+static int density2d_compute(const cy_layer *l, const cy_ldata *in, cy_ldata *out, const cy_stat_ctx *ctx,
                              char *err, size_t errsz)
 {
     const char *cv = l->params.contour_var;
@@ -644,28 +644,28 @@ static int density2d_compute(const cc_layer *l, const cc_ldata *in, cc_ldata *ou
         snprintf(err, errsz, "contour_var must be \"density\", \"ndensity\" or \"count\", not \"%s\"", cv);
         return -1;
     }
-    return cc_stat_by_group(l, in, out, ctx, density2d_group, err, errsz);
+    return cy_stat_by_group(l, in, out, ctx, density2d_group, err, errsz);
 }
 
-static int density2d_contour_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res,
-                                   const cc_stat_ctx *ctx, char *err, size_t errsz)
+static int density2d_contour_group(const cy_layer *l, const cy_ldata *g, cy_ldata *res,
+                                   const cy_stat_ctx *ctx, char *err, size_t errsz)
 {
     const char *cv = l->params.contour_var ? l->params.contour_var : "density";
-    return contour_xyz(l, g, cc_ldata_extra(g, cv), res, ctx, err, errsz);
+    return contour_xyz(l, g, cy_ldata_extra(g, cv), res, ctx, err, errsz);
 }
 
 /* StatDensity2d$compute_layer: contours of the density, with breaks from
  * its range over the whole layer. */
-static int density2d_finish(const cc_layer *l, cc_ldata *const *panels, int np, char *err, size_t errsz)
+static int density2d_finish(const cy_layer *l, cy_ldata *const *panels, int np, char *err, size_t errsz)
 {
     if (!l->params.contour) return 0;
     const char *cv = l->params.contour_var ? l->params.contour_var : "density";
-    cc_stat_ctx ctx;
+    cy_stat_ctx ctx;
     memset(&ctx, 0, sizeof ctx);
     ctx.z_range[0] = INFINITY;
     ctx.z_range[1] = -INFINITY;
     for (int q = 0; q < np; q++) {
-        const double *z = cc_ldata_extra(panels[q], cv);
+        const double *z = cy_ldata_extra(panels[q], cv);
         for (int i = 0; z && i < panels[q]->n; i++)
             if (isfinite(z[i])) {
                 ctx.z_range[0] = fmin(ctx.z_range[0], z[i]);
@@ -673,14 +673,14 @@ static int density2d_finish(const cc_layer *l, cc_ldata *const *panels, int np, 
             }
     }
     for (int q = 0; q < np; q++) {
-        cc_ldata out;
-        if (cc_stat_by_group(l, panels[q], &out, &ctx, density2d_contour_group, err, errsz)) return -1;
+        cy_ldata out;
+        if (cy_stat_by_group(l, panels[q], &out, &ctx, density2d_contour_group, err, errsz)) return -1;
         group_by_piece(&out);
-        cc_ldata_free(panels[q]);
+        cy_ldata_free(panels[q]);
         *panels[q] = out;
     }
     return 0;
 }
 
-const cc_stat CC_STAT_DENSITY_2D = { .name = "density_2d", .compute = density2d_compute,
+const cy_stat CY_STAT_DENSITY_2D = { .name = "density_2d", .compute = density2d_compute,
                                      .finish = density2d_finish };

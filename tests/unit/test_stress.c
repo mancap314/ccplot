@@ -5,7 +5,7 @@
  * its own last error. Run under ThreadSanitizer in CI.
  * SPDX-License-Identifier: MIT
  */
-#include "ccplot.h"
+#include "cyplot.h"
 #include "output/png.h"
 #include "runtime/thread.h"
 #include "test.h"
@@ -22,17 +22,17 @@ static DataFrame *shared; /* kept, read by every thread */
 static Plot *make(int k, int threads)
 {
     switch (k) {
-    case 0: return ccplot(shared, aes("x", "y"))->geom_point(.alpha = 0.4)->threads(threads)->$$;
+    case 0: return cyplot(shared, aes("x", "y"))->geom_point(.alpha = 0.4)->threads(threads)->$$;
     case 1:
-        return ccplot(shared, aes("x", "y", .colour = "factor(g)"))->geom_smooth(.method = "loess")
+        return cyplot(shared, aes("x", "y", .colour = "factor(g)"))->geom_smooth(.method = "loess")
             ->facet_wrap("~ g")->threads(threads)->$$;
-    case 2: return ccplot(shared, aes("x", "y"))->geom_density_2d(.n = 40)->threads(threads)->$$;
-    case 3: return ccplot(shared, aes("x"))->geom_histogram(.bins = 30)->theme_minimal()->threads(threads)->$$;
+    case 2: return cyplot(shared, aes("x", "y"))->geom_density_2d(.n = 40)->threads(threads)->$$;
+    case 3: return cyplot(shared, aes("x"))->geom_histogram(.bins = 30)->theme_minimal()->threads(threads)->$$;
     case 4:
-        return ccplot(mpg, aes("displ", "hwy", .colour = "class"))->geom_point()
+        return cyplot(mpg, aes("displ", "hwy", .colour = "class"))->geom_point()
             ->labs(.title = "Engines", .subtitle = "on many threads")->threads(threads)->$$;
     default:
-        return ccplot(mtcars, aes("wt", "mpg", .label = "cyl"))->geom_text(.angle = 20)->coord_polar()
+        return cyplot(mtcars, aes("wt", "mpg", .label = "cyl"))->geom_text(.angle = 20)->coord_polar()
             ->threads(threads)->$$;
     }
 }
@@ -51,14 +51,14 @@ static void render_case(int k, int threads, result *r)
     if (!p) return;
     r->img = $(p)->render(520, 400);
     r->svg = $(p)->render_svg(520, 400);
-    if (r->img) r->png = cc_png_encode(r->img->pixels, r->img->width, r->img->height, r->img->stride, 0, -1, &r->png_len);
-    ccplot_free(p);
+    if (r->img) r->png = cy_png_encode(r->img->pixels, r->img->width, r->img->height, r->img->stride, 0, -1, &r->png_len);
+    cyplot_free(p);
 }
 
 static void free_result(result *r)
 {
     image_free(r->img);
-    cc_string_free(r->svg);
+    cy_string_free(r->svg);
     free(r->png);
 }
 
@@ -73,7 +73,7 @@ static void job(void *ctx, int j)
 {
     stress *s = ctx;
     int k = j % NCASES;
-    s->err_ok[j] = ccplot_last_error()[0] == 0; /* nothing left by another job */
+    s->err_ok[j] = cyplot_last_error()[0] == 0; /* nothing left by another job */
     result r;
     render_case(k, 1 + j % 3, &r);
     const result *f = &refs[k];
@@ -84,9 +84,9 @@ static void job(void *ctx, int j)
     /* an error on this thread: seen here only */
     char want[64];
     snprintf(want, sizeof want, "job %d", j);
-    Image *bad = ccplot(mtcars, aes("wt", "mpg"))->geom_point()->labs(.title = want)->threads(-1)->render(50, 50);
-    s->err_ok[j] &= bad == NULL && strstr(ccplot_last_error(), "threads(): n must be 0") != NULL;
-    ccplot_clear_error();
+    Image *bad = cyplot(mtcars, aes("wt", "mpg"))->geom_point()->labs(.title = want)->threads(-1)->render(50, 50);
+    s->err_ok[j] &= bad == NULL && strstr(cyplot_last_error(), "threads(): n must be 0") != NULL;
+    cyplot_clear_error();
 }
 
 static void test_render_on_many_threads(void)
@@ -108,10 +108,10 @@ static void test_render_on_many_threads(void)
     }
     stress *s = calloc(1, sizeof *s);
     REQUIRE(s != NULL);
-    cc_pool *pool = cc_pool_new(8); /* 8 threads at once, whatever the CPU */
+    cy_pool *pool = cy_pool_new(8); /* 8 threads at once, whatever the CPU */
     REQUIRE(pool != NULL);
-    cc_pool_run(pool, NJOBS, job, s);
-    cc_pool_free(pool);
+    cy_pool_run(pool, NJOBS, job, s);
+    cy_pool_free(pool);
     int good = 0, errs = 0;
     for (int j = 0; j < NJOBS; j++) good += s->ok[j], errs += s->err_ok[j];
     printf("       %d / %d jobs matched, %d / %d kept their own errors\n", good, NJOBS, errs, NJOBS);
@@ -120,7 +120,7 @@ static void test_render_on_many_threads(void)
     free(s);
     for (int k = 0; k < NCASES; k++) free_result(&refs[k]);
     df_free(shared);
-    CHECK(ccplot_last_error()[0] == 0);
+    CHECK(cyplot_last_error()[0] == 0);
 }
 
 TEST_MAIN(TEST_CASE(test_render_on_many_threads))

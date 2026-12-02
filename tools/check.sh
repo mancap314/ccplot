@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds and tests ccplot with the gcc and MSVC presets, printing only
+# Builds and tests cyplot with the gcc and MSVC presets, printing only
 # diagnostics and the test summary. This is the "finished" check from
 # CLAUDE.md: a task is done when this passes on both compilers.
 #

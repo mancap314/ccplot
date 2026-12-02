@@ -37,12 +37,12 @@ static int spread(const double *x, int n, double *sd, double *iqr)
     if (!s) return -1;
     memcpy(s, x, (size_t)n * sizeof *s);
     qsort(s, (size_t)n, sizeof *s, cmp_d);
-    *iqr = cc_quantile7(s, n, 0.75) - cc_quantile7(s, n, 0.25);
+    *iqr = cy_quantile7(s, n, 0.75) - cy_quantile7(s, n, 0.25);
     free(s);
     return 0;
 }
 
-double cc_bw_nrd0(const double *x, int n)
+double cy_bw_nrd0(const double *x, int n)
 {
     if (n < 2) return NAN;
     double hi, iqr;
@@ -56,7 +56,7 @@ double cc_bw_nrd0(const double *x, int n)
     return 0.9 * lo * pow((double)n, -0.2);
 }
 
-double cc_bw_nrd(const double *x, int n)
+double cy_bw_nrd(const double *x, int n)
 {
     if (n < 2) return NAN;
     double sd, iqr;
@@ -65,29 +65,29 @@ double cc_bw_nrd(const double *x, int n)
 }
 
 /* The kernels of R's density(), scaled so that their sd is bw. */
-static double kernel_at(cc_kernel k, double u, double bw)
+static double kernel_at(cy_kernel k, double u, double bw)
 {
     double a, ax = fabs(u);
     switch (k) {
-    case CC_KERNEL_RECTANGULAR:
+    case CY_KERNEL_RECTANGULAR:
         a = bw * sqrt(3.0);
         return ax < a ? 0.5 / a : 0;
-    case CC_KERNEL_TRIANGULAR:
+    case CY_KERNEL_TRIANGULAR:
         a = bw * sqrt(6.0);
         return ax < a ? (1 - ax / a) / a : 0;
-    case CC_KERNEL_EPANECHNIKOV:
+    case CY_KERNEL_EPANECHNIKOV:
         a = bw * sqrt(5.0);
         return ax < a ? 3.0 / 4 * (1 - (ax / a) * (ax / a)) / a : 0;
-    case CC_KERNEL_BIWEIGHT:
+    case CY_KERNEL_BIWEIGHT:
         a = bw * sqrt(7.0);
         return ax < a ? 15.0 / 16 * (1 - (ax / a) * (ax / a)) * (1 - (ax / a) * (ax / a)) / a : 0;
-    case CC_KERNEL_COSINE:
+    case CY_KERNEL_COSINE:
         a = bw / sqrt(1.0 / 3 - 2 / (M_PI * M_PI));
         return ax < a ? (1 + cos(M_PI * u / a)) / (2 * a) : 0;
-    case CC_KERNEL_OPTCOSINE:
+    case CY_KERNEL_OPTCOSINE:
         a = bw / sqrt(1 - 8 / (M_PI * M_PI));
         return ax < a ? M_PI / 4 * cos(M_PI * u / (2 * a)) / a : 0;
-    case CC_KERNEL_GAUSSIAN:
+    case CY_KERNEL_GAUSSIAN:
     default: {
         double z = u / bw;
         return 0.398942280401432677939946059934 * exp(-0.5 * z * z) / bw; /* dnorm(u, sd = bw) */
@@ -95,29 +95,29 @@ static double kernel_at(cc_kernel k, double u, double bw)
     }
 }
 
-int cc_kernel_parse(const char *name, cc_kernel *k)
+int cy_kernel_parse(const char *name, cy_kernel *k)
 {
     static const char *names[] = { "gaussian", "rectangular", "triangular", "epanechnikov",
                                    "biweight", "cosine", "optcosine" };
     if (!name) {
-        *k = CC_KERNEL_GAUSSIAN;
+        *k = CY_KERNEL_GAUSSIAN;
         return 0;
     }
     for (int i = 0; i < 7; i++)
         if (strcmp(name, names[i]) == 0) {
-            *k = (cc_kernel)i;
+            *k = (cy_kernel)i;
             return 0;
         }
     /* R's single-letter abbreviations ("g", "e", ...) via match.arg */
     for (int i = 0; i < 7; i++)
         if (name[0] && strncmp(name, names[i], strlen(name)) == 0) {
-            *k = (cc_kernel)i;
+            *k = (cy_kernel)i;
             return 0;
         }
     return -1;
 }
 
-int cc_density(const double *x, const double *w, int nx, double bw, cc_kernel kern, int n_user,
+int cy_density(const double *x, const double *w, int nx, double bw, cy_kernel kern, int n_user,
                double from, double to, double *out_x, double *out_y)
 {
     int n = n_user > 512 ? n_user : 512;
@@ -197,7 +197,7 @@ static void kde_free(kde_result *r)
 
 /* The bandwidth rule or value of a layer (ggplot2's precompute_bw()), on
  * x[0..n-1]. NaN with `err` set if unknown. */
-static double layer_bw(const CcLayerArgs *p, const double *x, int n, const char *fn, char *err, size_t errsz)
+static double layer_bw(const CyLayerArgs *p, const double *x, int n, const char *fn, char *err, size_t errsz)
 {
     if (p->bw == p->bw) return p->bw;
     int nrd = p->bw_rule && strcmp(p->bw_rule, "nrd") == 0;
@@ -205,7 +205,7 @@ static double layer_bw(const CcLayerArgs *p, const double *x, int n, const char 
         snprintf(err, errsz, "%s(): unknown bandwidth rule \"%s\"", fn, p->bw_rule);
         return NAN;
     }
-    return nrd ? cc_bw_nrd(x, n) : cc_bw_nrd0(x, n);
+    return nrd ? cy_bw_nrd(x, n) : cy_bw_nrd0(x, n);
 }
 
 /*
@@ -214,7 +214,7 @@ static double layer_bw(const CcLayerArgs *p, const double *x, int n, const char 
  * rule). Returns 0 with out->n = 0 when fewer than two points remain, or
  * -1 with `err` set.
  */
-static int compute_density(const CcLayerArgs *p, const double *x, const double *w, int nrow, double bw,
+static int compute_density(const CyLayerArgs *p, const double *x, const double *w, int nrow, double bw,
                            double from, double to, const char *fn, kde_result *out, char *err,
                            size_t errsz)
 {
@@ -222,8 +222,8 @@ static int compute_density(const CcLayerArgs *p, const double *x, const double *
     double b0 = p->bounds[0] == p->bounds[0] ? p->bounds[0] : -INFINITY;
     double b1 = p->bounds[1] == p->bounds[1] ? p->bounds[1] : INFINITY;
     int n_out = p->n == p->n ? (int)p->n : 512;
-    cc_kernel kern;
-    if (cc_kernel_parse(p->kernel, &kern)) {
+    cy_kernel kern;
+    if (cy_kernel_parse(p->kernel, &kern)) {
         snprintf(err, errsz, "%s(): unknown kernel \"%s\"", fn, p->kernel);
         return -1;
     }
@@ -278,7 +278,7 @@ static int compute_density(const CcLayerArgs *p, const double *x, const double *
         double r0 = from - (isfinite(b0) ? width : 0), r1 = to + (isfinite(b1) ? width : 0);
         fx = malloc((size_t)n_out * sizeof *fx);
         fy = malloc((size_t)n_out * sizeof *fy);
-        if (!fx || !fy || cc_density(xs, ws, m, bw, kern, n_out, r0, r1, fx, fy)) goto oom;
+        if (!fx || !fy || cy_density(xs, ws, m, bw, kern, n_out, r0, r1, fx, fy)) goto oom;
         double left = fmax(r0, b0), right = fmin(r1, b1);
         for (int i = 0; i < n_out; i++) {
             double v = left + i * ((right - left) / (n_out - 1));
@@ -287,7 +287,7 @@ static int compute_density(const CcLayerArgs *p, const double *x, const double *
             out->y[i] = interp0(fx, fy, n_out, v) + interp0(fx, fy, n_out, b0 + (b0 - v)) +
                         interp0(fx, fy, n_out, b1 + (b1 - v));
         }
-    } else if (cc_density(xs, ws, m, bw, kern, n_out, from, to, out->x, out->y)) {
+    } else if (cy_density(xs, ws, m, bw, kern, n_out, from, to, out->x, out->y)) {
         goto oom;
     }
     out->n = n_out;
@@ -303,14 +303,14 @@ oom:
 
 /* Writes the computed variables of a density into res (n rows from row 0):
  * density, scaled, ndensity, count, wdensity and n. */
-static int density_vars(cc_ldata *res, const kde_result *k)
+static int density_vars(cy_ldata *res, const kde_result *k)
 {
-    double *dens = cc_ldata_add_extra(res, "density");
-    double *scaled = cc_ldata_add_extra(res, "scaled");
-    double *nd = cc_ldata_add_extra(res, "ndensity");
-    double *cnt = cc_ldata_add_extra(res, "count");
-    double *wd = cc_ldata_add_extra(res, "wdensity");
-    double *nn = cc_ldata_add_extra(res, "n");
+    double *dens = cy_ldata_add_extra(res, "density");
+    double *scaled = cy_ldata_add_extra(res, "scaled");
+    double *nd = cy_ldata_add_extra(res, "ndensity");
+    double *cnt = cy_ldata_add_extra(res, "count");
+    double *wd = cy_ldata_add_extra(res, "wdensity");
+    double *nn = cy_ldata_add_extra(res, "n");
     if (!dens || !scaled || !nd || !cnt || !wd || !nn) return -1;
     double maxd = 0;
     for (int i = 0; i < k->n; i++)
@@ -325,11 +325,11 @@ static int density_vars(cc_ldata *res, const kde_result *k)
     return 0;
 }
 
-static int density_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, const cc_stat_ctx *ctx,
+static int density_group(const cy_layer *l, const cy_ldata *g, cy_ldata *res, const cy_stat_ctx *ctx,
                          char *err, size_t errsz)
 {
-    const CcLayerArgs *p = &l->params;
-    const double *x = cc_ldata_num(g, CC_A_X), *w = cc_ldata_num(g, CC_A_WEIGHT);
+    const CyLayerArgs *p = &l->params;
+    const double *x = cy_ldata_num(g, CY_A_X), *w = cy_ldata_num(g, CY_A_WEIGHT);
     /* evaluation range: the x scale, or the data with trim = 1 */
     double from = ctx->x_range[0], to = ctx->x_range[1];
     if (p->trim == 1) {
@@ -341,7 +341,7 @@ static int density_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, co
     if (compute_density(p, x, w, g->n, NAN, from, to, "stat_density", &k, err, errsz)) return -1;
     res->n = k.n;
     if (k.n == 0) return 0;
-    double *rx = cc_ldata_set_num(res, CC_A_X);
+    double *rx = cy_ldata_set_num(res, CY_A_X);
     if (!rx || density_vars(res, &k)) {
         kde_free(&k);
         snprintf(err, errsz, "out of memory in stat_density");
@@ -352,24 +352,24 @@ static int density_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, co
     return 0;
 }
 
-static int density_compute(const cc_layer *l, const cc_ldata *in, cc_ldata *out, const cc_stat_ctx *ctx,
+static int density_compute(const cy_layer *l, const cy_ldata *in, cy_ldata *out, const cy_stat_ctx *ctx,
                            char *err, size_t errsz)
 {
-    if (!cc_ldata_num(in, CC_A_X) || in->aes[CC_A_X].mapped_discrete) {
+    if (!cy_ldata_num(in, CY_A_X) || in->aes[CY_A_X].mapped_discrete) {
         memset(out, 0, sizeof *out);
         snprintf(err, errsz, "stat_density() requires a continuous x aesthetic");
         return -1;
     }
-    if (cc_ldata_has(in, CC_A_Y)) {
+    if (cy_ldata_has(in, CY_A_Y)) {
         memset(out, 0, sizeof *out);
         snprintf(err, errsz, "stat_density() must only have an x or y aesthetic, not both");
         return -1;
     }
-    return cc_stat_by_group(l, in, out, ctx, density_group, err, errsz);
+    return cy_stat_by_group(l, in, out, ctx, density_group, err, errsz);
 }
 
-const cc_stat CC_STAT_DENSITY = { .name = "density", .compute = density_compute, .default_y = "density",
-    .orient = { .ok = 1, .main_orth = CC_OR_NO, .main_cont = 1 } };
+const cy_stat CY_STAT_DENSITY = { .name = "density", .compute = density_compute, .default_y = "density",
+    .orient = { .ok = 1, .main_orth = CY_OR_NO, .main_cont = 1 } };
 
 /* ------------------------------------------------------------------------ */
 /* stat_ydensity (ggplot2's StatYdensity, for geom_violin)                   */
@@ -381,12 +381,12 @@ static int cmp_double_asc(const void *a, const void *b)
     return x < y ? -1 : x > y ? 1 : 0;
 }
 
-static int ydensity_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, const cc_stat_ctx *ctx,
+static int ydensity_group(const cy_layer *l, const cy_ldata *g, cy_ldata *res, const cy_stat_ctx *ctx,
                           char *err, size_t errsz)
 {
-    const CcLayerArgs *p = &l->params;
-    const double *x = cc_ldata_num(g, CC_A_X), *y = cc_ldata_num(g, CC_A_Y);
-    const double *w = cc_ldata_num(g, CC_A_WEIGHT);
+    const CyLayerArgs *p = &l->params;
+    const double *x = cy_ldata_num(g, CY_A_X), *y = cy_ldata_num(g, CY_A_Y);
+    const double *w = cy_ldata_num(g, CY_A_WEIGHT);
     double *ys = malloc((size_t)(g->n > 0 ? g->n : 1) * sizeof *ys);
     if (!ys) goto oom;
     int m = 0;
@@ -414,9 +414,9 @@ static int ydensity_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, c
         return -1;
     res->n = k.n;
     if (k.n == 0) return 0;
-    double *ry = cc_ldata_set_num(res, CC_A_Y), *rx = cc_ldata_set_num(res, CC_A_X);
-    double *wd = cc_ldata_add_extra(res, "width");
-    double *qy = cc_ldata_add_extra(res, "quantile_y");
+    double *ry = cy_ldata_set_num(res, CY_A_Y), *rx = cy_ldata_set_num(res, CY_A_X);
+    double *wd = cy_ldata_add_extra(res, "width");
+    double *qy = cy_ldata_add_extra(res, "quantile_y");
     if (!ry || !rx || !wd || !qy || density_vars(res, &k)) {
         kde_free(&k);
         goto oom;
@@ -453,7 +453,7 @@ static int ydensity_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, c
         }
         free(sv);
     }
-    res->aes[CC_A_X].mapped_discrete = g->aes[CC_A_X].mapped_discrete;
+    res->aes[CY_A_X].mapped_discrete = g->aes[CY_A_X].mapped_discrete;
     for (int i = 0; i < k.n; i++) {
         ry[i] = k.x[i];
         rx[i] = (xlo + xhi) / 2; /* mean(range(x)) */
@@ -466,15 +466,15 @@ oom:
     return -1;
 }
 
-static int ydensity_compute(const cc_layer *l, const cc_ldata *in, cc_ldata *out, const cc_stat_ctx *ctx,
+static int ydensity_compute(const cy_layer *l, const cy_ldata *in, cy_ldata *out, const cy_stat_ctx *ctx,
                             char *err, size_t errsz)
 {
     memset(out, 0, sizeof *out);
-    if (!cc_ldata_num(in, CC_A_Y) || in->aes[CC_A_Y].mapped_discrete) {
+    if (!cy_ldata_num(in, CY_A_Y) || in->aes[CY_A_Y].mapped_discrete) {
         snprintf(err, errsz, "stat_ydensity() requires a continuous y aesthetic");
         return -1;
     }
-    if (!cc_ldata_num(in, CC_A_X)) {
+    if (!cy_ldata_num(in, CY_A_X)) {
         snprintf(err, errsz, "stat_ydensity() requires an x aesthetic");
         return -1;
     }
@@ -484,14 +484,14 @@ static int ydensity_compute(const cc_layer *l, const cc_ldata *in, cc_ldata *out
         snprintf(err, errsz, "stat_ydensity(): scale must be \"area\", \"count\" or \"width\"");
         return -1;
     }
-    if (cc_stat_by_group(l, in, out, ctx, ydensity_group, err, errsz)) return -1;
+    if (cy_stat_by_group(l, in, out, ctx, ydensity_group, err, errsz)) return -1;
     if (out->n == 0) return 0;
     /* violinwidth: how violins are scaled relative to each other */
-    const double *dens = cc_ldata_extra(out, "density"), *sc = cc_ldata_extra(out, "scaled");
-    const double *nn = cc_ldata_extra(out, "n");
-    double *vw = cc_ldata_add_extra(out, "violinwidth");
+    const double *dens = cy_ldata_extra(out, "density"), *sc = cy_ldata_extra(out, "scaled");
+    const double *nn = cy_ldata_extra(out, "n");
+    double *vw = cy_ldata_add_extra(out, "violinwidth");
     if (!vw) {
-        cc_ldata_free(out);
+        cy_ldata_free(out);
         snprintf(err, errsz, "out of memory in stat_ydensity");
         return -1;
     }
@@ -505,5 +505,5 @@ static int ydensity_compute(const cc_layer *l, const cc_ldata *in, cc_ldata *out
     return 0;
 }
 
-const cc_stat CC_STAT_YDENSITY = { .name = "ydensity", .compute = ydensity_compute,
-    .orient = { .ok = 1, .main_orth = CC_OR_YES, .group_equal = 1 } };
+const cy_stat CY_STAT_YDENSITY = { .name = "ydensity", .compute = ydensity_compute,
+    .orient = { .ok = 1, .main_orth = CY_OR_YES, .group_equal = 1 } };

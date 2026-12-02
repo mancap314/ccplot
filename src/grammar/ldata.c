@@ -7,9 +7,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-void cc_ldata_free(cc_ldata *d)
+void cy_ldata_free(cy_ldata *d)
 {
-    for (int a = 0; a < CC_A_COUNT; a++) cc_vec_free(&d->aes[a]);
+    for (int a = 0; a < CY_A_COUNT; a++) cy_vec_free(&d->aes[a]);
     free(d->group);
     for (int k = 0; k < d->nextra; k++) free(d->extra[k].v);
     if (d->outl)
@@ -26,25 +26,25 @@ void cc_ldata_free(cc_ldata *d)
     memset(d, 0, sizeof *d);
 }
 
-double *cc_ldata_set_num(cc_ldata *d, cc_aes_id id)
+double *cy_ldata_set_num(cy_ldata *d, cy_aes_id id)
 {
-    cc_vec_free(&d->aes[id]);
-    if (cc_vec_new_num(&d->aes[id], d->n)) return NULL;
+    cy_vec_free(&d->aes[id]);
+    if (cy_vec_new_num(&d->aes[id], d->n)) return NULL;
     return d->aes[id].num;
 }
 
-double *cc_ldata_extra(const cc_ldata *d, const char *name)
+double *cy_ldata_extra(const cy_ldata *d, const char *name)
 {
     for (int k = 0; k < d->nextra; k++)
         if (strcmp(d->extra[k].name, name) == 0) return d->extra[k].v;
     return NULL;
 }
 
-double *cc_ldata_add_extra(cc_ldata *d, const char *name)
+double *cy_ldata_add_extra(cy_ldata *d, const char *name)
 {
-    double *v = cc_ldata_extra(d, name);
+    double *v = cy_ldata_extra(d, name);
     if (v) return v;
-    if (d->nextra >= CC_LDATA_MAX_EXTRA) return NULL;
+    if (d->nextra >= CY_LDATA_MAX_EXTRA) return NULL;
     v = calloc((size_t)(d->n > 0 ? d->n : 1), sizeof(double));
     if (!v) return NULL;
     snprintf(d->extra[d->nextra].name, sizeof d->extra[0].name, "%s", name);
@@ -52,7 +52,7 @@ double *cc_ldata_add_extra(cc_ldata *d, const char *name)
     return v;
 }
 
-int cc_ldata_add_outliers(cc_ldata *d)
+int cy_ldata_add_outliers(cy_ldata *d)
 {
     if (d->outl) return 0;
     size_t m = (size_t)(d->n > 0 ? d->n : 1);
@@ -69,7 +69,7 @@ int cc_ldata_add_outliers(cc_ldata *d)
 }
 
 /* Copies list `k` of `src` into row `i` of `dst`. */
-static int copy_outliers(cc_ldata *dst, int i, const cc_ldata *src, int k)
+static int copy_outliers(cy_ldata *dst, int i, const cy_ldata *src, int k)
 {
     int n = src->noutl[k];
     dst->noutl[i] = n;
@@ -90,14 +90,14 @@ static double *pick(const double *src, const int *idx, int m)
     return r;
 }
 
-int cc_ldata_subset(cc_ldata *dst, const cc_ldata *src, const int *idx, int m)
+int cy_ldata_subset(cy_ldata *dst, const cy_ldata *src, const int *idx, int m)
 {
     memset(dst, 0, sizeof *dst);
     dst->n = m;
     dst->ngroups = src->ngroups;
     dst->no_group = src->no_group;
-    for (int a = 0; a < CC_A_COUNT; a++)
-        if (src->aes[a].kind != CC_VEC_NONE && cc_vec_subset(&dst->aes[a], &src->aes[a], idx, m))
+    for (int a = 0; a < CY_A_COUNT; a++)
+        if (src->aes[a].kind != CY_VEC_NONE && cy_vec_subset(&dst->aes[a], &src->aes[a], idx, m))
             goto oom;
     if (src->group) {
         dst->group = malloc((size_t)(m > 0 ? m : 1) * sizeof(int));
@@ -110,29 +110,29 @@ int cc_ldata_subset(cc_ldata *dst, const cc_ldata *src, const int *idx, int m)
         dst->nextra = k + 1;
     }
     if (src->outl) {
-        if (cc_ldata_add_outliers(dst)) goto oom;
+        if (cy_ldata_add_outliers(dst)) goto oom;
         for (int i = 0; i < m; i++)
             if (copy_outliers(dst, i, src, idx ? idx[i] : i)) goto oom;
     }
     return 0;
 oom:
-    cc_ldata_free(dst);
+    cy_ldata_free(dst);
     return -1;
 }
 
 /* A vector shaped like `like` (kind, levels) holding n NA values. */
-static int na_vec(cc_vec *dst, const cc_vec *like, int n)
+static int na_vec(cy_vec *dst, const cy_vec *like, int n)
 {
-    if (like->kind == CC_VEC_NUM) {
-        if (cc_vec_new_num(dst, n)) return -1;
+    if (like->kind == CY_VEC_NUM) {
+        if (cy_vec_new_num(dst, n)) return -1;
         for (int i = 0; i < n; i++) dst->num[i] = NAN;
         dst->mapped_discrete = like->mapped_discrete;
         return 0;
     }
-    if (cc_vec_subset(dst, like, NULL, 0)) return -1; /* levels, no rows */
+    if (cy_vec_subset(dst, like, NULL, 0)) return -1; /* levels, no rows */
     int *c = realloc(dst->code, (size_t)(n > 0 ? n : 1) * sizeof(int));
     if (!c) {
-        cc_vec_free(dst);
+        cy_vec_free(dst);
         return -1;
     }
     for (int i = 0; i < n; i++) c[i] = -1;
@@ -142,15 +142,15 @@ static int na_vec(cc_vec *dst, const cc_vec *like, int n)
 }
 
 /* Appends src's vector to dst's (both of the same kind). */
-static int append_vec(cc_vec *dst, const cc_vec *src)
+static int append_vec(cy_vec *dst, const cy_vec *src)
 {
     int n = dst->n + src->n;
-    if (dst->kind == CC_VEC_NUM) {
+    if (dst->kind == CY_VEC_NUM) {
         double *nv = realloc(dst->num, (size_t)(n > 0 ? n : 1) * sizeof(double));
         if (!nv) return -1;
         dst->num = nv;
         memcpy(nv + dst->n, src->num, (size_t)src->n * sizeof(double));
-    } else if (dst->kind == CC_VEC_DISC) {
+    } else if (dst->kind == CY_VEC_DISC) {
         int *nc = realloc(dst->code, (size_t)(n > 0 ? n : 1) * sizeof(int));
         if (!nc) return -1;
         dst->code = nc;
@@ -161,27 +161,27 @@ static int append_vec(cc_vec *dst, const cc_vec *src)
     return 0;
 }
 
-int cc_ldata_append(cc_ldata *dst, const cc_ldata *src)
+int cy_ldata_append(cy_ldata *dst, const cy_ldata *src)
 {
     if (dst->n == 0 && dst->nextra == 0) {
         int any = 0;
-        for (int a = 0; a < CC_A_COUNT; a++) any |= dst->aes[a].kind != CC_VEC_NONE;
+        for (int a = 0; a < CY_A_COUNT; a++) any |= dst->aes[a].kind != CY_VEC_NONE;
         if (!any) { /* empty destination: becomes a copy */
-            cc_ldata_free(dst);
-            return cc_ldata_subset(dst, src, NULL, src->n);
+            cy_ldata_free(dst);
+            return cy_ldata_subset(dst, src, NULL, src->n);
         }
     }
     /* like vctrs::vec_rbind(): a column missing on one side is NA there */
-    for (int a = 0; a < CC_A_COUNT; a++) {
-        cc_vec *dv = &dst->aes[a];
-        const cc_vec *sv = &src->aes[a];
-        if (dv->kind == CC_VEC_NONE && sv->kind == CC_VEC_NONE) continue;
-        if (dv->kind == CC_VEC_NONE && na_vec(dv, sv, dst->n)) return -1;
-        if (sv->kind == CC_VEC_NONE) {
-            cc_vec pad;
+    for (int a = 0; a < CY_A_COUNT; a++) {
+        cy_vec *dv = &dst->aes[a];
+        const cy_vec *sv = &src->aes[a];
+        if (dv->kind == CY_VEC_NONE && sv->kind == CY_VEC_NONE) continue;
+        if (dv->kind == CY_VEC_NONE && na_vec(dv, sv, dst->n)) return -1;
+        if (sv->kind == CY_VEC_NONE) {
+            cy_vec pad;
             if (na_vec(&pad, dv, src->n)) return -1;
             int rc = append_vec(dv, &pad);
-            cc_vec_free(&pad);
+            cy_vec_free(&pad);
             if (rc) return -1;
             continue;
         }
@@ -195,15 +195,15 @@ int cc_ldata_append(cc_ldata *dst, const cc_ldata *src)
         for (int i = 0; i < src->n; i++) ng[dst->n + i] = src->group ? src->group[i] : 0;
     }
     for (int k = 0; k < dst->nextra; k++) /* extras only in dst: NA rows */
-        if (!cc_ldata_extra(src, dst->extra[k].name)) {
+        if (!cy_ldata_extra(src, dst->extra[k].name)) {
             double *nv = realloc(dst->extra[k].v, (size_t)(n > 0 ? n : 1) * sizeof(double));
             if (!nv) return -1;
             dst->extra[k].v = nv;
             for (int i = dst->n; i < n; i++) nv[i] = NAN;
         }
     for (int k = 0; k < src->nextra; k++) {
-        if (!cc_ldata_extra(dst, src->extra[k].name)) { /* only in src: NA above */
-            double *v = cc_ldata_add_extra(dst, src->extra[k].name);
+        if (!cy_ldata_extra(dst, src->extra[k].name)) { /* only in src: NA above */
+            double *v = cy_ldata_add_extra(dst, src->extra[k].name);
             if (!v) return -1;
             for (int i = 0; i < dst->n; i++) v[i] = NAN;
         }
@@ -237,63 +237,63 @@ int cc_ldata_append(cc_ldata *dst, const cc_ldata *src)
     return 0;
 }
 
-int cc_ldata_add_group(cc_ldata *d)
+int cy_ldata_add_group(cy_ldata *d)
 {
-    const cc_vec *cols[CC_A_COUNT];
+    const cy_vec *cols[CY_A_COUNT];
     int nc = 0;
-    if (d->aes[CC_A_GROUP].kind != CC_VEC_NONE) {
-        cols[nc++] = &d->aes[CC_A_GROUP];
+    if (d->aes[CY_A_GROUP].kind != CY_VEC_NONE) {
+        cols[nc++] = &d->aes[CY_A_GROUP];
     } else {
-        for (int a = 0; a < CC_A_COUNT; a++)
-            if (a != CC_A_LABEL && d->aes[a].kind == CC_VEC_DISC) cols[nc++] = &d->aes[a];
+        for (int a = 0; a < CY_A_COUNT; a++)
+            if (a != CY_A_LABEL && d->aes[a].kind == CY_VEC_DISC) cols[nc++] = &d->aes[a];
     }
     free(d->group);
     d->group = malloc((size_t)(d->n > 0 ? d->n : 1) * sizeof(int));
     if (!d->group) return -1;
     d->no_group = nc == 0;
-    d->ngroups = cc_vec_group_ids(cols, nc, d->n, d->group);
+    d->ngroups = cy_vec_group_ids(cols, nc, d->n, d->group);
     return d->ngroups < 0 ? -1 : 0;
 }
 
-int cc_layer_compute_aesthetics(const cc_plot_impl *plot, const cc_layer *layer, cc_ldata *out,
+int cy_layer_compute_aesthetics(const cy_plot_impl *plot, const cy_layer *layer, cy_ldata *out,
                                 char *err, size_t errsz)
 {
     memset(out, 0, sizeof *out);
-    const CcDataFrame *df = layer->data ? layer->data : plot->data;
-    CcAes m = cc_aes_merge(&plot->mapping, &layer->mapping, layer->params.inherit_aes);
-    out->n = df ? cc_df_nrow(df) : 0;
-    for (int a = 0; a < CC_A_COUNT; a++) {
-        const char *expr = cc_aes_get(&m, (cc_aes_id)a);
+    const CyDataFrame *df = layer->data ? layer->data : plot->data;
+    CyAes m = cy_aes_merge(&plot->mapping, &layer->mapping, layer->params.inherit_aes);
+    out->n = df ? cy_df_nrow(df) : 0;
+    for (int a = 0; a < CY_A_COUNT; a++) {
+        const char *expr = cy_aes_get(&m, (cy_aes_id)a);
         if (!expr) continue;
         char e[200];
-        cc_stage st;
-        if (cc_stage_parse(expr, &st, e, sizeof e)) {
-            snprintf(err, errsz, "aes %s = \"%s\": %s", cc_aes_name((cc_aes_id)a), expr, e);
-            cc_ldata_free(out);
+        cy_stage st;
+        if (cy_stage_parse(expr, &st, e, sizeof e)) {
+            snprintf(err, errsz, "aes %s = \"%s\": %s", cy_aes_name((cy_aes_id)a), expr, e);
+            cy_ldata_free(out);
             return -1;
         }
-        if (st.kind != CC_STAGE_START) continue; /* set after the stat / the scales */
-        if (cc_eval_aes(df, expr, &out->aes[a], e, sizeof e)) {
-            snprintf(err, errsz, "aes %s = \"%s\": %s", cc_aes_name((cc_aes_id)a), expr, e);
-            cc_ldata_free(out);
+        if (st.kind != CY_STAGE_START) continue; /* set after the stat / the scales */
+        if (cy_eval_aes(df, expr, &out->aes[a], e, sizeof e)) {
+            snprintf(err, errsz, "aes %s = \"%s\": %s", cy_aes_name((cy_aes_id)a), expr, e);
+            cy_ldata_free(out);
             return -1;
         }
     }
-    if (cc_ldata_add_group(out)) {
+    if (cy_ldata_add_group(out)) {
         snprintf(err, errsz, "out of memory computing groups");
-        cc_ldata_free(out);
+        cy_ldata_free(out);
         return -1;
     }
     return 0;
 }
 
-void cc_ldata_flip(cc_ldata *d)
+void cy_ldata_flip(cy_ldata *d)
 {
-    static const cc_aes_id pairs[][2] = { { CC_A_X, CC_A_Y },       { CC_A_XMIN, CC_A_YMIN },
-                                          { CC_A_XMAX, CC_A_YMAX }, { CC_A_XEND, CC_A_YEND },
-                                          { CC_A_XINTERCEPT, CC_A_YINTERCEPT } };
+    static const cy_aes_id pairs[][2] = { { CY_A_X, CY_A_Y },       { CY_A_XMIN, CY_A_YMIN },
+                                          { CY_A_XMAX, CY_A_YMAX }, { CY_A_XEND, CY_A_YEND },
+                                          { CY_A_XINTERCEPT, CY_A_YINTERCEPT } };
     for (size_t k = 0; k < sizeof pairs / sizeof *pairs; k++) {
-        cc_vec t = d->aes[pairs[k][0]];
+        cy_vec t = d->aes[pairs[k][0]];
         d->aes[pairs[k][0]] = d->aes[pairs[k][1]];
         d->aes[pairs[k][1]] = t;
     }

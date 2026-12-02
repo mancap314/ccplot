@@ -17,9 +17,9 @@ static int grow(void **buf, int *cap, int need, size_t size)
     return 0;
 }
 
-void cc_path_init(CcPath *p) { memset(p, 0, sizeof *p); }
+void cy_path_init(CyPath *p) { memset(p, 0, sizeof *p); }
 
-void cc_path_reset(CcPath *p)
+void cy_path_reset(CyPath *p)
 {
     p->nverbs = 0;
     p->npts = 0;
@@ -27,18 +27,18 @@ void cc_path_reset(CcPath *p)
     p->oom = 0;
 }
 
-void cc_path_free(CcPath *p)
+void cy_path_free(CyPath *p)
 {
     free(p->verbs);
     free(p->pts);
-    cc_path_init(p);
+    cy_path_init(p);
 }
 
-static int push(CcPath *p, cc_verb v, const cc_pt *pts, int n)
+static int push(CyPath *p, cy_verb v, const cy_pt *pts, int n)
 {
     if (p->oom) return -1;
     if (grow((void **)&p->verbs, &p->verbs_cap, p->nverbs + 1, 1) ||
-        grow((void **)&p->pts, &p->pts_cap, p->npts + n, sizeof(cc_pt))) {
+        grow((void **)&p->pts, &p->pts_cap, p->npts + n, sizeof(cy_pt))) {
         p->oom = 1;
         return -1;
     }
@@ -47,73 +47,73 @@ static int push(CcPath *p, cc_verb v, const cc_pt *pts, int n)
     return 0;
 }
 
-void cc_path_move_to(CcPath *p, double x, double y)
+void cy_path_move_to(CyPath *p, double x, double y)
 {
-    cc_pt pt = { x, y };
+    cy_pt pt = { x, y };
     /* Consecutive move_to: replace the previous one. */
-    if (p->nverbs > 0 && p->verbs[p->nverbs - 1] == CC_VERB_MOVE) {
+    if (p->nverbs > 0 && p->verbs[p->nverbs - 1] == CY_VERB_MOVE) {
         p->pts[p->npts - 1] = pt;
-    } else if (push(p, CC_VERB_MOVE, &pt, 1)) {
+    } else if (push(p, CY_VERB_MOVE, &pt, 1)) {
         return;
     }
     p->cur = p->start = pt;
     p->has_cur = 1;
 }
 
-static void ensure_cur(CcPath *p, double x, double y)
+static void ensure_cur(CyPath *p, double x, double y)
 {
-    if (!p->has_cur) cc_path_move_to(p, x, y);
+    if (!p->has_cur) cy_path_move_to(p, x, y);
 }
 
-void cc_path_line_to(CcPath *p, double x, double y)
+void cy_path_line_to(CyPath *p, double x, double y)
 {
     ensure_cur(p, x, y);
-    cc_pt pt = { x, y };
-    if (push(p, CC_VERB_LINE, &pt, 1)) return;
+    cy_pt pt = { x, y };
+    if (push(p, CY_VERB_LINE, &pt, 1)) return;
     p->cur = pt;
 }
 
-void cc_path_cubic_to(CcPath *p, double c1x, double c1y, double c2x, double c2y,
+void cy_path_cubic_to(CyPath *p, double c1x, double c1y, double c2x, double c2y,
                       double x, double y)
 {
     ensure_cur(p, c1x, c1y);
-    cc_pt pts[3] = { { c1x, c1y }, { c2x, c2y }, { x, y } };
-    if (push(p, CC_VERB_CUBIC, pts, 3)) return;
+    cy_pt pts[3] = { { c1x, c1y }, { c2x, c2y }, { x, y } };
+    if (push(p, CY_VERB_CUBIC, pts, 3)) return;
     p->cur = pts[2];
 }
 
-void cc_path_quad_to(CcPath *p, double cx, double cy, double x, double y)
+void cy_path_quad_to(CyPath *p, double cx, double cy, double x, double y)
 {
     ensure_cur(p, cx, cy);
     /* Exact degree elevation: c1 = p0 + 2/3 (c - p0), c2 = p1 + 2/3 (c - p1). */
-    cc_pt p0 = p->cur;
-    cc_path_cubic_to(p, p0.x + 2.0 / 3.0 * (cx - p0.x), p0.y + 2.0 / 3.0 * (cy - p0.y),
+    cy_pt p0 = p->cur;
+    cy_path_cubic_to(p, p0.x + 2.0 / 3.0 * (cx - p0.x), p0.y + 2.0 / 3.0 * (cy - p0.y),
                      x + 2.0 / 3.0 * (cx - x), y + 2.0 / 3.0 * (cy - y), x, y);
 }
 
-void cc_path_close(CcPath *p)
+void cy_path_close(CyPath *p)
 {
     if (!p->has_cur) return;
-    if (p->nverbs > 0 && p->verbs[p->nverbs - 1] == CC_VERB_CLOSE) return;
-    if (push(p, CC_VERB_CLOSE, NULL, 0)) return;
+    if (p->nverbs > 0 && p->verbs[p->nverbs - 1] == CY_VERB_CLOSE) return;
+    if (push(p, CY_VERB_CLOSE, NULL, 0)) return;
     p->cur = p->start;
     /* After close, drawing continues from the sub-path start (a new sub-path
      * begins implicitly on the next line_to, as in PostScript). */
     p->has_cur = 0;
-    cc_path_move_to(p, p->start.x, p->start.y);
+    cy_path_move_to(p, p->start.x, p->start.y);
 }
 
-void cc_path_arc(CcPath *p, double cx, double cy, double r, double a0, double a1)
+void cy_path_arc(CyPath *p, double cx, double cy, double r, double a0, double a1)
 {
     double sweep = a1 - a0;
-    cc_pt s = { cx + r * cos(a0), cy + r * sin(a0) };
-    if (p->has_cur && p->nverbs > 0 && p->verbs[p->nverbs - 1] != CC_VERB_MOVE)
-        cc_path_line_to(p, s.x, s.y);
+    cy_pt s = { cx + r * cos(a0), cy + r * sin(a0) };
+    if (p->has_cur && p->nverbs > 0 && p->verbs[p->nverbs - 1] != CY_VERB_MOVE)
+        cy_path_line_to(p, s.x, s.y);
     else
-        cc_path_move_to(p, s.x, s.y);
+        cy_path_move_to(p, s.x, s.y);
     if (r <= 0 || sweep == 0) return;
 
-    int n = (int)ceil(fabs(sweep) / (CC_PI / 2) - 1e-9);
+    int n = (int)ceil(fabs(sweep) / (CY_PI / 2) - 1e-9);
     if (n < 1) n = 1;
     double step = sweep / n;
     double k = 4.0 / 3.0 * tan(step / 4); /* control-point distance factor */
@@ -121,65 +121,65 @@ void cc_path_arc(CcPath *p, double cx, double cy, double r, double a0, double a1
     for (int i = 0; i < n; i++) {
         double b = (i == n - 1) ? a1 : a + step;
         double ca = cos(a), sa = sin(a), cb = cos(b), sb = sin(b);
-        cc_path_cubic_to(p, cx + r * (ca - k * sa), cy + r * (sa + k * ca),
+        cy_path_cubic_to(p, cx + r * (ca - k * sa), cy + r * (sa + k * ca),
                          cx + r * (cb + k * sb), cy + r * (sb - k * cb),
                          cx + r * cb, cy + r * sb);
         a = b;
     }
 }
 
-void cc_path_rect(CcPath *p, double x, double y, double w, double h)
+void cy_path_rect(CyPath *p, double x, double y, double w, double h)
 {
-    cc_path_move_to(p, x, y);
-    cc_path_line_to(p, x + w, y);
-    cc_path_line_to(p, x + w, y + h);
-    cc_path_line_to(p, x, y + h);
-    cc_path_close(p);
+    cy_path_move_to(p, x, y);
+    cy_path_line_to(p, x + w, y);
+    cy_path_line_to(p, x + w, y + h);
+    cy_path_line_to(p, x, y + h);
+    cy_path_close(p);
 }
 
-void cc_path_circle(CcPath *p, double cx, double cy, double r)
+void cy_path_circle(CyPath *p, double cx, double cy, double r)
 {
     p->has_cur = 0; /* start a fresh sub-path, no connecting line */
-    cc_path_arc(p, cx, cy, r, 0, 2 * CC_PI);
-    cc_path_close(p);
+    cy_path_arc(p, cx, cy, r, 0, 2 * CY_PI);
+    cy_path_close(p);
 }
 
-void cc_path_polygon(CcPath *p, const cc_pt *pts, int n)
+void cy_path_polygon(CyPath *p, const cy_pt *pts, int n)
 {
     if (n <= 0) return;
-    cc_path_move_to(p, pts[0].x, pts[0].y);
-    for (int i = 1; i < n; i++) cc_path_line_to(p, pts[i].x, pts[i].y);
-    cc_path_close(p);
+    cy_path_move_to(p, pts[0].x, pts[0].y);
+    for (int i = 1; i < n; i++) cy_path_line_to(p, pts[i].x, pts[i].y);
+    cy_path_close(p);
 }
 
 /* ------------------------------------------------------------------------ */
 /* Polysets and flattening                                                   */
 /* ------------------------------------------------------------------------ */
 
-void cc_polyset_init(cc_polyset *s) { memset(s, 0, sizeof *s); }
+void cy_polyset_init(cy_polyset *s) { memset(s, 0, sizeof *s); }
 
-void cc_polyset_reset(cc_polyset *s)
+void cy_polyset_reset(cy_polyset *s)
 {
     s->npts = 0;
     s->ncont = 0;
     s->oom = 0;
 }
 
-void cc_polyset_free(cc_polyset *s)
+void cy_polyset_free(cy_polyset *s)
 {
     free(s->pts);
     free(s->starts);
     free(s->closed);
-    cc_polyset_init(s);
+    cy_polyset_init(s);
 }
 
 /* Drops the last contour if it has no points. */
-static void drop_empty_last(cc_polyset *s)
+static void drop_empty_last(cy_polyset *s)
 {
     if (s->ncont > 0 && s->starts[s->ncont - 1] == s->npts) s->ncont--;
 }
 
-void cc_polyset_begin(cc_polyset *s)
+void cy_polyset_begin(cy_polyset *s)
 {
     if (s->oom) return;
     drop_empty_last(s);
@@ -193,19 +193,19 @@ void cc_polyset_begin(cc_polyset *s)
     s->ncont++;
 }
 
-void cc_polyset_add(cc_polyset *s, cc_pt p)
+void cy_polyset_add(cy_polyset *s, cy_pt p)
 {
     if (s->oom) return;
-    if (s->ncont == 0) cc_polyset_begin(s);
+    if (s->ncont == 0) cy_polyset_begin(s);
     if (s->npts > s->starts[s->ncont - 1]) {
-        cc_pt q = s->pts[s->npts - 1];
+        cy_pt q = s->pts[s->npts - 1];
         if (q.x == p.x && q.y == p.y) return;
     }
-    if (grow((void **)&s->pts, &s->pts_cap, s->npts + 1, sizeof(cc_pt))) { s->oom = 1; return; }
+    if (grow((void **)&s->pts, &s->pts_cap, s->npts + 1, sizeof(cy_pt))) { s->oom = 1; return; }
     s->pts[s->npts++] = p;
 }
 
-void cc_polyset_set_closed(cc_polyset *s, int closed)
+void cy_polyset_set_closed(cy_polyset *s, int closed)
 {
     if (s->ncont == 0) return;
     int i = s->ncont - 1;
@@ -219,7 +219,7 @@ void cc_polyset_set_closed(cc_polyset *s, int closed)
     s->closed[i] = (unsigned char)(closed != 0);
 }
 
-static void flatten_cubic(cc_polyset *out, cc_pt p0, cc_pt p1, cc_pt p2, cc_pt p3, double tol)
+static void flatten_cubic(cy_polyset *out, cy_pt p0, cy_pt p1, cy_pt p2, cy_pt p3, double tol)
 {
     /* Wang's formula: n = ceil(sqrt(3*2/8 * L / tol)),
      * L = max |p_i - 2 p_{i+1} + p_{i+2}|. */
@@ -241,48 +241,48 @@ static void flatten_cubic(cc_polyset *out, cc_pt p0, cc_pt p1, cc_pt p2, cc_pt p
     for (int i = 1; i <= n; i++) {
         double t = (double)i / n, u = 1 - t;
         double b0 = u * u * u, b1 = 3 * u * u * t, b2 = 3 * u * t * t, b3 = t * t * t;
-        cc_pt q = { b0 * p0.x + b1 * p1.x + b2 * p2.x + b3 * p3.x,
+        cy_pt q = { b0 * p0.x + b1 * p1.x + b2 * p2.x + b3 * p3.x,
                     b0 * p0.y + b1 * p1.y + b2 * p2.y + b3 * p3.y };
         if (i == n) q = p3; /* exact end point */
-        cc_polyset_add(out, q);
+        cy_polyset_add(out, q);
     }
 }
 
-void cc_path_flatten(const CcPath *p, cc_affine m, double tol, cc_polyset *out)
+void cy_path_flatten(const CyPath *p, cy_affine m, double tol, cy_polyset *out)
 {
-    if (tol <= 0) tol = CC_FLATTEN_TOL;
+    if (tol <= 0) tol = CY_FLATTEN_TOL;
     int k = 0;
     /* A contour starts only when something is drawn after a move, so a bare
      * move (e.g. the implicit one after close) never yields a stray point. */
     int open = 0;
-    cc_pt last = { 0, 0 };
+    cy_pt last = { 0, 0 };
     for (int i = 0; i < p->nverbs; i++) {
-        cc_verb v = (cc_verb)p->verbs[i];
-        if ((v == CC_VERB_LINE || v == CC_VERB_CUBIC) && !open) {
-            cc_polyset_begin(out);
-            cc_polyset_add(out, last);
+        cy_verb v = (cy_verb)p->verbs[i];
+        if ((v == CY_VERB_LINE || v == CY_VERB_CUBIC) && !open) {
+            cy_polyset_begin(out);
+            cy_polyset_add(out, last);
             open = 1;
         }
         switch (v) {
-        case CC_VERB_MOVE:
-            last = cc_affine_apply(m, p->pts[k++]);
+        case CY_VERB_MOVE:
+            last = cy_affine_apply(m, p->pts[k++]);
             open = 0;
             break;
-        case CC_VERB_LINE:
-            last = cc_affine_apply(m, p->pts[k++]);
-            cc_polyset_add(out, last);
+        case CY_VERB_LINE:
+            last = cy_affine_apply(m, p->pts[k++]);
+            cy_polyset_add(out, last);
             break;
-        case CC_VERB_CUBIC: {
-            cc_pt c1 = cc_affine_apply(m, p->pts[k]);
-            cc_pt c2 = cc_affine_apply(m, p->pts[k + 1]);
-            cc_pt e = cc_affine_apply(m, p->pts[k + 2]);
+        case CY_VERB_CUBIC: {
+            cy_pt c1 = cy_affine_apply(m, p->pts[k]);
+            cy_pt c2 = cy_affine_apply(m, p->pts[k + 1]);
+            cy_pt e = cy_affine_apply(m, p->pts[k + 2]);
             k += 3;
             flatten_cubic(out, last, c1, c2, e, tol);
             last = e;
             break;
         }
-        case CC_VERB_CLOSE:
-            if (open) cc_polyset_set_closed(out, 1);
+        case CY_VERB_CLOSE:
+            if (open) cy_polyset_set_closed(out, 1);
             open = 0;
             break;
         }

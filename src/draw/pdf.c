@@ -82,26 +82,26 @@ typedef struct {
     int used;              /* the face appears in the document */
     unsigned char *glyphs; /* used[glyph] */
     unsigned int *unicode; /* code point of each glyph (first seen) */
-    cc_ttf_info info;
+    cy_ttf_info info;
     const unsigned char *data;
     size_t data_len;
 } face_res;
 
 typedef struct {
     bbuf content;
-    const cc_dlist *dl;
-    cc_fontset *fs;
+    const cy_dlist *dl;
+    cy_fontset *fs;
     double scale; /* points per device pixel */
     double page_w, page_h;
     /* graphics state */
-    cc_affine m[CC_CANVAS_MAX_DEPTH];
+    cy_affine m[CY_CANVAS_MAX_DEPTH];
     int depth;
     /* transparency: one ExtGState per distinct alpha (in 1/1000) */
     int alphas[256];
     int nalpha;
     face_res face[NFACES];
     int nimages;
-    const cc_dl_op **images;
+    const cy_dl_op **images;
 } writer;
 
 static int alpha_index(writer *w, float a)
@@ -114,7 +114,7 @@ static int alpha_index(writer *w, float a)
 }
 
 /* fill (`op` "rg") or stroke ("RG") colour, and the alpha state */
-static void set_colour(writer *w, cc_rgba c, const char *op)
+static void set_colour(writer *w, cy_rgba c, const char *op)
 {
     bbuf *b = &w->content;
     num(b, c.r);
@@ -125,56 +125,56 @@ static void set_colour(writer *w, cc_rgba c, const char *op)
     putf(b, "/GA%d gs\n", alpha_index(w, c.a));
 }
 
-static void path_ops(writer *w, const CcPath *p)
+static void path_ops(writer *w, const CyPath *p)
 {
     bbuf *b = &w->content;
-    cc_affine m = w->m[w->depth];
+    cy_affine m = w->m[w->depth];
     int k = 0;
     for (int i = 0; i < p->nverbs; i++) {
         switch (p->verbs[i]) {
-        case CC_VERB_MOVE:
-        case CC_VERB_LINE: {
-            cc_pt q = cc_affine_apply(m, p->pts[k++]);
+        case CY_VERB_MOVE:
+        case CY_VERB_LINE: {
+            cy_pt q = cy_affine_apply(m, p->pts[k++]);
             num(b, q.x);
             num(b, q.y);
-            put(b, p->verbs[i] == CC_VERB_MOVE ? "m\n" : "l\n");
+            put(b, p->verbs[i] == CY_VERB_MOVE ? "m\n" : "l\n");
             break;
         }
-        case CC_VERB_CUBIC:
+        case CY_VERB_CUBIC:
             for (int j = 0; j < 3; j++) {
-                cc_pt q = cc_affine_apply(m, p->pts[k++]);
+                cy_pt q = cy_affine_apply(m, p->pts[k++]);
                 num(b, q.x);
                 num(b, q.y);
             }
             put(b, "c\n");
             break;
-        case CC_VERB_CLOSE: put(b, "h\n"); break;
+        case CY_VERB_CLOSE: put(b, "h\n"); break;
         default: break;
         }
     }
 }
 
-static void write_fill(writer *w, const cc_dlist *pdl, const cc_dl_op *op)
+static void write_fill(writer *w, const cy_dlist *pdl, const cy_dl_op *op)
 {
     if (op->col.a <= 0) return;
-    CcPath p = cc_dl_path(pdl, op);
+    CyPath p = cy_dl_path(pdl, op);
     set_colour(w, op->col, "rg");
     path_ops(w, &p);
-    put(&w->content, op->rule == CC_FILL_EVENODD ? "f*\n" : "f\n");
+    put(&w->content, op->rule == CY_FILL_EVENODD ? "f*\n" : "f\n");
 }
 
-static void write_stroke(writer *w, const cc_dlist *pdl, const cc_dl_op *op)
+static void write_stroke(writer *w, const cy_dlist *pdl, const cy_dl_op *op)
 {
-    const cc_stroke_style *st = op->stroke;
-    double s = cc_affine_scale_factor(w->m[w->depth]);
+    const cy_stroke_style *st = op->stroke;
+    double s = cy_affine_scale_factor(w->m[w->depth]);
     if (op->col.a <= 0 || !(st->width * s > 0)) return;
     bbuf *b = &w->content;
-    CcPath p = cc_dl_path(pdl, op);
+    CyPath p = cy_dl_path(pdl, op);
     set_colour(w, op->col, "RG");
     num(b, st->width * s);
     put(b, "w ");
-    putf(b, "%d J %d j ", st->cap == CC_CAP_ROUND ? 1 : st->cap == CC_CAP_SQUARE ? 2 : 0,
-         st->join == CC_JOIN_ROUND ? 1 : st->join == CC_JOIN_BEVEL ? 2 : 0);
+    putf(b, "%d J %d j ", st->cap == CY_CAP_ROUND ? 1 : st->cap == CY_CAP_SQUARE ? 2 : 0,
+         st->join == CY_JOIN_ROUND ? 1 : st->join == CY_JOIN_BEVEL ? 2 : 0);
     num(b, st->miter_limit > 0 ? st->miter_limit : 10);
     put(b, "M [");
     for (int i = 0; i < st->ndash; i++) num(b, st->dashes[i] * s);
@@ -185,24 +185,24 @@ static void write_stroke(writer *w, const cc_dlist *pdl, const cc_dl_op *op)
     put(b, "S\n");
 }
 
-/* Text, laid out as cc_canvas_text() does, each line one TJ run of glyph
+/* Text, laid out as cy_canvas_text() does, each line one TJ run of glyph
  * indices with kerning adjustments. */
-static void write_text(writer *w, const cc_dl_op *op)
+static void write_text(writer *w, const cy_dl_op *op)
 {
-    const char *s = cc_dl_str(w->dl, op);
+    const char *s = cy_dl_str(w->dl, op);
     if (!*s || op->col.a <= 0 || !(op->size > 0)) return;
     int fi = (int)op->face - 1;
     if (fi < 0 || fi >= NFACES) fi = 0;
     face_res *fr = &w->face[fi];
     if (!fr->glyphs) return;
     bbuf *b = &w->content;
-    cc_text_metrics tm = cc_text_measure(w->fs, op->face, op->size, op->lineheight, s);
+    cy_text_metrics tm = cy_text_measure(w->fs, op->face, op->size, op->lineheight, s);
     double step = op->lineheight * op->size;
-    double box = (tm.nlines - 1) * step + cc_text_m_ascent(w->fs, op->face, op->size);
-    cc_affine m = w->m[w->depth];
-    m = cc_affine_mul(m, cc_affine_translate(op->x, op->y));
-    if (op->angle != 0) m = cc_affine_mul(m, cc_affine_rotate_deg(op->angle));
-    m = cc_affine_mul(m, cc_affine_translate(-op->hjust * tm.width, op->vjust * box));
+    double box = (tm.nlines - 1) * step + cy_text_m_ascent(w->fs, op->face, op->size);
+    cy_affine m = w->m[w->depth];
+    m = cy_affine_mul(m, cy_affine_translate(op->x, op->y));
+    if (op->angle != 0) m = cy_affine_mul(m, cy_affine_rotate_deg(op->angle));
+    m = cy_affine_mul(m, cy_affine_translate(-op->hjust * tm.width, op->vjust * box));
     int upem = fr->info.units_per_em;
     set_colour(w, op->col, "rg");
     put(b, "BT\n");
@@ -211,17 +211,17 @@ static void write_text(writer *w, const cc_dl_op *op)
     put(b, "Tf\n");
     const char *line = s;
     for (int k = 0; k < tm.nlines; k++) {
-        int n = cc_text_glyphs(w->fs, op->face, op->size, line, NULL, 0);
-        cc_glyph_pos *g = malloc((size_t)(n > 0 ? n : 1) * sizeof *g);
+        int n = cy_text_glyphs(w->fs, op->face, op->size, line, NULL, 0);
+        cy_glyph_pos *g = malloc((size_t)(n > 0 ? n : 1) * sizeof *g);
         if (!g) {
             w->content.oom = 1;
             break;
         }
-        cc_text_glyphs(w->fs, op->face, op->size, line, g, n);
-        double lw = cc_text_width(w->fs, op->face, op->size, line);
+        cy_text_glyphs(w->fs, op->face, op->size, line, g, n);
+        double lw = cy_text_width(w->fs, op->face, op->size, line);
         /* the line's baseline origin; glyphs drawn upright (y up) */
-        cc_affine lm = cc_affine_mul(m, cc_affine_translate(op->hjust * (tm.width - lw), -(tm.nlines - 1 - k) * step));
-        lm = cc_affine_mul(lm, cc_affine_scale(1, -1));
+        cy_affine lm = cy_affine_mul(m, cy_affine_translate(op->hjust * (tm.width - lw), -(tm.nlines - 1 - k) * step));
+        lm = cy_affine_mul(lm, cy_affine_scale(1, -1));
         num(b, lm.a);
         num(b, lm.b);
         num(b, lm.c);
@@ -232,8 +232,8 @@ static void write_text(writer *w, const cc_dl_op *op)
         for (int i = 0; i < n; i++) {
             putf(b, "%04X", (unsigned)g[i].glyph & 0xFFFF);
             if (i + 1 < n) {
-                /* the pen after this glyph in PDF, against ccplot's layout */
-                double natural = g[i].x + cc_font_glyph_advance(w->fs, op->face, g[i].glyph) * op->size / upem;
+                /* the pen after this glyph in PDF, against cyplot's layout */
+                double natural = g[i].x + cy_font_glyph_advance(w->fs, op->face, g[i].glyph) * op->size / upem;
                 double adj = (g[i + 1].x - natural) * 1000 / op->size;
                 if (fabs(adj) > 1e-6) {
                     put(b, "> ");
@@ -251,16 +251,16 @@ static void write_text(writer *w, const cc_dl_op *op)
     put(b, "ET\n");
 }
 
-static void write_raster(writer *w, const cc_dl_op *op)
+static void write_raster(writer *w, const cy_dl_op *op)
 {
-    const double *xs = cc_dl_raster_xs(w->dl, op), *ys = cc_dl_raster_ys(w->dl, op);
+    const double *xs = cy_dl_raster_xs(w->dl, op), *ys = cy_dl_raster_ys(w->dl, op);
     double x0 = INFINITY, x1 = -INFINITY, y0 = INFINITY, y1 = -INFINITY;
     for (int c = 0; c < op->nx; c++)
         if (xs[2 * c + 1] > xs[2 * c]) x0 = fmin(x0, xs[2 * c]), x1 = fmax(x1, xs[2 * c + 1]);
     for (int r = 0; r < op->ny; r++)
         if (ys[2 * r + 1] > ys[2 * r]) y0 = fmin(y0, ys[2 * r]), y1 = fmax(y1, ys[2 * r + 1]);
     if (!(x1 > x0) || !(y1 > y0)) return;
-    const cc_dl_op **ni = realloc((void *)w->images, (size_t)(w->nimages + 1) * sizeof *ni);
+    const cy_dl_op **ni = realloc((void *)w->images, (size_t)(w->nimages + 1) * sizeof *ni);
     if (!ni) {
         w->content.oom = 1;
         return;
@@ -268,7 +268,7 @@ static void write_raster(writer *w, const cc_dl_op *op)
     w->images = ni;
     w->images[w->nimages++] = op;
     /* the unit square onto the cells, the image's first row on top */
-    cc_affine m = cc_affine_mul(w->m[w->depth], (cc_affine){ x1 - x0, 0, 0, -(y1 - y0), x0, y1 });
+    cy_affine m = cy_affine_mul(w->m[w->depth], (cy_affine){ x1 - x0, 0, 0, -(y1 - y0), x0, y1 });
     bbuf *b = &w->content;
     put(b, "q ");
     num(b, m.a);
@@ -318,7 +318,7 @@ static void stream_obj(doc *d, int id, const unsigned char *data, size_t n, cons
     begin_obj(d, id);
     unsigned char *z = NULL;
     int zlen = 0;
-    if (compress && n > 0) z = cc_zlib_compress(data, (int)n, &zlen);
+    if (compress && n > 0) z = cy_zlib_compress(data, (int)n, &zlen);
     if (compress && n > 0 && !z) {
         d->out.oom = 1;
         return;
@@ -339,7 +339,7 @@ static int write_font(doc *d, writer *w, int i)
 {
     face_res *fr = &w->face[i];
     size_t sublen = 0;
-    unsigned char *sub = cc_ttf_subset(fr->data, fr->data_len, fr->glyphs, &sublen);
+    unsigned char *sub = cy_ttf_subset(fr->data, fr->data_len, fr->glyphs, &sublen);
     if (!sub) {
         d->out.oom = 1;
         return 0;
@@ -380,7 +380,7 @@ static int write_font(doc *d, writer *w, int i)
     for (int g = 0; g < ng; g++) {
         if (!fr->glyphs[g]) continue;
         putf(b, "%d [", g);
-        num(b, cc_font_glyph_advance(w->fs, (cc_font_face)(i + 1), g) * k);
+        num(b, cy_font_glyph_advance(w->fs, (cy_font_face)(i + 1), g) * k);
         put(b, "] ");
     }
     put(b, "] >>\nendobj\n");
@@ -433,7 +433,7 @@ static int write_font(doc *d, writer *w, int i)
 }
 
 /* Image XObject (RGB) and its soft mask (alpha); returns the image object. */
-static int write_image(doc *d, writer *w, const cc_dl_op *op)
+static int write_image(doc *d, writer *w, const cy_dl_op *op)
 {
     int nx = op->nx, ny = op->ny;
     unsigned char *rgb = malloc((size_t)nx * ny * 3), *alpha = malloc((size_t)nx * ny);
@@ -446,7 +446,7 @@ static int write_image(doc *d, writer *w, const cc_dl_op *op)
     int opaque = 1;
     for (int r = 0; r < ny; r++)
         for (int c = 0; c < nx; c++) {
-            cc_rgba col = cc_dl_raster_cell(w->dl, op, r, c);
+            cy_rgba col = cy_dl_raster_cell(w->dl, op, r, c);
             size_t i = (size_t)r * nx + c;
             float v[4] = { col.r, col.g, col.b, col.a };
             for (int q = 0; q < 4; q++) {
@@ -479,25 +479,25 @@ static int write_image(doc *d, writer *w, const cc_dl_op *op)
 static int collect_glyphs(writer *w)
 {
     for (int i = 0; i < w->dl->nops; i++) {
-        const cc_dl_op *op = cc_dl_at(w->dl, i);
-        if (op->kind != CC_DL_TEXT) continue;
+        const cy_dl_op *op = cy_dl_at(w->dl, i);
+        if (op->kind != CY_DL_TEXT) continue;
         int fi = (int)op->face - 1;
         if (fi < 0 || fi >= NFACES) fi = 0;
         face_res *fr = &w->face[fi];
         if (!fr->glyphs) {
-            fr->data = cc_font_data((cc_font_face)(fi + 1), &fr->data_len);
-            if (cc_ttf_info_read(fr->data, fr->data_len, &fr->info)) return -1;
+            fr->data = cy_font_data((cy_font_face)(fi + 1), &fr->data_len);
+            if (cy_ttf_info_read(fr->data, fr->data_len, &fr->info)) return -1;
             fr->glyphs = calloc((size_t)fr->info.num_glyphs, 1);
             fr->unicode = calloc((size_t)fr->info.num_glyphs, sizeof *fr->unicode);
             if (!fr->glyphs || !fr->unicode) return -1;
         }
         fr->used = 1;
-        const char *line = cc_dl_str(w->dl, op);
+        const char *line = cy_dl_str(w->dl, op);
         for (;;) {
-            int n = cc_text_glyphs(w->fs, op->face, op->size, line, NULL, 0);
-            cc_glyph_pos *g = malloc((size_t)(n > 0 ? n : 1) * sizeof *g);
+            int n = cy_text_glyphs(w->fs, op->face, op->size, line, NULL, 0);
+            cy_glyph_pos *g = malloc((size_t)(n > 0 ? n : 1) * sizeof *g);
             if (!g) return -1;
-            cc_text_glyphs(w->fs, op->face, op->size, line, g, n);
+            cy_text_glyphs(w->fs, op->face, op->size, line, g, n);
             for (int k = 0; k < n; k++) {
                 if (g[k].glyph < 0 || g[k].glyph >= fr->info.num_glyphs) continue;
                 fr->glyphs[g[k].glyph] = 1;
@@ -512,7 +512,7 @@ static int collect_glyphs(writer *w)
     return 0;
 }
 
-unsigned char *cc_pdf_write(const cc_dlist *dl, cc_fontset *fs, const cc_pdf_opts *o, size_t *len)
+unsigned char *cy_pdf_write(const cy_dlist *dl, cy_fontset *fs, const cy_pdf_opts *o, size_t *len)
 {
     writer *w = calloc(1, sizeof *w);
     if (!w) return NULL;
@@ -521,7 +521,7 @@ unsigned char *cc_pdf_write(const cc_dlist *dl, cc_fontset *fs, const cc_pdf_opt
     w->page_w = o && o->width_pt > 0 ? o->width_pt : dl->width * 72.0 / 96;
     w->page_h = o && o->height_pt > 0 ? o->height_pt : dl->height * 72.0 / 96;
     w->scale = w->page_w / dl->width;
-    w->m[0] = cc_affine_identity();
+    w->m[0] = cy_affine_identity();
     doc d;
     memset(&d, 0, sizeof d);
     unsigned char *result = NULL;
@@ -535,35 +535,35 @@ unsigned char *cc_pdf_write(const cc_dlist *dl, cc_fontset *fs, const cc_pdf_opt
     put(b, "0 ");
     num(b, w->page_h);
     put(b, "cm\n");
-    cc_dlist pts; /* scratch: a point's symbol as paths */
-    cc_dlist_init(&pts, dl->width, dl->height);
+    cy_dlist pts; /* scratch: a point's symbol as paths */
+    cy_dlist_init(&pts, dl->width, dl->height);
     for (int i = 0; i < dl->nops; i++) {
-        const cc_dl_op *op = cc_dl_at(dl, i);
+        const cy_dl_op *op = cy_dl_at(dl, i);
         switch (op->kind) {
-        case CC_DL_CLEAR:
+        case CY_DL_CLEAR:
             set_colour(w, op->col, "rg");
             putf(b, "0 0 %d %d re f\n", dl->width, dl->height);
             break;
-        case CC_DL_SAVE:
-            if (w->depth + 1 < CC_CANVAS_MAX_DEPTH) {
+        case CY_DL_SAVE:
+            if (w->depth + 1 < CY_CANVAS_MAX_DEPTH) {
                 w->m[w->depth + 1] = w->m[w->depth];
                 w->depth++;
                 put(b, "q\n");
             }
             break;
-        case CC_DL_RESTORE:
+        case CY_DL_RESTORE:
             if (w->depth > 0) {
                 w->depth--;
                 put(b, "Q\n");
             }
             break;
-        case CC_DL_TRANSFORM: w->m[w->depth] = cc_affine_mul(w->m[w->depth], op->m); break;
-        case CC_DL_CLIP: {
+        case CY_DL_TRANSFORM: w->m[w->depth] = cy_affine_mul(w->m[w->depth], op->m); break;
+        case CY_DL_CLIP: {
             /* as the raster canvas: the device bounding box of the rectangle */
-            cc_pt c[4] = { { op->r[0], op->r[1] }, { op->r[2], op->r[1] }, { op->r[2], op->r[3] }, { op->r[0], op->r[3] } };
+            cy_pt c[4] = { { op->r[0], op->r[1] }, { op->r[2], op->r[1] }, { op->r[2], op->r[3] }, { op->r[0], op->r[3] } };
             double x0 = INFINITY, y0 = INFINITY, x1 = -INFINITY, y1 = -INFINITY;
             for (int k = 0; k < 4; k++) {
-                cc_pt p = cc_affine_apply(w->m[w->depth], c[k]);
+                cy_pt p = cy_affine_apply(w->m[w->depth], c[k]);
                 x0 = fmin(x0, p.x), y0 = fmin(y0, p.y), x1 = fmax(x1, p.x), y1 = fmax(y1, p.y);
             }
             num(b, x0);
@@ -573,23 +573,23 @@ unsigned char *cc_pdf_write(const cc_dlist *dl, cc_fontset *fs, const cc_pdf_opt
             put(b, "re W n\n");
             break;
         }
-        case CC_DL_FILL: write_fill(w, dl, op); break;
-        case CC_DL_STROKE: write_stroke(w, dl, op); break;
-        case CC_DL_TEXT: write_text(w, op); break;
-        case CC_DL_RASTER: write_raster(w, op); break;
-        case CC_DL_POINT: { /* the symbol's paths, drawn in the current state */
-            cc_dlist_reset(&pts); /* one scratch list for every point */
-            cc_dl_point_expand(op, &pts);
+        case CY_DL_FILL: write_fill(w, dl, op); break;
+        case CY_DL_STROKE: write_stroke(w, dl, op); break;
+        case CY_DL_TEXT: write_text(w, op); break;
+        case CY_DL_RASTER: write_raster(w, op); break;
+        case CY_DL_POINT: { /* the symbol's paths, drawn in the current state */
+            cy_dlist_reset(&pts); /* one scratch list for every point */
+            cy_dl_point_expand(op, &pts);
             for (int k = 0; k < pts.nops; k++) {
-                const cc_dl_op *q = cc_dl_at(&pts, k);
-                if (q->kind == CC_DL_FILL) write_fill(w, &pts, q);
-                else if (q->kind == CC_DL_STROKE) write_stroke(w, &pts, q);
+                const cy_dl_op *q = cy_dl_at(&pts, k);
+                if (q->kind == CY_DL_FILL) write_fill(w, &pts, q);
+                else if (q->kind == CY_DL_STROKE) write_stroke(w, &pts, q);
             }
             break;
         }
         }
     }
-    cc_dlist_free(&pts);
+    cy_dlist_free(&pts);
     while (w->depth > 0) { /* unbalanced lists still give a valid stream */
         put(b, "Q\n");
         w->depth--;
@@ -631,7 +631,7 @@ unsigned char *cc_pdf_write(const cc_dlist *dl, cc_fontset *fs, const cc_pdf_opt
     put(&d.out, " >> >> >>\nendobj\n");
     free(img_obj);
     begin_obj(&d, 5);
-    put(&d.out, "<< /Producer (ccplot) /Creator (ccplot) >>\nendobj\n");
+    put(&d.out, "<< /Producer (cyplot) /Creator (cyplot) >>\nendobj\n");
 
     size_t xref = d.out.len;
     putf(&d.out, "xref\n0 %d\n0000000000 65535 f \n", d.nobj + 1);

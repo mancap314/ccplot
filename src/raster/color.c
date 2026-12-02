@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define CC_HCL_PI 3.14159265358979323846
+#define CY_HCL_PI 3.14159265358979323846
 
 static int hexdigit(char c)
 {
@@ -16,7 +16,7 @@ static int hexdigit(char c)
     return -1;
 }
 
-static int parse_hex(const char *s, cc_rgba *out)
+static int parse_hex(const char *s, cy_rgba *out)
 {
     size_t n = strlen(s);
     int d[8];
@@ -41,18 +41,18 @@ static int parse_hex(const char *s, cc_rgba *out)
     default:
         return -1;
     }
-    *out = cc_rgba8(r, g, b, a);
+    *out = cy_rgba8(r, g, b, a);
     return 0;
 }
 
 static int cmp_name(const void *key, const void *elem)
 {
-    return strcmp((const char *)key, ((const cc_named_color *)elem)->name);
+    return strcmp((const char *)key, ((const cy_named_color *)elem)->name);
 }
 
-int cc_color_parse(const char *spec, cc_rgba *out)
+int cy_color_parse(const char *spec, cy_rgba *out)
 {
-    cc_rgba black = { 0, 0, 0, 1 };
+    cy_rgba black = { 0, 0, 0, 1 };
     *out = black;
     if (!spec || !spec[0]) return -1;
     if (spec[0] == '#') {
@@ -61,7 +61,7 @@ int cc_color_parse(const char *spec, cc_rgba *out)
         return -1;
     }
     if (strcmp(spec, "NA") == 0) {
-        cc_rgba t = { 1, 1, 1, 0 };
+        cy_rgba t = { 1, 1, 1, 0 };
         *out = t;
         return 0;
     }
@@ -77,14 +77,14 @@ int cc_color_parse(const char *spec, cc_rgba *out)
     }
     key[k] = '\0';
     if (strcmp(key, "transparent") == 0) {
-        cc_rgba t = { 1, 1, 1, 0 };
+        cy_rgba t = { 1, 1, 1, 0 };
         *out = t;
         return 0;
     }
-    const cc_named_color *c =
-        bsearch(key, cc_color_names, CC_NUM_COLOR_NAMES, sizeof cc_color_names[0], cmp_name);
+    const cy_named_color *c =
+        bsearch(key, cy_color_names, CY_NUM_COLOR_NAMES, sizeof cy_color_names[0], cmp_name);
     if (!c) return -1;
-    *out = cc_rgba8(c->r, c->g, c->b, 255);
+    *out = cy_rgba8(c->r, c->g, c->b, 255);
     return 0;
 }
 
@@ -114,11 +114,11 @@ static int channel8(double x)
     return v < 0 ? 0 : v > 255 ? 255 : v;
 }
 
-cc_rgba cc_hcl(double h, double c, double l, double alpha)
+cy_rgba cy_hcl(double h, double c, double l, double alpha)
 {
     double lin[3] = { 0, 0, 0 };
     if (l > 0) {
-        double hr = h * (CC_HCL_PI / 180.0);
+        double hr = h * (CY_HCL_PI / 180.0);
         double U = c * cos(hr), V = c * sin(hr);
         /* L* -> relative luminance Y (Y_white = 1) */
         double Y = l > 7.999592 ? pow((l + 16.0) / 116.0, 3.0) : l / 903.3;
@@ -131,7 +131,7 @@ cc_rgba cc_hcl(double h, double c, double l, double alpha)
     }
     if (alpha < 0) alpha = 0;
     if (alpha > 1) alpha = 1;
-    return cc_rgba8(channel8(srgb_encode(lin[0])), channel8(srgb_encode(lin[1])),
+    return cy_rgba8(channel8(srgb_encode(lin[0])), channel8(srgb_encode(lin[1])),
                     channel8(srgb_encode(lin[2])), (int)(255.0 * alpha + 0.5));
 }
 
@@ -143,7 +143,7 @@ static unsigned char to8(float v)
     return (unsigned char)(v * 255.0f + 0.5f);
 }
 
-void cc_color_to_hex(cc_rgba c, char buf[10])
+void cy_color_to_hex(cy_rgba c, char buf[10])
 {
     unsigned char a = to8(c.a);
     if (a == 255)

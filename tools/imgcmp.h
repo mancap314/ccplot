@@ -2,8 +2,8 @@
  * Image comparison shared by the imgdiff tool and golden-image tests.
  * SPDX-License-Identifier: MIT
  */
-#ifndef CCPLOT_IMGCMP_H
-#define CCPLOT_IMGCMP_H
+#ifndef CYPLOT_IMGCMP_H
+#define CYPLOT_IMGCMP_H
 
 #include <stdint.h>
 
@@ -36,4 +36,4 @@ int imgcmp_save_png(const char *path, const imgcmp_image *img);
 
 void imgcmp_free(imgcmp_image *img);
 
-#endif /* CCPLOT_IMGCMP_H */
+#endif /* CYPLOT_IMGCMP_H */

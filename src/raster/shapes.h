@@ -2,8 +2,8 @@
  * Plotting symbols: R's pch 0..25.
  * SPDX-License-Identifier: MIT
  */
-#ifndef CC_RASTER_SHAPES_H
-#define CC_RASTER_SHAPES_H
+#ifndef CY_RASTER_SHAPES_H
+#define CY_RASTER_SHAPES_H
 
 #include "raster/canvas.h"
 
@@ -21,24 +21,24 @@
  * and 20 are filled with a border, and 21..25 have a border and a separate
  * fill. Returns -1 for an unsupported pch (nothing is drawn).
  */
-int cc_canvas_point(CcCanvas *cv, int pch, double x, double y, double size, double lwd,
-                    cc_rgba col, cc_rgba fill);
+int cy_canvas_point(CyCanvas *cv, int pch, double x, double y, double size, double lwd,
+                    cy_rgba col, cy_rgba fill);
 
 /*
  * Raster canvases draw symbols from sprites: the coverage of the symbol's
  * fill, border and lines, rasterised once per (pch, size, lwd) at each
- * sub-pixel offset that is a multiple of 1 / CC_SPRITE_STEPS pixel, built
+ * sub-pixel offset that is a multiple of 1 / CY_SPRITE_STEPS pixel, built
  * on first use. A symbol is composited from the four offsets around its
  * centre, blended bilinearly: on those offsets it equals the symbol drawn
  * from its paths, between them it differs by less than two levels in 255.
  * Symbols that the clip would cut, larger ones, or ones drawn under a
  * transform other than a translation are drawn from their paths, as are all
- * symbols when CcCanvas.exact_points is set. Recording canvases store the
+ * symbols when CyCanvas.exact_points is set. Recording canvases store the
  * symbol as one operation.
  */
-#define CC_SPRITE_STEPS 64
+#define CY_SPRITE_STEPS 64
 
-void cc_sprites_free(struct cc_sprites *s);
-void cc_sprites_set_simd(struct cc_sprites *s, int level);
+void cy_sprites_free(struct cy_sprites *s);
+void cy_sprites_set_simd(struct cy_sprites *s, int level);
 
-#endif /* CC_RASTER_SHAPES_H */
+#endif /* CY_RASTER_SHAPES_H */

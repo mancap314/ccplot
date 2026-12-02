@@ -6,7 +6,7 @@ https://github.com/liberationfonts/liberation-fonts, release `2.1.5`
 
 License: SIL Open Font License 1.1, see [LICENSE](LICENSE). Authors are listed in
 [AUTHORS](AUTHORS). "Liberation" is a Reserved Font Name. The fonts are
-redistributed unmodified, embedded into libccplot as byte arrays generated at
+redistributed unmodified, embedded into libcyplot as byte arrays generated at
 build time by `tools/bin2c.c`.
 
 Liberation Sans is metric-compatible with Arial and Helvetica, so text widths

@@ -148,7 +148,7 @@ static double spline_at(const double *y, const double *m, int k, double s)
     return u * y[i] + t * y[i + 1] + ((u * u * u - u) * m[i] + (t * t * t - t) * m[i + 1]) / 6;
 }
 
-int cc_viridis_option(const char *name)
+int cy_viridis_option(const char *name)
 {
     static const char *const names[8] = { "magma", "inferno", "plasma", "viridis",
                                           "cividis", "rocket", "mako", "turbo" };
@@ -162,7 +162,7 @@ int cc_viridis_option(const char *name)
     return -1;
 }
 
-int cc_viridis_colours(int option, int n, double begin, double end, int direction, cc_rgba *out)
+int cy_viridis_colours(int option, int n, double begin, double end, int direction, cy_rgba *out)
 {
     if (option < 0 || option > 7 || n <= 0) return 0;
     if (direction == -1) {
@@ -192,7 +192,7 @@ int cc_viridis_colours(int option, int n, double begin, double end, int directio
             x = floor(x * 1e5 + 0.5) / 1e5; /* R's colour conversion yields 5 decimals */
             v[c] = (int)floor(255 * x + 0.5);
         }
-        out[i] = cc_rgba8(v[0], v[1], v[2], 255);
+        out[i] = cy_rgba8(v[0], v[1], v[2], 255);
     }
     return n;
 }

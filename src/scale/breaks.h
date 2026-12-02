@@ -2,8 +2,8 @@
  * Axis breaks: extended Wilkinson algorithm and regular minor breaks.
  * SPDX-License-Identifier: MIT
  */
-#ifndef CC_SCALE_BREAKS_H
-#define CC_SCALE_BREAKS_H
+#ifndef CY_SCALE_BREAKS_H
+#define CY_SCALE_BREAKS_H
 
 /*
  * Extended Wilkinson labelling (Talbot, Lin & Hanrahan, "An Extension of
@@ -13,7 +13,7 @@
  * not required. Writes up to `max` breaks covering roughly [dmin, dmax] and
  * returns the count (0 for non-finite input; 1 for a zero range).
  */
-int cc_extended_breaks(double dmin, double dmax, int m, double *out, int max);
+int cy_extended_breaks(double dmin, double dmax, int m, double *out, int max);
 
 /*
  * ggplot2's default minor breaks (scales::regular_minor_breaks with n = 2):
@@ -21,6 +21,6 @@ int cc_extended_breaks(double dmin, double dmax, int m, double *out, int max);
  * towards the limits, kept inside [lo, hi]. Major positions are excluded.
  * Returns the count.
  */
-int cc_minor_breaks(const double *major, int nmajor, double lo, double hi, double *out, int max);
+int cy_minor_breaks(const double *major, int nmajor, double lo, double hi, double *out, int max);
 
-#endif /* CC_SCALE_BREAKS_H */
+#endif /* CY_SCALE_BREAKS_H */

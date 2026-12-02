@@ -73,11 +73,11 @@ def main(src):
                 epoch = datetime.date(1970, 1, 1)
                 body = ", ".join("NAN" if v == "NA" else str((datetime.date.fromisoformat(v) - epoch).days) for v in vals)
                 out.append(f"static const double {sym}[{nrow}] = {{ {body} }};")
-                cols.append(f'{{ {c_str(cname)}, CC_DS_DATE, {sym}, NULL, NULL, 0 }}')
+                cols.append(f'{{ {c_str(cname)}, CY_DS_DATE, {sym}, NULL, NULL, 0 }}')
             elif kind == "num":
                 body = ", ".join("NAN" if v == "NA" else v for v in vals)
                 out.append(f"static const double {sym}[{nrow}] = {{ {body} }};")
-                cols.append(f'{{ {c_str(cname)}, CC_DS_NUM, {sym}, NULL, NULL, 0 }}')
+                cols.append(f'{{ {c_str(cname)}, CY_DS_NUM, {sym}, NULL, NULL, 0 }}')
             else:
                 body = ", ".join("NULL" if v == "NA" else c_str(v) for v in vals)
                 out.append(f"static const char *const {sym}[{nrow}] = {{ {body} }};")
@@ -87,10 +87,10 @@ def main(src):
                     lsym = f"{sym}_levels"
                     out.append(f"static const char *const {lsym}[{len(levels)}] = "
                                f"{{ {', '.join(c_str(l) for l in levels)} }};")
-                    cols.append(f'{{ {c_str(cname)}, CC_DS_FACTOR, NULL, {sym}, {lsym}, {len(levels)} }}')
+                    cols.append(f'{{ {c_str(cname)}, CY_DS_FACTOR, NULL, {sym}, {lsym}, {len(levels)} }}')
                 else:
-                    cols.append(f'{{ {c_str(cname)}, CC_DS_STR, NULL, {sym}, NULL, 0 }}')
-        out.append(f"static const cc_ds_col {name}_cols[{ncol}] = {{")
+                    cols.append(f'{{ {c_str(cname)}, CY_DS_STR, NULL, {sym}, NULL, 0 }}')
+        out.append(f"static const cy_ds_col {name}_cols[{ncol}] = {{")
         out += [f"    {c}," for c in cols]
         out.append("};")
         rn = "NULL"
@@ -100,10 +100,10 @@ def main(src):
             rn = f"{name}_rownames"
         defs.append(f'    {{ {c_str(name)}, {nrow}, {ncol}, {name}_cols, {rn} }},')
         out.append("")
-    out.append(f"const cc_ds_def cc_ds_defs[{len(defs)}] = {{")
+    out.append(f"const cy_ds_def cy_ds_defs[{len(defs)}] = {{")
     out += defs
     out.append("};")
-    out.append(f"const int cc_ds_count = {len(defs)};")
+    out.append(f"const int cy_ds_count = {len(defs)};")
     path = os.path.join(os.path.dirname(__file__), "..", "src", "data", "datasets_data.c")
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(out) + "\n")

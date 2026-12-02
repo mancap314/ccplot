@@ -7,9 +7,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-static int identity_compute(cc_ldata *d, const cc_pos_params *pp, char *err, size_t errsz) { return 0; }
+static int identity_compute(cy_ldata *d, const cy_pos_params *pp, char *err, size_t errsz) { return 0; }
 
-const cc_position CC_POS_IDENTITY = { "identity", NULL, identity_compute };
+const cy_position CY_POS_IDENTITY = { "identity", NULL, identity_compute };
 
 /* ------------------------------------------------------------------------ */
 /* position_stack (ggplot2's PositionStack, collide() and pos_stack())       */
@@ -77,10 +77,10 @@ static void stack_rows(const int *rows, int m, const double *xmin, const int *gr
     free(r);
 }
 
-static int stack_compute(cc_ldata *d, const cc_pos_params *pp, char *err, size_t errsz)
+static int stack_compute(cy_ldata *d, const cy_pos_params *pp, char *err, size_t errsz)
 {
-    const double *y0 = cc_ldata_num(d, CC_A_Y);
-    const double *ymax0 = cc_ldata_num(d, CC_A_YMAX);
+    const double *y0 = cy_ldata_num(d, CY_A_Y);
+    const double *ymax0 = cy_ldata_num(d, CY_A_YMAX);
     if (!y0 && !ymax0) return 0; /* nothing to stack (ggplot warns) */
     int n = d->n;
     double *h = malloc((size_t)(n > 0 ? n : 1) * sizeof *h);
@@ -90,9 +90,9 @@ static int stack_compute(cc_ldata *d, const cc_pos_params *pp, char *err, size_t
     if (!h || !xm || !pos || !neg) goto oom;
 
     /* stacking variable: ymax (0 replaced by ymin) when present, else y */
-    const double *ymin0 = cc_ldata_num(d, CC_A_YMIN);
-    const double *x = cc_ldata_num(d, CC_A_X);
-    const double *xmin = cc_ldata_num(d, CC_A_XMIN);
+    const double *ymin0 = cy_ldata_num(d, CY_A_YMIN);
+    const double *x = cy_ldata_num(d, CY_A_X);
+    const double *xmin = cy_ldata_num(d, CY_A_XMIN);
     int np = 0, nn = 0;
     for (int i = 0; i < n; i++) {
         double v = ymax0 ? (ymax0[i] == 0 && ymin0 ? ymin0[i] : ymax0[i]) : y0[i];
@@ -102,9 +102,9 @@ static int stack_compute(cc_ldata *d, const cc_pos_params *pp, char *err, size_t
         if (v == v && v < 0) neg[nn++] = i;
         else pos[np++] = i;
     }
-    double *ymin = cc_ldata_set_num(d, CC_A_YMIN);
-    double *ymax = cc_ldata_set_num(d, CC_A_YMAX);
-    double *y = y0 ? (double *)y0 : cc_ldata_set_num(d, CC_A_Y);
+    double *ymin = cy_ldata_set_num(d, CY_A_YMIN);
+    double *ymax = cy_ldata_set_num(d, CY_A_YMAX);
+    double *y = y0 ? (double *)y0 : cy_ldata_set_num(d, CY_A_Y);
     if (!ymin || !ymax || !y) goto oom;
     double vjust = pp->vjust == pp->vjust ? pp->vjust : 1;
     int fill = pp->fill;
@@ -124,10 +124,10 @@ oom:
     return -1;
 }
 
-static void fill_setup(cc_ldata *const *panels, int np, cc_pos_params *pp) { pp->fill = 1; }
+static void fill_setup(cy_ldata *const *panels, int np, cy_pos_params *pp) { pp->fill = 1; }
 
-const cc_position CC_POS_STACK = { "stack", NULL, stack_compute };
-const cc_position CC_POS_FILL = { "fill", fill_setup, stack_compute };
+const cy_position CY_POS_STACK = { "stack", NULL, stack_compute };
+const cy_position CY_POS_FILL = { "fill", fill_setup, stack_compute };
 
 /* ------------------------------------------------------------------------ */
 /* position_nudge and position_jitter                                        */
@@ -135,24 +135,24 @@ const cc_position CC_POS_FILL = { "fill", fill_setup, stack_compute };
 
 /* Adds dx to every x-like and dy to every y-like numeric aesthetic of row i
  * (ggplot2's transform_position()). */
-static void shift_row(cc_ldata *d, int i, double dx, double dy)
+static void shift_row(cy_ldata *d, int i, double dx, double dy)
 {
-    for (int a = 0; a < CC_A_COUNT; a++) {
-        double *v = cc_ldata_num(d, (cc_aes_id)a);
+    for (int a = 0; a < CY_A_COUNT; a++) {
+        double *v = cy_ldata_num(d, (cy_aes_id)a);
         if (!v) continue;
-        if (dx != 0 && cc_aes_is_x((cc_aes_id)a)) v[i] += dx;
-        if (dy != 0 && cc_aes_is_y((cc_aes_id)a)) v[i] += dy;
+        if (dx != 0 && cy_aes_is_x((cy_aes_id)a)) v[i] += dx;
+        if (dy != 0 && cy_aes_is_y((cy_aes_id)a)) v[i] += dy;
     }
 }
 
-static int nudge_compute(cc_ldata *d, const cc_pos_params *pp, char *err, size_t errsz)
+static int nudge_compute(cy_ldata *d, const cy_pos_params *pp, char *err, size_t errsz)
 {
     double dx = pp->x == pp->x ? pp->x : 0, dy = pp->y == pp->y ? pp->y : 0;
     for (int i = 0; i < d->n; i++) shift_row(d, i, dx, dy);
     return 0;
 }
 
-const cc_position CC_POS_NUDGE = { "nudge", NULL, nudge_compute };
+const cy_position CY_POS_NUDGE = { "nudge", NULL, nudge_compute };
 
 static int cmp_dpos(const void *a, const void *b)
 {
@@ -161,19 +161,19 @@ static int cmp_dpos(const void *a, const void *b)
 }
 
 /* resolution(v, zero = FALSE, discrete = TRUE) over the aesthetic in all panels */
-static double panels_resolution(cc_ldata *const *panels, int np, cc_aes_id a)
+static double panels_resolution(cy_ldata *const *panels, int np, cy_aes_id a)
 {
     int total = 0;
     for (int p = 0; p < np; p++) {
         if (panels[p]->aes[a].mapped_discrete) return 1;
-        if (cc_ldata_num(panels[p], a)) total += panels[p]->n;
+        if (cy_ldata_num(panels[p], a)) total += panels[p]->n;
     }
     if (total < 2) return 1;
     double *u = malloc((size_t)total * sizeof *u);
     if (!u) return 1;
     int m = 0;
     for (int p = 0; p < np; p++) {
-        const double *v = cc_ldata_num(panels[p], a);
+        const double *v = cy_ldata_num(panels[p], a);
         for (int i = 0; v && i < panels[p]->n; i++)
             if (isfinite(v[i])) u[m++] = v[i];
     }
@@ -189,10 +189,10 @@ static double panels_resolution(cc_ldata *const *panels, int np, cc_aes_id a)
  * compute_layer): width / height default to 0.4 * resolution; with the
  * seed, x offsets are runif(n, -width, width) and then the y offsets,
  * from R's Mersenne Twister. */
-static void jitter_setup(cc_ldata *const *panels, int np, cc_pos_params *pp)
+static void jitter_setup(cy_ldata *const *panels, int np, cy_pos_params *pp)
 {
-    double w = pp->width == pp->width ? pp->width : 0.4 * panels_resolution(panels, np, CC_A_X);
-    double h = pp->height == pp->height ? pp->height : 0.4 * panels_resolution(panels, np, CC_A_Y);
+    double w = pp->width == pp->width ? pp->width : 0.4 * panels_resolution(panels, np, CY_A_X);
+    double h = pp->height == pp->height ? pp->height : 0.4 * panels_resolution(panels, np, CY_A_Y);
     int n = 0;
     for (int p = 0; p < np; p++) n += panels[p]->n;
     double *dx = calloc((size_t)(n > 0 ? n : 1), sizeof *dx), *dy = calloc((size_t)(n > 0 ? n : 1), sizeof *dy);
@@ -201,21 +201,21 @@ static void jitter_setup(cc_ldata *const *panels, int np, cc_pos_params *pp)
         free(dy);
         return;
     }
-    cc_rng rng;
-    cc_rng_seed(&rng, pp->seed == pp->seed ? (unsigned)(long long)pp->seed : CC_DEFAULT_SEED);
+    cy_rng rng;
+    cy_rng_seed(&rng, pp->seed == pp->seed ? (unsigned)(long long)pp->seed : CY_DEFAULT_SEED);
     if (w > 0)
-        for (int i = 0; i < n; i++) dx[i] = -w + 2 * w * cc_rng_unif(&rng);
+        for (int i = 0; i < n; i++) dx[i] = -w + 2 * w * cy_rng_unif(&rng);
     if (h > 0)
-        for (int i = 0; i < n; i++) dy[i] = -h + 2 * h * cc_rng_unif(&rng);
+        for (int i = 0; i < n; i++) dy[i] = -h + 2 * h * cy_rng_unif(&rng);
     for (int p = 0, k = 0; p < np; p++)
         for (int i = 0; i < panels[p]->n; i++, k++) shift_row(panels[p], i, dx[k], dy[k]);
     free(dx);
     free(dy);
 }
 
-static int jitter_compute(cc_ldata *d, const cc_pos_params *pp, char *err, size_t errsz) { return 0; }
+static int jitter_compute(cy_ldata *d, const cy_pos_params *pp, char *err, size_t errsz) { return 0; }
 
-const cc_position CC_POS_JITTER = { "jitter", jitter_setup, jitter_compute };
+const cy_position CY_POS_JITTER = { "jitter", jitter_setup, jitter_compute };
 
 
 /* ------------------------------------------------------------------------ */
@@ -246,7 +246,7 @@ static int cmp_dodge_rev(const void *a, const void *b)
 }
 
 /* Rows sorted by `key` then group (descending when reversed); NaN keys last. */
-static dodge_rec *sorted_rows(const cc_ldata *d, const double *key, int reverse)
+static dodge_rec *sorted_rows(const cy_ldata *d, const double *key, int reverse)
 {
     dodge_rec *r = malloc((size_t)(d->n > 0 ? d->n : 1) * sizeof *r);
     if (!r) return NULL;
@@ -262,26 +262,26 @@ static dodge_rec *sorted_rows(const cc_ldata *d, const double *key, int reverse)
 /* x from xmin/xmax when absent; then collide_setup(): xmin/xmax from the
  * width parameter, or else from x, with the dodge width taken from the
  * data (the first non-NA xmax - xmin). */
-static int dodge_setup(cc_ldata *d, const cc_pos_params *pp, double *width, const char *fn, char *err,
+static int dodge_setup(cy_ldata *d, const cy_pos_params *pp, double *width, const char *fn, char *err,
                        size_t errsz)
 {
-    double *xmin = cc_ldata_num(d, CC_A_XMIN), *xmax = cc_ldata_num(d, CC_A_XMAX);
-    double *x = cc_ldata_num(d, CC_A_X);
+    double *xmin = cy_ldata_num(d, CY_A_XMIN), *xmax = cy_ldata_num(d, CY_A_XMAX);
+    double *x = cy_ldata_num(d, CY_A_X);
     if (!x && xmin && xmax) {
-        if (!(x = cc_ldata_set_num(d, CC_A_X))) goto oom;
+        if (!(x = cy_ldata_set_num(d, CY_A_X))) goto oom;
         for (int i = 0; i < d->n; i++) x[i] = (xmin[i] + xmax[i]) / 2;
     }
     if (!x) {
         snprintf(err, errsz, "%s() requires an x aesthetic (or xmin and xmax)", fn);
         return -1;
     }
-    if (!cc_ldata_has(d, CC_A_Y) && !cc_ldata_has(d, CC_A_YMAX)) {
+    if (!cy_ldata_has(d, CY_A_Y) && !cy_ldata_has(d, CY_A_YMAX)) {
         snprintf(err, errsz, "%s(): neither y nor ymax defined", fn);
         return -1;
     }
     double w = pp->width;
     if (!(xmin && xmax)) {
-        if (!(xmin = cc_ldata_set_num(d, CC_A_XMIN)) || !(xmax = cc_ldata_set_num(d, CC_A_XMAX)))
+        if (!(xmin = cy_ldata_set_num(d, CY_A_XMIN)) || !(xmax = cy_ldata_set_num(d, CY_A_XMAX)))
             goto oom;
         double h = w == w ? w / 2 : 0;
         for (int i = 0; i < d->n; i++) xmin[i] = x[i] - h, xmax[i] = x[i] + h;
@@ -296,14 +296,14 @@ oom:
 
 /* preserve = "single": the most rows (count_groups = 0) or the most
  * groups (count_groups = 1) at one xmin, over all panels. */
-static void preserve_n(cc_ldata *const *panels, int np, cc_pos_params *pp, int count_groups)
+static void preserve_n(cy_ldata *const *panels, int np, cy_pos_params *pp, int count_groups)
 {
     pp->n = 0;
     if (!pp->preserve_single) return;
     for (int p = 0; p < np; p++) {
-        const cc_ldata *d = panels[p];
-        const double *key = cc_ldata_num(d, CC_A_XMIN);
-        if (!key) key = cc_ldata_num(d, CC_A_X);
+        const cy_ldata *d = panels[p];
+        const double *key = cy_ldata_num(d, CY_A_XMIN);
+        if (!key) key = cy_ldata_num(d, CY_A_X);
         if (!key || d->n == 0) continue;
         dodge_rec *r = sorted_rows(d, key, 0);
         if (!r) continue;
@@ -318,18 +318,18 @@ static void preserve_n(cc_ldata *const *panels, int np, cc_pos_params *pp, int c
     }
 }
 
-static void dodge_setup_params(cc_ldata *const *panels, int np, cc_pos_params *pp)
+static void dodge_setup_params(cy_ldata *const *panels, int np, cy_pos_params *pp)
 {
     preserve_n(panels, np, pp, 0); /* ggplot2: max(table(xmin)) */
 }
 
-static int dodge_compute(cc_ldata *d, const cc_pos_params *pp, char *err, size_t errsz)
+static int dodge_compute(cy_ldata *d, const cy_pos_params *pp, char *err, size_t errsz)
 {
     if (d->n == 0) return 0;
     double width;
     if (dodge_setup(d, pp, &width, "position_dodge", err, errsz)) return -1;
-    double *x = cc_ldata_num(d, CC_A_X);
-    double *xmin = cc_ldata_num(d, CC_A_XMIN), *xmax = cc_ldata_num(d, CC_A_XMAX);
+    double *x = cy_ldata_num(d, CY_A_X);
+    double *xmin = cy_ldata_num(d, CY_A_XMIN), *xmax = cy_ldata_num(d, CY_A_XMAX);
     dodge_rec *r = sorted_rows(d, xmin, pp->reverse);
     if (!r) {
         snprintf(err, errsz, "out of memory in position_dodge()");
@@ -360,21 +360,21 @@ static int dodge_compute(cc_ldata *d, const cc_pos_params *pp, char *err, size_t
     return 0;
 }
 
-const cc_position CC_POS_DODGE = { "dodge", dodge_setup_params, dodge_compute };
+const cy_position CY_POS_DODGE = { "dodge", dodge_setup_params, dodge_compute };
 
-static void dodge2_setup_params(cc_ldata *const *panels, int np, cc_pos_params *pp)
+static void dodge2_setup_params(cy_ldata *const *panels, int np, cy_pos_params *pp)
 {
     preserve_n(panels, np, pp, 1); /* ggplot2: unique (group, xmin) per xmin */
 }
 
-static int dodge2_compute(cc_ldata *d, const cc_pos_params *pp, char *err, size_t errsz)
+static int dodge2_compute(cy_ldata *d, const cy_pos_params *pp, char *err, size_t errsz)
 {
     int n = d->n;
     if (n == 0) return 0;
     double width;
     if (dodge_setup(d, pp, &width, "position_dodge2", err, errsz)) return -1;
-    double *x = cc_ldata_num(d, CC_A_X);
-    double *xmin = cc_ldata_num(d, CC_A_XMIN), *xmax = cc_ldata_num(d, CC_A_XMAX);
+    double *x = cy_ldata_num(d, CY_A_X);
+    double *xmin = cy_ldata_num(d, CY_A_XMIN), *xmax = cy_ldata_num(d, CY_A_XMAX);
     size_t nz = (size_t)n + 1;
     dodge_rec *r = sorted_rows(d, x, pp->reverse);
     int *xid = malloc(nz * sizeof *xid), *cnt = calloc(nz, sizeof *cnt);
@@ -457,37 +457,37 @@ done:
     return rc;
 }
 
-const cc_position CC_POS_DODGE2 = { "dodge2", dodge2_setup_params, dodge2_compute };
+const cy_position CY_POS_DODGE2 = { "dodge2", dodge2_setup_params, dodge2_compute };
 
 /* ------------------------------------------------------------------------ */
 /* Lookup and parameter specs                                                */
 /* ------------------------------------------------------------------------ */
 
-const cc_position *cc_position_find(const char *name)
+const cy_position *cy_position_find(const char *name)
 {
-    const cc_position *all[] = { &CC_POS_IDENTITY, &CC_POS_STACK, &CC_POS_DODGE, &CC_POS_DODGE2,
-                                  &CC_POS_FILL, &CC_POS_NUDGE, &CC_POS_JITTER };
+    const cy_position *all[] = { &CY_POS_IDENTITY, &CY_POS_STACK, &CY_POS_DODGE, &CY_POS_DODGE2,
+                                  &CY_POS_FILL, &CY_POS_NUDGE, &CY_POS_JITTER };
     for (size_t i = 0; i < sizeof all / sizeof *all; i++)
         if (name && strcmp(name, all[i]->name) == 0) return all[i];
     return NULL;
 }
 
-cc_pos_params cc_pos_params_default(void)
+cy_pos_params cy_pos_params_default(void)
 {
-    cc_pos_params p;
+    cy_pos_params p;
     memset(&p, 0, sizeof p);
     p.width = p.height = p.padding = p.vjust = p.x = p.y = p.seed = NAN;
     return p;
 }
 
 /* The arguments each position accepts (ggplot2's). */
-static const char *accepted(const cc_position *pos)
+static const char *accepted(const cy_position *pos)
 {
-    if (pos == &CC_POS_DODGE) return ",width,preserve,reverse,";
-    if (pos == &CC_POS_DODGE2) return ",width,preserve,padding,reverse,";
-    if (pos == &CC_POS_STACK || pos == &CC_POS_FILL) return ",vjust,reverse,";
-    if (pos == &CC_POS_NUDGE) return ",x,y,";
-    if (pos == &CC_POS_JITTER) return ",width,height,seed,";
+    if (pos == &CY_POS_DODGE) return ",width,preserve,reverse,";
+    if (pos == &CY_POS_DODGE2) return ",width,preserve,padding,reverse,";
+    if (pos == &CY_POS_STACK || pos == &CY_POS_FILL) return ",vjust,reverse,";
+    if (pos == &CY_POS_NUDGE) return ",x,y,";
+    if (pos == &CY_POS_JITTER) return ",width,height,seed,";
     return ",";
 }
 
@@ -502,13 +502,13 @@ static int token(char *buf, size_t cap, const char *s, size_t len)
     return 0;
 }
 
-const cc_position *cc_position_parse(const char *spec, cc_pos_params *pp, char *err, size_t errsz)
+const cy_position *cy_position_parse(const char *spec, cy_pos_params *pp, char *err, size_t errsz)
 {
-    *pp = cc_pos_params_default();
+    *pp = cy_pos_params_default();
     char name[32];
     const char *open = strchr(spec, '(');
     if (token(name, sizeof name, spec, open ? (size_t)(open - spec) : strlen(spec))) goto bad;
-    const cc_position *pos = cc_position_find(name);
+    const cy_position *pos = cy_position_find(name);
     if (!pos) {
         snprintf(err, errsz, "unknown position \"%s\"", name);
         return NULL;
@@ -580,10 +580,10 @@ static void spec_num(char *buf, size_t cap, const char *key, double v)
 /* Public builder behind position_dodge() & co: returns "name(key=value,...)".
  * The text lives in a small per-thread ring of buffers; the layer function
  * that receives it copies it. */
-const char *cc_position_(const char *name, CcPositionArgs a)
+const char *cy_position_(const char *name, CyPositionArgs a)
 {
-    static CC_THREAD_LOCAL char ring[8][200];
-    static CC_THREAD_LOCAL int next;
+    static CY_THREAD_LOCAL char ring[8][200];
+    static CY_THREAD_LOCAL int next;
     char *buf = ring[next];
     size_t cap = sizeof ring[0];
     next = (next + 1) % 8;

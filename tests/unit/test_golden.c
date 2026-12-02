@@ -57,7 +57,7 @@ static void test_golden_size_mismatch_and_missing(void)
                  GOLDEN_MISMATCH);
     CHECK_EQ_INT(golden_check("selftest_no_such_golden", px, W, H, W * 4, 2, 0.0, msg, sizeof msg),
                  GOLDEN_MISSING);
-    CHECK(strstr(msg, "CCPLOT_UPDATE_GOLDEN=1") != NULL);
+    CHECK(strstr(msg, "CYPLOT_UPDATE_GOLDEN=1") != NULL);
 }
 
 TEST_MAIN(TEST_CASE(test_golden_pattern_matches),

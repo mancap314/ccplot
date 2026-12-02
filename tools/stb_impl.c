@@ -1,6 +1,6 @@
 /*
- * stb implementations for tools and tests only (never linked into libccplot).
- * Compiled without ccplot's warning flags.
+ * stb implementations for tools and tests only (never linked into libcyplot).
+ * Compiled without cyplot's warning flags.
  */
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_PNG

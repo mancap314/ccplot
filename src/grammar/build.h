@@ -2,8 +2,8 @@
  * Plot building: ggplot2's ggplot_build(), from layer specs to drawable data.
  * SPDX-License-Identifier: MIT
  */
-#ifndef CC_GRAMMAR_BUILD_H
-#define CC_GRAMMAR_BUILD_H
+#ifndef CY_GRAMMAR_BUILD_H
+#define CY_GRAMMAR_BUILD_H
 
 #include "facet/facet.h"
 #include "grammar/ldata.h"
@@ -11,33 +11,33 @@
 #include "scale/scale.h"
 
 /* Non-position aesthetics that get scales. */
-#define CC_NP_COUNT 7
-extern const cc_aes_id CC_NP_AES[CC_NP_COUNT]; /* colour, fill, size, alpha, shape, linetype, linewidth */
+#define CY_NP_COUNT 7
+extern const cy_aes_id CY_NP_AES[CY_NP_COUNT]; /* colour, fill, size, alpha, shape, linetype, linewidth */
 
 typedef struct {
     int nlayers, npanels;
-    cc_ldata *ld;                 /* drawable data, [layer * npanels + panel] */
-    cc_facet_layout facet;
+    cy_ldata *ld;                 /* drawable data, [layer * npanels + panel] */
+    cy_facet_layout facet;
     /* position scales live in slots: one shared slot (fixed scales), one per
      * panel (free, facet_wrap) or one per column / row (free, facet_grid) */
     int nxs, nys;
-    int xslot[CC_FACET_MAX_PANELS], yslot[CC_FACET_MAX_PANELS];
-    cc_scale xs[CC_FACET_MAX_PANELS], ys[CC_FACET_MAX_PANELS];
-    double xr[CC_FACET_MAX_PANELS][2], yr[CC_FACET_MAX_PANELS][2]; /* view ranges per slot */
-    cc_breaks *xb, *yb;           /* breaks per slot */
-    cc_scale np[CC_NP_COUNT];     /* non-position scales (kind NONE if unused) */
-    const char *title[CC_A_COUNT];/* default titles (borrowed strings) */
+    int xslot[CY_FACET_MAX_PANELS], yslot[CY_FACET_MAX_PANELS];
+    cy_scale xs[CY_FACET_MAX_PANELS], ys[CY_FACET_MAX_PANELS];
+    double xr[CY_FACET_MAX_PANELS][2], yr[CY_FACET_MAX_PANELS][2]; /* view ranges per slot */
+    cy_breaks *xb, *yb;           /* breaks per slot */
+    cy_scale np[CY_NP_COUNT];     /* non-position scales (kind NONE if unused) */
+    const char *title[CY_A_COUNT];/* default titles (borrowed strings) */
     int *flipped;                 /* per layer: data in the geom's frame (horizontal) */
-    char stage_title[CC_A_COUNT][128]; /* default titles (make_labels()) */
-} cc_built;
+    char stage_title[CY_A_COUNT][128]; /* default titles (make_labels()) */
+} cy_built;
 
-static inline cc_ldata *cc_built_ld(const cc_built *b, int layer, int panel)
+static inline cy_ldata *cy_built_ld(const cy_built *b, int layer, int panel)
 {
     return &b->ld[layer * b->npanels + panel];
 }
 
 /* True if any panel of `layer` has aesthetic `a`. */
-int cc_built_layer_has(const cc_built *b, int layer, cc_aes_id a);
+int cy_built_layer_has(const cy_built *b, int layer, cy_aes_id a);
 
 /*
  * Builds `p`:
@@ -49,10 +49,10 @@ int cc_built_layer_has(const cc_built *b, int layer, cc_aes_id a);
  *   6. view ranges (with coord limits and expansion) and breaks per slot
  * Returns 0, or -1 with `err` set.
  */
-int cc_build(const cc_plot_impl *p, cc_built *b, char *err, size_t errsz);
-/* As cc_build(), running parallel work on `pool` (NULL: none). */
-struct cc_pool;
-int cc_build_pool(const cc_plot_impl *p, struct cc_pool *pool, cc_built *b, char *err, size_t errsz);
-void cc_built_free(cc_built *b);
+int cy_build(const cy_plot_impl *p, cy_built *b, char *err, size_t errsz);
+/* As cy_build(), running parallel work on `pool` (NULL: none). */
+struct cy_pool;
+int cy_build_pool(const cy_plot_impl *p, struct cy_pool *pool, cy_built *b, char *err, size_t errsz);
+void cy_built_free(cy_built *b);
 
-#endif /* CC_GRAMMAR_BUILD_H */
+#endif /* CY_GRAMMAR_BUILD_H */

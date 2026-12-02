@@ -31,10 +31,10 @@ typedef struct {
 
 static int cmp_xy(const void *a, const void *b) { return cmp_d(&((const xy *)a)->x, &((const xy *)b)->x); }
 
-static int align_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, const cc_stat_ctx *ctx,
+static int align_group(const cy_layer *l, const cy_ldata *g, cy_ldata *res, const cy_stat_ctx *ctx,
                        char *err, size_t errsz)
 {
-    const double *x = cc_ldata_num(g, CC_A_X), *y = cc_ldata_num(g, CC_A_Y);
+    const double *x = cy_ldata_num(g, CY_A_X), *y = cy_ldata_num(g, CY_A_Y);
     if (!x || !y) {
         snprintf(err, errsz, "stat_align() requires x and y aesthetics");
         return -1;
@@ -99,8 +99,8 @@ static int align_group(const cc_layer *l, const cc_ldata *g, cc_ldata *res, cons
     free(p);
 
     res->n = n;
-    double *rx = cc_ldata_set_num(res, CC_A_X), *ry = cc_ldata_set_num(res, CC_A_Y);
-    double *pad = cc_ldata_add_extra(res, "align_padding");
+    double *rx = cy_ldata_set_num(res, CY_A_X), *ry = cy_ldata_set_num(res, CY_A_Y);
+    double *pad = cy_ldata_add_extra(res, "align_padding");
     if (!rx || !ry || !pad) {
         free(ox);
         free(oy);
@@ -119,11 +119,11 @@ oom:
     return -1;
 }
 
-static int align_compute(const cc_layer *l, const cc_ldata *in, cc_ldata *out, const cc_stat_ctx *ctx,
+static int align_compute(const cy_layer *l, const cy_ldata *in, cy_ldata *out, const cy_stat_ctx *ctx,
                          char *err, size_t errsz)
 {
-    const double *x = cc_ldata_num(in, CC_A_X);
-    if (!x || !cc_ldata_num(in, CC_A_Y)) {
+    const double *x = cy_ldata_num(in, CY_A_X);
+    if (!x || !cy_ldata_num(in, CY_A_Y)) {
         snprintf(err, errsz, "stat_align() requires x and y aesthetics");
         return -1;
     }
@@ -142,11 +142,11 @@ static int align_compute(const cc_layer *l, const cc_ldata *in, cc_ldata *out, c
     for (int i = 0; i < base; i++) u[m++] = u[i] - adjust, u[m++] = u[i] + adjust;
     m = sort_unique(u, m);
 
-    cc_stat_ctx c2 = *ctx;
+    cy_stat_ctx c2 = *ctx;
     c2.loc = u;
     c2.nloc = m;
     c2.adjust = adjust;
-    int rc = cc_stat_by_group(l, in, out, &c2, align_group, err, errsz);
+    int rc = cy_stat_by_group(l, in, out, &c2, align_group, err, errsz);
     free(u);
     return rc;
 oom:
@@ -154,5 +154,5 @@ oom:
     return -1;
 }
 
-const cc_stat CC_STAT_ALIGN = { .name = "align", .compute = align_compute,
+const cy_stat CY_STAT_ALIGN = { .name = "align", .compute = align_compute,
     .orient = { .ok = 1, .ambiguous = 1 } };

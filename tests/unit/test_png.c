@@ -66,7 +66,7 @@ static void test_png_round_trip(void)
                 uint8_t *px = make_image(kind, w, h, stride, 1u + (unsigned)kind);
                 REQUIRE(px != NULL);
                 size_t len = 0;
-                uint8_t *png = cc_png_encode(px, w, h, stride, level == 3 ? 300 : 0, level, &len);
+                uint8_t *png = cy_png_encode(px, w, h, stride, level == 3 ? 300 : 0, level, &len);
                 REQUIRE(png != NULL);
                 int dw = 0, dh = 0, dc = 0;
                 uint8_t *back = stbi_load_from_memory(png, (int)len, &dw, &dh, &dc, 4);
@@ -114,7 +114,7 @@ static void test_zlib_round_trip(void)
         }
         for (int level = 0; level <= 9; level++) {
             size_t zl = 0;
-            uint8_t *z = cc_zlib(buf, n, level, &zl);
+            uint8_t *z = cy_zlib(buf, n, level, &zl);
             REQUIRE(z != NULL);
             CHECK(zl >= 6);
             CHECK_EQ_INT(((z[0] << 8) | z[1]) % 31, 0);
@@ -137,9 +137,9 @@ static void test_zlib_round_trip(void)
 static void test_checksums(void)
 {
     const uint8_t *t = (const uint8_t *)"123456789";
-    CHECK(cc_crc32(0, t, 9) == 0xCBF43926u);   /* the standard check value */
-    CHECK(cc_adler32(1, t, 9) == 0x091E01DEu);
-    CHECK(cc_crc32(cc_crc32(0, t, 4), t + 4, 5) == 0xCBF43926u);
+    CHECK(cy_crc32(0, t, 9) == 0xCBF43926u);   /* the standard check value */
+    CHECK(cy_adler32(1, t, 9) == 0x091E01DEu);
+    CHECK(cy_crc32(cy_crc32(0, t, 4), t + 4, 5) == 0xCBF43926u);
 }
 
 /* The output depends only on the input and the level. */
@@ -148,9 +148,9 @@ static void test_png_deterministic(void)
     uint8_t *px = make_image(3, 200, 150, 800, 5);
     REQUIRE(px != NULL);
     size_t l1 = 0, l2 = 0, l9 = 0;
-    uint8_t *a = cc_png_encode(px, 200, 150, 800, 0, -1, &l1);
-    uint8_t *b = cc_png_encode(px, 200, 150, 800, 0, 6, &l2);
-    uint8_t *c = cc_png_encode(px, 200, 150, 800, 0, 1, &l9);
+    uint8_t *a = cy_png_encode(px, 200, 150, 800, 0, -1, &l1);
+    uint8_t *b = cy_png_encode(px, 200, 150, 800, 0, 6, &l2);
+    uint8_t *c = cy_png_encode(px, 200, 150, 800, 0, 1, &l9);
     REQUIRE(a && b && c);
     CHECK(l1 == l2 && memcmp(a, b, l1) == 0);
     free(a);
@@ -159,11 +159,11 @@ static void test_png_deterministic(void)
     free(px);
 }
 
-/* Input over one part (CC_DEFLATE_PART): parts compressed on threads and
+/* Input over one part (CY_DEFLATE_PART): parts compressed on threads and
  * joined decode to the input, with the same bytes for every thread count. */
 static void test_zlib_parts(void)
 {
-    const size_t sizes[] = { CC_DEFLATE_PART, CC_DEFLATE_PART + 1, 2 * CC_DEFLATE_PART + 7, 3 * CC_DEFLATE_PART + 12345 };
+    const size_t sizes[] = { CY_DEFLATE_PART, CY_DEFLATE_PART + 1, 2 * CY_DEFLATE_PART + 7, 3 * CY_DEFLATE_PART + 12345 };
     const int levels[] = { 0, 1, 4, 6, 9 };
     unsigned s = 21;
     for (size_t a = 0; a < sizeof sizes / sizeof *sizes; a++) {
@@ -174,7 +174,7 @@ static void test_zlib_parts(void)
             buf[i] = (uint8_t)(i % 251 < 200 ? (i / 997) & 7 : rng(&s));
         for (size_t l = 0; l < sizeof levels / sizeof *levels; l++) {
             size_t zl1 = 0;
-            uint8_t *z1 = cc_zlib_pool(buf, n, levels[l], NULL, &zl1);
+            uint8_t *z1 = cy_zlib_pool(buf, n, levels[l], NULL, &zl1);
             REQUIRE(z1 != NULL);
             int outlen = -1;
             char *back = stbi_zlib_decode_malloc((const char *)z1, (int)zl1, &outlen);
@@ -183,12 +183,12 @@ static void test_zlib_parts(void)
             free(back);
             const int threads[] = { 2, 5 };
             for (int t = 0; t < 2; t++) {
-                cc_pool *pool = cc_pool_new(threads[t]);
+                cy_pool *pool = cy_pool_new(threads[t]);
                 size_t zl = 0;
-                uint8_t *z = cc_zlib_pool(buf, n, levels[l], pool, &zl);
+                uint8_t *z = cy_zlib_pool(buf, n, levels[l], pool, &zl);
                 CHECK(z && zl == zl1 && memcmp(z, z1, zl) == 0);
                 free(z);
-                cc_pool_free(pool);
+                cy_pool_free(pool);
             }
             free(z1);
         }

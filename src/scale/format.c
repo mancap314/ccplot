@@ -31,7 +31,7 @@ static void sig_and_exp(double x, int digits, int *nsig, int *kpower)
     *nsig = ns;
 }
 
-void cc_format_numbers(const double *x, int n, int digits, char (*out)[CC_NUMBUF])
+void cy_format_numbers(const double *x, int n, int digits, char (*out)[CY_NUMBUF])
 {
     if (digits < 1) digits = 1;
     if (digits > 15) digits = 15;
@@ -60,12 +60,12 @@ void cc_format_numbers(const double *x, int n, int digits, char (*out)[CC_NUMBUF
     for (int i = 0; i < n; i++) {
         double v = x[i];
         if (v != v) {
-            snprintf(out[i], CC_NUMBUF, "NA");
+            snprintf(out[i], CY_NUMBUF, "NA");
         } else if (isinf(v)) {
-            snprintf(out[i], CC_NUMBUF, v > 0 ? "Inf" : "-Inf");
+            snprintf(out[i], CY_NUMBUF, v > 0 ? "Inf" : "-Inf");
         } else if (!any || fixed) {
-            snprintf(out[i], CC_NUMBUF, "%.*f", rgt, v);
-            if (strcmp(out[i], "-0") == 0) snprintf(out[i], CC_NUMBUF, "0");
+            snprintf(out[i], CY_NUMBUF, "%.*f", rgt, v);
+            if (strcmp(out[i], "-0") == 0) snprintf(out[i], CY_NUMBUF, "0");
         } else {
             /* R style: mantissa with mxns-1 decimals, e+05 style exponent */
             char buf[28]; /* "-d.ddddddddddddddde+308" fits */
@@ -73,19 +73,19 @@ void cc_format_numbers(const double *x, int n, int digits, char (*out)[CC_NUMBUF
             char *e = strchr(buf, 'e');
             int ex = atoi(e + 1);
             *e = '\0';
-            snprintf(out[i], CC_NUMBUF, "%se%c%0*d", buf, ex < 0 ? '-' : '+', mxe, abs(ex));
+            snprintf(out[i], CY_NUMBUF, "%se%c%0*d", buf, ex < 0 ? '-' : '+', mxe, abs(ex));
         }
     }
 }
 
-void cc_format_number(double x, char out[CC_NUMBUF])
+void cy_format_number(double x, char out[CY_NUMBUF])
 {
-    char tmp[1][CC_NUMBUF];
-    cc_format_numbers(&x, 1, 15, tmp);
-    memcpy(out, tmp[0], CC_NUMBUF);
+    char tmp[1][CY_NUMBUF];
+    cy_format_numbers(&x, 1, 15, tmp);
+    memcpy(out, tmp[0], CY_NUMBUF);
 }
 
-double cc_tie_even(double x, int sig)
+double cy_tie_even(double x, int sig)
 {
     if (!isfinite(x) || x == 0 || sig < 1 || sig > 15) return x;
     double ax = fabs(x);

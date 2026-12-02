@@ -1,5 +1,5 @@
 # Generates tests/unit/expr_reference.inc: aes expressions evaluated by R
-# (with ggplot2 for cut_width()), checked by test_expr against ccplot.
+# (with ggplot2 for cut_width()), checked by test_expr against cyplot.
 #
 #   Rscript tools/expr_reference.R > tests/unit/expr_reference.inc
 #

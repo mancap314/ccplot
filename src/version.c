@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT */
-#include "ccplot.h"
+#include "cyplot.h"
 
-const char *ccplot_version(void)
+const char *cyplot_version(void)
 {
-    return CCPLOT_VERSION_STRING;
+    return CYPLOT_VERSION_STRING;
 }

@@ -12,24 +12,24 @@
 #include <stdlib.h>
 #include <string.h>
 
-void cc_scale_init(cc_scale *s, cc_aes_id aes)
+void cy_scale_init(cy_scale *s, cy_aes_id aes)
 {
     memset(s, 0, sizeof *s);
     s->aes = aes;
     s->all_char = 1;
 }
 
-void cc_scale_free(cc_scale *s)
+void cy_scale_free(cy_scale *s)
 {
     for (int k = 0; k < s->nlevels; k++) free(s->levels[k]);
     free(s->levels);
     free(s->title);
-    cc_aes_id a = s->aes;
+    cy_aes_id a = s->aes;
     memset(s, 0, sizeof *s);
     s->aes = a;
 }
 
-void cc_scale_train_num(cc_scale *s, const double *v, int n)
+void cy_scale_train_num(cy_scale *s, const double *v, int n)
 {
     for (int i = 0; i < n; i++) {
         double x = v[i];
@@ -44,7 +44,7 @@ void cc_scale_train_num(cc_scale *s, const double *v, int n)
     }
 }
 
-int cc_scale_level_index(const cc_scale *s, const char *label)
+int cy_scale_level_index(const cy_scale *s, const char *label)
 {
     if (!label) return -1;
     for (int k = 0; k < s->nlevels; k++)
@@ -62,19 +62,19 @@ static char *dupstr(const char *s)
 
 static int cmp_collate_p(const void *a, const void *b)
 {
-    return cc_collate(*(char *const *)a, *(char *const *)b);
+    return cy_collate(*(char *const *)a, *(char *const *)b);
 }
 
-int cc_scale_train_disc(cc_scale *s, const cc_vec *v)
+int cy_scale_train_disc(cy_scale *s, const cy_vec *v)
 {
-    if (v->kind != CC_VEC_DISC) return 0;
+    if (v->kind != CY_VEC_DISC) return 0;
     /* levels that occur, in the vector's level order (drop = TRUE) */
     char *used = calloc((size_t)(v->nlevels > 0 ? v->nlevels : 1), 1);
     if (!used) return -1;
     for (int i = 0; i < v->n; i++)
         if (v->code[i] >= 0) used[v->code[i]] = 1;
     for (int k = 0; k < v->nlevels; k++) {
-        if (!used[k] || cc_scale_level_index(s, v->levels[k]) >= 0) continue;
+        if (!used[k] || cy_scale_level_index(s, v->levels[k]) >= 0) continue;
         char **nl = realloc(s->levels, (size_t)(s->nlevels + 1) * sizeof *nl);
         if (!nl) {
             free(used);
@@ -107,7 +107,7 @@ static void expand_range(double lo, double hi, double mult, double add, double o
     out[1] = hi + d;
 }
 
-void cc_scale_opts_free(cc_scale_opts *o)
+void cy_scale_opts_free(cy_scale_opts *o)
 {
     free(o->breaks);
     for (int i = 0; i < o->ndbreaks; i++) free(o->dbreaks[i]);
@@ -139,27 +139,27 @@ static void expand_range4(double lo, double hi, const double mult[2], const doub
     out[1] = z[1];
 }
 
-void cc_scale_view_range_polar(const cc_scale *s, double disc_add, double out[2])
+void cy_scale_view_range_polar(const cy_scale *s, double disc_add, double out[2])
 {
     /* default_expansion(scale, c(0, disc_add), c(0, 0)): the scale's own
      * expansion wins; continuous values widen a discrete range unexpanded */
-    const cc_scale_opts *o = s->opts && s->opts->has_expand ? s->opts : NULL;
+    const cy_scale_opts *o = s->opts && s->opts->has_expand ? s->opts : NULL;
     double lo = 0, hi = 1;
-    if (s->kind == CC_SCALE_DISC && s->nlevels > 0) lo = 1, hi = s->nlevels;
+    if (s->kind == CY_SCALE_DISC && s->nlevels > 0) lo = 1, hi = s->nlevels;
     else if (s->has_range) lo = s->range[0], hi = s->range[1];
     if (o) expand_range4(lo, hi, o->mult, o->add, out);
-    else expand_range(lo, hi, 0, s->kind == CC_SCALE_DISC ? disc_add : 0, out);
-    if (s->kind == CC_SCALE_DISC && s->nlevels > 0 && s->has_range) {
+    else expand_range(lo, hi, 0, s->kind == CY_SCALE_DISC ? disc_add : 0, out);
+    if (s->kind == CY_SCALE_DISC && s->nlevels > 0 && s->has_range) {
         if (s->range[0] < out[0]) out[0] = s->range[0];
         if (s->range[1] > out[1]) out[1] = s->range[1];
     }
 }
 
-void cc_scale_view_range(const cc_scale *s, const double coord_lim[2], int expand, double out[2])
+void cy_scale_view_range(const cy_scale *s, const double coord_lim[2], int expand, double out[2])
 {
     int has_coord = coord_lim && coord_lim[0] == coord_lim[0] && coord_lim[1] == coord_lim[1];
-    const cc_scale_opts *o = s->opts && s->opts->has_expand ? s->opts : NULL;
-    if (s->kind == CC_SCALE_DISC && s->nlevels > 0) {
+    const cy_scale_opts *o = s->opts && s->opts->has_expand ? s->opts : NULL;
+    if (s->kind == CY_SCALE_DISC && s->nlevels > 0) {
         double lim[2] = { 1, (double)s->nlevels };
         if (has_coord) lim[0] = coord_lim[0], lim[1] = coord_lim[1];
         double d[2];
@@ -198,31 +198,31 @@ void cc_scale_view_range(const cc_scale *s, const double coord_lim[2], int expan
     }
 }
 
-int cc_trans_parse(const char *name)
+int cy_trans_parse(const char *name)
 {
-    if (!name || !strcmp(name, "identity")) return CC_TRANS_IDENTITY;
-    if (!strcmp(name, "log10")) return CC_TRANS_LOG10;
-    if (!strcmp(name, "sqrt")) return CC_TRANS_SQRT;
-    if (!strcmp(name, "reverse")) return CC_TRANS_REVERSE;
+    if (!name || !strcmp(name, "identity")) return CY_TRANS_IDENTITY;
+    if (!strcmp(name, "log10")) return CY_TRANS_LOG10;
+    if (!strcmp(name, "sqrt")) return CY_TRANS_SQRT;
+    if (!strcmp(name, "reverse")) return CY_TRANS_REVERSE;
     return -1;
 }
 
-double cc_trans_apply(cc_trans t, double v)
+double cy_trans_apply(cy_trans t, double v)
 {
     switch (t) {
-    case CC_TRANS_LOG10: return log10(v); /* -Inf at 0, NaN below */
-    case CC_TRANS_SQRT: return sqrt(v);
-    case CC_TRANS_REVERSE: return -v;
+    case CY_TRANS_LOG10: return log10(v); /* -Inf at 0, NaN below */
+    case CY_TRANS_SQRT: return sqrt(v);
+    case CY_TRANS_REVERSE: return -v;
     default: return v;
     }
 }
 
-double cc_trans_inverse(cc_trans t, double v)
+double cy_trans_inverse(cy_trans t, double v)
 {
     switch (t) {
-    case CC_TRANS_LOG10: return pow(10.0, v);
-    case CC_TRANS_SQRT: return v * v;
-    case CC_TRANS_REVERSE: return -v;
+    case CY_TRANS_LOG10: return pow(10.0, v);
+    case CY_TRANS_SQRT: return v * v;
+    case CY_TRANS_REVERSE: return -v;
     default: return v;
     }
 }
@@ -300,132 +300,132 @@ static int log_breaks(double lo, double hi, double *out, int max)
         for (int i = a; i <= z && m < max; i++) out[m++] = br[i];
         return m;
     }
-    return cc_extended_breaks(lo_v, hi_v, n, out, max);
+    return cy_extended_breaks(lo_v, hi_v, n, out, max);
 }
 
 /* Breaks of a date / date-time position scale (ScaleContinuousDate):
  * given breaks, date_breaks widths or the default round calendar steps,
  * censored to the range; labels from date_labels, given labels or the
  * defaults; minor breaks from date_minor_breaks or between the majors. */
-static int date_scale_breaks(const cc_scale *s, const double range[2], cc_breaks *b)
+static int date_scale_breaks(const cy_scale *s, const double range[2], cy_breaks *b)
 {
-    const cc_scale_opts *o = s->opts;
+    const cy_scale_opts *o = s->opts;
     int dt = s->time_kind == 2;
-    double raw[CC_MAX_BREAKS];
-    char lab[CC_MAX_BREAKS][CC_LABEL_MAX];
+    double raw[CY_MAX_BREAKS];
+    char lab[CY_MAX_BREAKS][CY_LABEL_MAX];
     int n, have_labels = 0;
     if (o && o->nbreaks > 0) {
-        n = o->nbreaks < CC_MAX_BREAKS ? o->nbreaks : CC_MAX_BREAKS;
+        n = o->nbreaks < CY_MAX_BREAKS ? o->nbreaks : CY_MAX_BREAKS;
         memcpy(raw, o->breaks, (size_t)n * sizeof *raw);
     } else if (o && o->date_breaks) {
-        n = cc_date_width_breaks(range[0], range[1], dt, o->date_breaks, raw, CC_MAX_BREAKS);
+        n = cy_date_width_breaks(range[0], range[1], dt, o->date_breaks, raw, CY_MAX_BREAKS);
     } else {
-        n = cc_date_breaks(range[0], range[1], dt, raw, lab, CC_MAX_BREAKS);
+        n = cy_date_breaks(range[0], range[1], dt, raw, lab, CY_MAX_BREAKS);
         have_labels = 1;
     }
     if (o && o->nlabels > 0 && o->nlabels != n) return -1;
-    if (!have_labels) cc_date_default_format(raw, n, dt, lab);
+    if (!have_labels) cy_date_default_format(raw, n, dt, lab);
     double eps = 1e-10 * (range[1] - range[0]);
     for (int i = 0; i < n; i++) {
         if (!(raw[i] >= range[0] - eps && raw[i] <= range[1] + eps)) continue;
         b->pos[b->n] = raw[i];
         const char *t = lab[i];
-        char buf[CC_LABEL_MAX];
-        if (o && o->date_labels) cc_format_time(raw[i], dt, o->date_labels, buf, sizeof buf), t = buf;
+        char buf[CY_LABEL_MAX];
+        if (o && o->date_labels) cy_format_time(raw[i], dt, o->date_labels, buf, sizeof buf), t = buf;
         else if (o && o->nlabels > 0) t = o->labels[i];
         else if (o && o->nlabels < 0) t = "";
-        snprintf(b->label[b->n], CC_LABEL_MAX, "%.*s", CC_LABEL_MAX - 1, t);
+        snprintf(b->label[b->n], CY_LABEL_MAX, "%.*s", CY_LABEL_MAX - 1, t);
         b->n++;
     }
-    double mn[2 * CC_MAX_BREAKS];
+    double mn[2 * CY_MAX_BREAKS];
     int nm;
     if (o && o->date_minor_breaks)
-        nm = cc_date_width_breaks(range[0], range[1], dt, o->date_minor_breaks, mn, 2 * CC_MAX_BREAKS);
+        nm = cy_date_width_breaks(range[0], range[1], dt, o->date_minor_breaks, mn, 2 * CY_MAX_BREAKS);
     else
-        nm = cc_minor_breaks(raw, n, range[0], range[1], mn, 2 * CC_MAX_BREAKS);
+        nm = cy_minor_breaks(raw, n, range[0], range[1], mn, 2 * CY_MAX_BREAKS);
     for (int i = 0; i < nm; i++) {
         int is_major = !(mn[i] >= range[0] - eps && mn[i] <= range[1] + eps);
         for (int j = 0; j < b->n && !is_major; j++) is_major = fabs(mn[i] - b->pos[j]) < 1e-9 * (range[1] - range[0]);
-        if (!is_major && b->nminor < 2 * CC_MAX_BREAKS) b->minor[b->nminor++] = mn[i];
+        if (!is_major && b->nminor < 2 * CY_MAX_BREAKS) b->minor[b->nminor++] = mn[i];
     }
     return 0;
 }
 
-int cc_scale_breaks(const cc_scale *s, const double range[2], cc_breaks *b)
+int cy_scale_breaks(const cy_scale *s, const double range[2], cy_breaks *b)
 {
     memset(b, 0, sizeof *b);
-    const cc_scale_opts *o = s->opts;
-    if (s->kind == CC_SCALE_DISC) {
+    const cy_scale_opts *o = s->opts;
+    if (s->kind == CY_SCALE_DISC) {
         if (o && o->ndbreaks < 0) return 0;
         int j = 0; /* index among the breaks, for labels */
         int nbr = 0;
         /* given breaks keep their order (intersect(breaks, limits)) */
         int nent = o && o->ndbreaks > 0 ? o->ndbreaks : s->nlevels;
         for (int e = 0; e < nent; e++) {
-            int k = o && o->ndbreaks > 0 ? cc_scale_level_index(s, o->dbreaks[e]) : e;
+            int k = o && o->ndbreaks > 0 ? cy_scale_level_index(s, o->dbreaks[e]) : e;
             if (k < 0) continue;
             nbr++;
             double p = k + 1;
             int lab = j++;
-            if (p < range[0] - 1e-9 || p > range[1] + 1e-9 || b->n >= CC_MAX_BREAKS) continue;
+            if (p < range[0] - 1e-9 || p > range[1] + 1e-9 || b->n >= CY_MAX_BREAKS) continue;
             b->pos[b->n] = p;
             const char *t = s->levels[k];
             if (o && o->nlabels < 0) t = "";
             else if (o && o->nlabels > 0) t = lab < o->nlabels ? o->labels[lab] : "";
-            snprintf(b->label[b->n], CC_LABEL_MAX, "%s", t);
+            snprintf(b->label[b->n], CY_LABEL_MAX, "%s", t);
             b->n++;
         }
         if (o && o->nlabels > 0 && o->nlabels != nbr) return -1;
         return 0;
     }
     if (o && o->nbreaks < 0) return 0;
-    if (s->time_kind && s->trans == CC_TRANS_IDENTITY) return date_scale_breaks(s, range, b);
-    double raw[CC_MAX_BREAKS], data[CC_MAX_BREAKS];
+    if (s->time_kind && s->trans == CY_TRANS_IDENTITY) return date_scale_breaks(s, range, b);
+    double raw[CY_MAX_BREAKS], data[CY_MAX_BREAKS];
     int n;
     if (o && o->nbreaks > 0) { /* user breaks, data units */
-        n = o->nbreaks < CC_MAX_BREAKS ? o->nbreaks : CC_MAX_BREAKS;
-        for (int i = 0; i < n; i++) data[i] = o->breaks[i], raw[i] = cc_trans_apply(s->trans, data[i]);
-    } else if (s->trans == CC_TRANS_IDENTITY) {
-        n = cc_extended_breaks(range[0], range[1], 5, raw, CC_MAX_BREAKS);
+        n = o->nbreaks < CY_MAX_BREAKS ? o->nbreaks : CY_MAX_BREAKS;
+        for (int i = 0; i < n; i++) data[i] = o->breaks[i], raw[i] = cy_trans_apply(s->trans, data[i]);
+    } else if (s->trans == CY_TRANS_IDENTITY) {
+        n = cy_extended_breaks(range[0], range[1], 5, raw, CY_MAX_BREAKS);
         memcpy(data, raw, (size_t)n * sizeof *raw);
     } else {
         /* get_breaks(): the transform's breaks on the inverse of the limits
          * (squished into its domain), transformed back */
         double l0 = range[0], l1 = range[1];
-        if (s->trans == CC_TRANS_LOG10) l0 = fmax(l0, -100), l1 = fmax(l1, -100);
-        if (s->trans == CC_TRANS_SQRT) l0 = fmax(l0, 0), l1 = fmax(l1, 0);
-        double d0 = cc_trans_inverse(s->trans, l0), d1 = cc_trans_inverse(s->trans, l1);
+        if (s->trans == CY_TRANS_LOG10) l0 = fmax(l0, -100), l1 = fmax(l1, -100);
+        if (s->trans == CY_TRANS_SQRT) l0 = fmax(l0, 0), l1 = fmax(l1, 0);
+        double d0 = cy_trans_inverse(s->trans, l0), d1 = cy_trans_inverse(s->trans, l1);
         double lo = fmin(d0, d1), hi = fmax(d0, d1);
-        n = s->trans == CC_TRANS_LOG10 ? log_breaks(lo, hi, data, CC_MAX_BREAKS)
-                                       : cc_extended_breaks(lo, hi, 5, data, CC_MAX_BREAKS);
-        for (int i = 0; i < n; i++) raw[i] = cc_trans_apply(s->trans, data[i]);
+        n = s->trans == CY_TRANS_LOG10 ? log_breaks(lo, hi, data, CY_MAX_BREAKS)
+                                       : cy_extended_breaks(lo, hi, 5, data, CY_MAX_BREAKS);
+        for (int i = 0; i < n; i++) raw[i] = cy_trans_apply(s->trans, data[i]);
     }
     /* censor breaks outside the range (tolerating rounding) */
     double eps = 1e-10 * (range[1] - range[0]);
     if (o && o->nlabels > 0 && o->nlabels != n) return -1; /* labels match the breaks */
-    double kept[CC_MAX_BREAKS];
-    int idx[CC_MAX_BREAKS];
+    double kept[CY_MAX_BREAKS];
+    int idx[CY_MAX_BREAKS];
     for (int i = 0; i < n; i++)
         if (isfinite(raw[i]) && raw[i] >= range[0] - eps && raw[i] <= range[1] + eps)
             idx[b->n] = i, kept[b->n] = data[i], b->pos[b->n++] = raw[i];
     if (o && o->nlabels != 0) {
         for (int i = 0; i < b->n; i++)
-            snprintf(b->label[i], CC_LABEL_MAX, "%s", o->nlabels > 0 ? o->labels[idx[i]] : "");
+            snprintf(b->label[i], CY_LABEL_MAX, "%s", o->nlabels > 0 ? o->labels[idx[i]] : "");
     } else if (o && o->label_fn.kind_) {
-        cc_format_labels(&o->label_fn, kept, b->n, b->label);
+        cy_format_labels(&o->label_fn, kept, b->n, b->label);
     } else {
-        char (*txt)[CC_NUMBUF] = malloc((size_t)(b->n > 0 ? b->n : 1) * sizeof *txt);
+        char (*txt)[CY_NUMBUF] = malloc((size_t)(b->n > 0 ? b->n : 1) * sizeof *txt);
         if (txt) { /* labels of the untransformed values */
-            cc_format_numbers(kept, b->n, 7, txt);
-            for (int i = 0; i < b->n; i++) snprintf(b->label[i], CC_LABEL_MAX, "%s", txt[i]);
+            cy_format_numbers(kept, b->n, 7, txt);
+            for (int i = 0; i < b->n; i++) snprintf(b->label[i], CY_LABEL_MAX, "%s", txt[i]);
             free(txt);
         }
     }
     /* minor breaks from the uncensored majors, minus the majors (in
      * transformed space; regular_minor_breaks(reverse) mirrors the same) */
     qsort(raw, (size_t)n, sizeof *raw, cmp_dbl_asc);
-    double mn[2 * CC_MAX_BREAKS];
-    int nm = cc_minor_breaks(raw, n, range[0], range[1], mn, 2 * CC_MAX_BREAKS);
+    double mn[2 * CY_MAX_BREAKS];
+    int nm = cy_minor_breaks(raw, n, range[0], range[1], mn, 2 * CY_MAX_BREAKS);
     for (int i = 0; i < nm; i++) {
         int is_major = 0;
         for (int j = 0; j < b->n; j++) is_major |= fabs(mn[i] - b->pos[j]) < 1e-9 * (range[1] - range[0]);
@@ -438,9 +438,9 @@ int cc_scale_breaks(const cc_scale *s, const double range[2], cc_breaks *b)
 /* Non-position mapping                                                      */
 /* ------------------------------------------------------------------------ */
 
-static cc_rgba na_colour(void) { return cc_rgba8(0x7F, 0x7F, 0x7F, 255); } /* grey50 */
+static cy_rgba na_colour(void) { return cy_rgba8(0x7F, 0x7F, 0x7F, 255); } /* grey50 */
 
-int cc_scale_set_levels(cc_scale *s, char *const *levels, int n)
+int cy_scale_set_levels(cy_scale *s, char *const *levels, int n)
 {
     char **v = calloc((size_t)(n > 0 ? n : 1), sizeof *v);
     if (!v) return -1;
@@ -461,17 +461,17 @@ int cc_scale_set_levels(cc_scale *s, char *const *levels, int n)
     return 0;
 }
 
-int cc_np_parse(cc_aes_id a, const char *str, cc_np_val *out)
+int cy_np_parse(cy_aes_id a, const char *str, cy_np_val *out)
 {
     memset(out, 0, sizeof *out);
     out->num = NAN;
     if (!str) return 0;
     switch (a) {
-    case CC_A_COLOUR:
-    case CC_A_FILL:
+    case CY_A_COLOUR:
+    case CY_A_FILL:
         if (!strcmp(str, "NA")) return 0; /* transparent */
-        return cc_color_parse(str, &out->col) ? -1 : 0;
-    case CC_A_LINETYPE: out->lt = str; return 0;
+        return cy_color_parse(str, &out->col) ? -1 : 0;
+    case CY_A_LINETYPE: out->lt = str; return 0;
     default: {
         char *end;
         double v = strtod(str, &end);
@@ -481,80 +481,80 @@ int cc_np_parse(cc_aes_id a, const char *str, cc_np_val *out)
     }
 }
 
-static cc_np_val np_na(const cc_scale *s)
+static cy_np_val np_na(const cy_scale *s)
 {
-    cc_np_val v;
+    cy_np_val v;
     memset(&v, 0, sizeof v);
     v.num = NAN;
     if (s->opts && s->opts->na_value) {
-        cc_np_parse(s->aes, s->opts->na_value, &v);
+        cy_np_parse(s->aes, s->opts->na_value, &v);
         return v;
     }
-    if (s->aes == CC_A_COLOUR || s->aes == CC_A_FILL) v.col = na_colour();
+    if (s->aes == CY_A_COLOUR || s->aes == CY_A_FILL) v.col = na_colour();
     return v;
 }
 
 /* n colours of a brewer / viridis scale (NA past the palette). */
-static int np_palette(const cc_scale *s, int n, cc_rgba *out)
+static int np_palette(const cy_scale *s, int n, cy_rgba *out)
 {
-    const cc_scale_opts *o = s->opts;
-    if (o->palette) return cc_brewer_colours(o->palette, n, o->direction, np_na(s).col, out);
-    if (!cc_viridis_colours(o->viridis, n, o->vbegin, o->vend, o->direction, out)) return 0;
+    const cy_scale_opts *o = s->opts;
+    if (o->palette) return cy_brewer_colours(o->palette, n, o->direction, np_na(s).col, out);
+    if (!cy_viridis_colours(o->viridis, n, o->vbegin, o->vend, o->direction, out)) return 0;
     for (int i = 0; i < n; i++) out[i].a = (float)o->valpha;
     return n;
 }
 
-cc_np_val cc_scale_value_disc(const cc_scale *s, int idx)
+cy_np_val cy_scale_value_disc(const cy_scale *s, int idx)
 {
     if (idx < 0) return np_na(s);
-    cc_np_val v;
+    cy_np_val v;
     memset(&v, 0, sizeof v);
     v.num = NAN;
-    const cc_scale_opts *o = s->opts;
-    if (o && o->np_kind == CC_NP_BREWER) {
-        cc_rgba cols[256];
+    const cy_scale_opts *o = s->opts;
+    if (o && o->np_kind == CY_NP_BREWER) {
+        cy_rgba cols[256];
         int n = s->nlevels < 256 ? s->nlevels : 256;
         if (idx >= n || !np_palette(s, n, cols)) return np_na(s);
         v.col = cols[idx];
         if (o->palette && v.col.a <= 0) return np_na(s); /* beyond the palette */
         return v;
     }
-    if (o && o->np_kind == CC_NP_MANUAL) {
+    if (o && o->np_kind == CY_NP_MANUAL) {
         int vi = idx;
         if (o->ndbreaks > 0) { /* manual_scale(): unnamed values are named by the breaks */
             vi = -1;
             for (int q = 0; q < o->ndbreaks && q < o->nvalues; q++)
                 if (!strcmp(o->dbreaks[q], s->levels[idx])) vi = q;
         }
-        if (vi >= 0 && vi < o->nvalues) cc_np_parse(s->aes, o->values[vi], &v);
+        if (vi >= 0 && vi < o->nvalues) cy_np_parse(s->aes, o->values[vi], &v);
         else v = np_na(s);
         return v;
     }
     int k = s->nlevels;
     switch (s->aes) {
-    case CC_A_COLOUR:
-    case CC_A_FILL: v.col = cc_pal_hue(idx, k); break;
-    case CC_A_SIZE: v.num = cc_pal_size_ordinal(idx, k, 2, 6); break; /* ordinal 2..6 */
-    case CC_A_ALPHA: v.num = k > 1 ? 0.1 + 0.9 * idx / (k - 1) : 1; break;
-    case CC_A_LINEWIDTH: v.num = k > 1 ? 2 + 4.0 * idx / (k - 1) : 4; break;
-    case CC_A_SHAPE: v.num = cc_pal_shape(idx); break;
-    case CC_A_LINETYPE: v.lt = cc_pal_linetype(idx); break;
+    case CY_A_COLOUR:
+    case CY_A_FILL: v.col = cy_pal_hue(idx, k); break;
+    case CY_A_SIZE: v.num = cy_pal_size_ordinal(idx, k, 2, 6); break; /* ordinal 2..6 */
+    case CY_A_ALPHA: v.num = k > 1 ? 0.1 + 0.9 * idx / (k - 1) : 1; break;
+    case CY_A_LINEWIDTH: v.num = k > 1 ? 2 + 4.0 * idx / (k - 1) : 4; break;
+    case CY_A_SHAPE: v.num = cy_pal_shape(idx); break;
+    case CY_A_LINETYPE: v.lt = cy_pal_linetype(idx); break;
     default: break;
     }
     return v;
 }
 
-cc_np_val cc_scale_value_cont(const cc_scale *s, double t)
+cy_np_val cy_scale_value_cont(const cy_scale *s, double t)
 {
     if (!(t == t)) return np_na(s);
-    cc_np_val v;
+    cy_np_val v;
     memset(&v, 0, sizeof v);
     v.num = NAN;
-    const cc_scale_opts *o = s->opts;
+    const cy_scale_opts *o = s->opts;
     switch (s->aes) {
-    case CC_A_COLOUR:
-    case CC_A_FILL:
-        if (o && o->np_kind == CC_NP_GRADIENT && o->nvalues > 0) {
+    case CY_A_COLOUR:
+    case CY_A_FILL:
+        if (o && o->np_kind == CY_NP_GRADIENT && o->nvalues > 0) {
             /* gradient_n_pal(): positions first mapped to equal steps */
             if (o->ngvalues > 1) {
                 double u = NAN;
@@ -567,38 +567,38 @@ cc_np_val cc_scale_value_cont(const cc_scale *s, double t)
                 }
                 t = u;
             }
-            cc_rgba cols[64];
+            cy_rgba cols[64];
             int n = o->nvalues < 64 ? o->nvalues : 64;
             for (int k = 0; k < n; k++) {
-                cc_np_val c;
-                cc_np_parse(s->aes, o->values[k], &c);
+                cy_np_val c;
+                cy_np_parse(s->aes, o->values[k], &c);
                 cols[k] = c.col;
             }
-            v.col = cc_pal_ramp(cols, n, t, np_na(s).col);
+            v.col = cy_pal_ramp(cols, n, t, np_na(s).col);
         } else {
-            v.col = cc_pal_gradient_default(t);
+            v.col = cy_pal_gradient_default(t);
         }
         break;
-    case CC_A_SIZE: v.num = cc_pal_area(t, 1, 6); break;          /* scale_size: area 1..6 */
-    case CC_A_ALPHA: v.num = 0.1 + 0.9 * t; break;                /* rescale_pal(0.1, 1) */
-    case CC_A_LINEWIDTH: v.num = 1 + 5 * t; break;                /* rescale_pal(1, 6) */
+    case CY_A_SIZE: v.num = cy_pal_area(t, 1, 6); break;          /* scale_size: area 1..6 */
+    case CY_A_ALPHA: v.num = 0.1 + 0.9 * t; break;                /* rescale_pal(0.1, 1) */
+    case CY_A_LINEWIDTH: v.num = 1 + 5 * t; break;                /* rescale_pal(1, 6) */
     default: break;
     }
     return v;
 }
 
-void cc_scale_bin(cc_scale *s)
+void cy_scale_bin(cy_scale *s)
 {
-    const cc_scale_opts *o = s->opts;
+    const cy_scale_opts *o = s->opts;
     double lim[2] = { s->range[0], s->range[1] };
-    double raw[CC_MAX_BREAKS];
+    double raw[CY_MAX_BREAKS];
     int n = 0;
     if (o->nbreaks > 0) {
-        n = o->nbreaks < CC_MAX_BREAKS ? o->nbreaks : CC_MAX_BREAKS;
+        n = o->nbreaks < CY_MAX_BREAKS ? o->nbreaks : CY_MAX_BREAKS;
         memcpy(raw, o->breaks, (size_t)n * sizeof *raw);
     } else if (o->nbreaks == 0) {
-        double b[CC_MAX_BREAKS];
-        int m = cc_extended_breaks(lim[0], lim[1], 5, b, CC_MAX_BREAKS);
+        double b[CY_MAX_BREAKS];
+        int m = cy_extended_breaks(lim[0], lim[1], 5, b, CY_MAX_BREAKS);
         for (int i = 0; i < m; i++) /* oob_discard() */
             if (b[i] >= lim[0] && b[i] <= lim[1]) raw[n++] = b[i];
         int user_limits = o->limits[0] == o->limits[0] || o->limits[1] == o->limits[1];
@@ -634,7 +634,7 @@ void cc_scale_bin(cc_scale *s)
 
 /* Bin index of v among the edges range[0], bins..., range[1] (right-closed,
  * the lowest included); the edge list in edges/nedges. -1 outside. */
-static int bin_of(const cc_scale *s, double v, double *edges, int *nedges)
+static int bin_of(const cy_scale *s, double v, double *edges, int *nedges)
 {
     double e[66];
     int ne = 0;
@@ -649,7 +649,7 @@ static int bin_of(const cc_scale *s, double v, double *edges, int *nedges)
     return ne - 2;
 }
 
-int cc_scale_nbins(const cc_scale *s)
+int cy_scale_nbins(const cy_scale *s)
 {
     double e[66];
     int ne;
@@ -657,16 +657,16 @@ int cc_scale_nbins(const cc_scale *s)
     return ne - 1;
 }
 
-cc_np_val cc_scale_value_num(const cc_scale *s, double v)
+cy_np_val cy_scale_value_num(const cy_scale *s, double v)
 {
-    const cc_scale_opts *o = s->opts;
+    const cy_scale_opts *o = s->opts;
     double lo = s->range[0], hi = s->range[1];
-    if (o && o->np_kind == CC_NP_BINNED) { /* pal_binned(pal_brewer())(nbins)[bin] */
+    if (o && o->np_kind == CY_NP_BINNED) { /* pal_binned(pal_brewer())(nbins)[bin] */
         double e[66];
         int ne, bin = bin_of(s, v, e, &ne);
-        cc_rgba cols[66];
+        cy_rgba cols[66];
         if (bin < 0 || !np_palette(s, ne - 1, cols)) return np_na(s);
-        cc_np_val r;
+        cy_np_val r;
         memset(&r, 0, sizeof r);
         r.num = NAN;
         r.col = cols[bin];
@@ -680,41 +680,41 @@ cc_np_val cc_scale_value_num(const cc_scale *s, double v)
         t = ext > 0 ? (v - o->midpoint) / ext + 0.5 : 0.5;
         if (!(v == v)) t = NAN;
     } else {
-        t = cc_rescale(v, lo, hi);
+        t = cy_rescale(v, lo, hi);
     }
-    return cc_scale_value_cont(s, t);
+    return cy_scale_value_cont(s, t);
 }
 
-int cc_scale_map(const cc_scale *s, cc_ldata *d, char *err, size_t errsz)
+int cy_scale_map(const cy_scale *s, cy_ldata *d, char *err, size_t errsz)
 {
-    const cc_vec *v = &d->aes[s->aes];
-    if (v->kind == CC_VEC_NONE) return 0;
+    const cy_vec *v = &d->aes[s->aes];
+    if (v->kind == CY_VEC_NONE) return 0;
     int n = d->n;
     size_t nn = (size_t)(n > 0 ? n : 1);
-    int disc = v->kind == CC_VEC_DISC;
-    int identity = s->opts && s->opts->np_kind == CC_NP_IDENTITY;
-    if (!identity && disc && s->kind == CC_SCALE_CONT) {
-        snprintf(err, errsz, "discrete value supplied to the continuous %s scale", cc_aes_name(s->aes));
+    int disc = v->kind == CY_VEC_DISC;
+    int identity = s->opts && s->opts->np_kind == CY_NP_IDENTITY;
+    if (!identity && disc && s->kind == CY_SCALE_CONT) {
+        snprintf(err, errsz, "discrete value supplied to the continuous %s scale", cy_aes_name(s->aes));
         return -1;
     }
-    if (!identity && !disc && s->kind == CC_SCALE_DISC) {
-        snprintf(err, errsz, "continuous value supplied to the discrete %s scale", cc_aes_name(s->aes));
+    if (!identity && !disc && s->kind == CY_SCALE_DISC) {
+        snprintf(err, errsz, "continuous value supplied to the discrete %s scale", cy_aes_name(s->aes));
         return -1;
     }
-    if (!identity && !disc && (s->aes == CC_A_SHAPE || s->aes == CC_A_LINETYPE)) {
-        snprintf(err, errsz, "a continuous variable cannot be mapped to %s", cc_aes_name(s->aes));
+    if (!identity && !disc && (s->aes == CY_A_SHAPE || s->aes == CY_A_LINETYPE)) {
+        snprintf(err, errsz, "a continuous variable cannot be mapped to %s", cy_aes_name(s->aes));
         return -1;
     }
-    cc_np_val *vals = malloc(nn * sizeof *vals);
+    cy_np_val *vals = malloc(nn * sizeof *vals);
     if (!vals) goto oom;
     for (int i = 0; i < n; i++) {
         if (identity) { /* the data are the values */
-            char buf[CC_NUMBUF];
-            const char *str = disc ? cc_vec_label(v, i) : NULL;
+            char buf[CY_NUMBUF];
+            const char *str = disc ? cy_vec_label(v, i) : NULL;
             if (!disc) {
-                if (s->aes == CC_A_COLOUR || s->aes == CC_A_FILL || s->aes == CC_A_LINETYPE) {
-                    snprintf(err, errsz, "scale_%s_identity(): %s values must be strings", cc_aes_name(s->aes),
-                             cc_aes_name(s->aes));
+                if (s->aes == CY_A_COLOUR || s->aes == CY_A_FILL || s->aes == CY_A_LINETYPE) {
+                    snprintf(err, errsz, "scale_%s_identity(): %s values must be strings", cy_aes_name(s->aes),
+                             cy_aes_name(s->aes));
                     goto fail;
                 }
                 snprintf(buf, sizeof buf, "%.17g", v->num[i]);
@@ -722,40 +722,40 @@ int cc_scale_map(const cc_scale *s, cc_ldata *d, char *err, size_t errsz)
             }
             if (!str) {
                 vals[i] = np_na(s);
-            } else if (cc_np_parse(s->aes, str, &vals[i])) {
-                snprintf(err, errsz, "scale_%s_identity(): unknown colour \"%s\"", cc_aes_name(s->aes), str);
+            } else if (cy_np_parse(s->aes, str, &vals[i])) {
+                snprintf(err, errsz, "scale_%s_identity(): unknown colour \"%s\"", cy_aes_name(s->aes), str);
                 goto fail;
             }
         } else if (disc) {
-            vals[i] = cc_scale_value_disc(s, cc_scale_level_index(s, cc_vec_label(v, i)));
+            vals[i] = cy_scale_value_disc(s, cy_scale_level_index(s, cy_vec_label(v, i)));
         } else {
-            vals[i] = cc_scale_value_num(s, v->num[i]);
+            vals[i] = cy_scale_value_num(s, v->num[i]);
         }
     }
     switch (s->aes) {
-    case CC_A_COLOUR:
-    case CC_A_FILL: {
-        cc_rgba *c = malloc(nn * sizeof *c);
+    case CY_A_COLOUR:
+    case CY_A_FILL: {
+        cy_rgba *c = malloc(nn * sizeof *c);
         if (!c) goto oom;
         for (int i = 0; i < n; i++) c[i] = vals[i].col;
-        if (s->aes == CC_A_COLOUR) free(d->colour_v), d->colour_v = c;
+        if (s->aes == CY_A_COLOUR) free(d->colour_v), d->colour_v = c;
         else free(d->fill_v), d->fill_v = c;
         break;
     }
-    case CC_A_SIZE:
-    case CC_A_ALPHA:
-    case CC_A_LINEWIDTH:
-    case CC_A_SHAPE: {
+    case CY_A_SIZE:
+    case CY_A_ALPHA:
+    case CY_A_LINEWIDTH:
+    case CY_A_SHAPE: {
         double *o = malloc(nn * sizeof *o);
         if (!o) goto oom;
         for (int i = 0; i < n; i++) o[i] = vals[i].num;
-        if (s->aes == CC_A_SIZE) free(d->size_v), d->size_v = o;
-        else if (s->aes == CC_A_ALPHA) free(d->alpha_v), d->alpha_v = o;
-        else if (s->aes == CC_A_LINEWIDTH) free(d->linewidth_v), d->linewidth_v = o;
+        if (s->aes == CY_A_SIZE) free(d->size_v), d->size_v = o;
+        else if (s->aes == CY_A_ALPHA) free(d->alpha_v), d->alpha_v = o;
+        else if (s->aes == CY_A_LINEWIDTH) free(d->linewidth_v), d->linewidth_v = o;
         else free(d->shape_v), d->shape_v = o;
         break;
     }
-    case CC_A_LINETYPE: {
+    case CY_A_LINETYPE: {
         const char **o = malloc(nn * sizeof *o);
         if (!o) goto oom;
         for (int i = 0; i < n; i++) o[i] = vals[i].lt;
@@ -769,7 +769,7 @@ int cc_scale_map(const cc_scale *s, cc_ldata *d, char *err, size_t errsz)
     free(vals);
     return 0;
 oom:
-    snprintf(err, errsz, "out of memory mapping %s", cc_aes_name(s->aes));
+    snprintf(err, errsz, "out of memory mapping %s", cy_aes_name(s->aes));
 fail:
     free(vals);
     return -1;

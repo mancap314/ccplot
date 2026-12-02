@@ -2,38 +2,38 @@
  * Legends: ggplot2's guide_legend and guide_colourbar.
  * SPDX-License-Identifier: MIT
  */
-#ifndef CC_LAYOUT_LEGEND_H
-#define CC_LAYOUT_LEGEND_H
+#ifndef CY_LAYOUT_LEGEND_H
+#define CY_LAYOUT_LEGEND_H
 
 #include "geom/geom.h"
 #include "grammar/build.h"
 #include "layout/gtable.h"
 
-#define CC_LEGEND_MAX_KEYS 64
-#define CC_LEGEND_MAX 8
+#define CY_LEGEND_MAX_KEYS 64
+#define CY_LEGEND_MAX 8
 
 typedef struct {
     int colourbar;                       /* continuous colour/fill: a bar */
-    char title[CC_LABEL_MAX];
-    int has[CC_NP_COUNT];                /* aesthetics this legend shows */
+    char title[CY_LABEL_MAX];
+    int has[CY_NP_COUNT];                /* aesthetics this legend shows */
     int nkeys;
-    char label[CC_LEGEND_MAX_KEYS][CC_LABEL_MAX];
-    int level[CC_LEGEND_MAX_KEYS];       /* discrete: the scale level of each key */
+    char label[CY_LEGEND_MAX_KEYS][CY_LABEL_MAX];
+    int level[CY_LEGEND_MAX_KEYS];       /* discrete: the scale level of each key */
     /* per-key values of the shown aesthetics */
-    cc_rgba colour[CC_LEGEND_MAX_KEYS], fill[CC_LEGEND_MAX_KEYS];
-    double size[CC_LEGEND_MAX_KEYS], alpha[CC_LEGEND_MAX_KEYS];
-    double shape[CC_LEGEND_MAX_KEYS], linewidth[CC_LEGEND_MAX_KEYS];
-    const char *linetype[CC_LEGEND_MAX_KEYS];
+    cy_rgba colour[CY_LEGEND_MAX_KEYS], fill[CY_LEGEND_MAX_KEYS];
+    double size[CY_LEGEND_MAX_KEYS], alpha[CY_LEGEND_MAX_KEYS];
+    double shape[CY_LEGEND_MAX_KEYS], linewidth[CY_LEGEND_MAX_KEYS];
+    const char *linetype[CY_LEGEND_MAX_KEYS];
     /* colour bar: break positions as fractions of the bar */
     int bar_np;
-    double bar_frac[CC_LEGEND_MAX_KEYS];
+    double bar_frac[CY_LEGEND_MAX_KEYS];
     int steps;                           /* coloursteps: equal blocks, one per bin */
     int reverse;                         /* colour bar drawn reversed */
     double nrow, ncol;                   /* key grid; NA: the default */
     int byrow;
     double order;                        /* guide order; NA or 0: unordered */
     int discrete;                        /* keys are levels of a discrete scale */
-} cc_legend;
+} cy_legend;
 
 /*
  * Builds the legends of a built plot: one per non-position scale used by a
@@ -41,17 +41,17 @@ typedef struct {
  * Legends with the same title and labels are merged (e.g. colour and shape
  * both mapped to one variable). Returns the number of legends.
  */
-int cc_legends_build(const cc_plot_impl *p, const cc_built *b, cc_legend *out, int max);
+int cy_legends_build(const cy_plot_impl *p, const cy_built *b, cy_legend *out, int max);
 
 /* Sorts legends by their guide's order (unordered ones last, stable). */
-void cc_legends_order(cc_legend *lg, int n);
+void cy_legends_order(cy_legend *lg, int n);
 
 /* Size in px of one legend; horizontal = 1 for top/bottom legends. */
-cc_size cc_legend_measure(cc_fontset *fs, const cc_theme *t, const cc_plot_impl *p,
-                          const cc_built *b, const cc_legend *lg, double dpi, int horizontal);
+cy_size cy_legend_measure(cy_fontset *fs, const cy_theme *t, const cy_plot_impl *p,
+                          const cy_built *b, const cy_legend *lg, double dpi, int horizontal);
 
 /* Draws a legend into box (its measured size). */
-void cc_legend_draw(const cc_draw_ctx *ctx, const cc_theme *t, const cc_plot_impl *p,
-                    const cc_built *b, const cc_legend *lg, cc_box box, int horizontal);
+void cy_legend_draw(const cy_draw_ctx *ctx, const cy_theme *t, const cy_plot_impl *p,
+                    const cy_built *b, const cy_legend *lg, cy_box box, int horizontal);
 
-#endif /* CC_LAYOUT_LEGEND_H */
+#endif /* CY_LAYOUT_LEGEND_H */

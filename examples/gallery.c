@@ -1,5 +1,5 @@
 /*
- * ccplot gallery: renders every example below to <outdir>/<name>.png and,
+ * cyplot gallery: renders every example below to <outdir>/<name>.png and,
  * given this source file, writes <outdir>/README.md with each image next to
  * the exact code that produced it (copied from the function bodies below,
  * so the page can never drift from the code).
@@ -15,11 +15,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "ccplot.h"
+#include "cyplot.h"
 
 static Image *scatter(void)
 {
-    Image *img = ccplot(mpg, aes("displ", "hwy", .colour = "class"))
+    Image *img = cyplot(mpg, aes("displ", "hwy", .colour = "class"))
                      ->geom_point()
                      ->render(640, 440);
     return img;
@@ -27,7 +27,7 @@ static Image *scatter(void)
 
 static Image *bubbles(void)
 {
-    Image *img = ccplot(mtcars, aes("wt", "mpg", .size = "hp", .colour = "factor(cyl)"))
+    Image *img = cyplot(mtcars, aes("wt", "mpg", .size = "hp", .colour = "factor(cyl)"))
                      ->geom_point(.alpha = 0.7)
                      ->labs(.x = "Weight (1000 lbs)", .y = "Miles per gallon",
                             .colour = "Cylinders", .size = "Horsepower")
@@ -37,7 +37,7 @@ static Image *bubbles(void)
 
 static Image *colourbar(void)
 {
-    Image *img = ccplot(iris, aes("Sepal.Length", "Petal.Length", .colour = "Petal.Width"))
+    Image *img = cyplot(iris, aes("Sepal.Length", "Petal.Length", .colour = "Petal.Width"))
                      ->geom_point(.size = 2.5)
                      ->theme_classic()
                      ->render(640, 440);
@@ -46,7 +46,7 @@ static Image *colourbar(void)
 
 static Image *lines(void)
 {
-    Image *img = ccplot(mtcars, aes("wt", "mpg", .colour = "factor(cyl)"))
+    Image *img = cyplot(mtcars, aes("wt", "mpg", .colour = "factor(cyl)"))
                      ->geom_line(.linewidth = 0.8)
                      ->geom_point(.size = 2)
                      ->labs(.title = "Weight vs. mileage", .subtitle = "by number of cylinders",
@@ -57,7 +57,7 @@ static Image *lines(void)
 
 static Image *text_labels(void)
 {
-    Image *img = ccplot(mtcars, aes("hp", "qsec", .label = "cyl", .colour = "factor(gear)"))
+    Image *img = cyplot(mtcars, aes("hp", "qsec", .label = "cyl", .colour = "factor(gear)"))
                      ->geom_text(.size = 4.5, .fontface = "bold")
                      ->labs(.colour = "gears")
                      ->render(640, 440);
@@ -66,7 +66,7 @@ static Image *text_labels(void)
 
 static Image *stacked_bars(void)
 {
-    Image *img = ccplot(mpg, aes("class", .fill = "drv"))
+    Image *img = cyplot(mpg, aes("class", .fill = "drv"))
                      ->geom_bar()
                      ->theme_minimal()
                      ->theme(.legend_position = "bottom")
@@ -81,7 +81,7 @@ static Image *columns(void)
         ->col_d("balance", (double[]){ 12, -4.5, 7, 15.2, -9, 3 }, 6)
         ->col_s("result", (const char *[]){ "gain", "loss", "gain", "gain", "loss", "gain" }, 6)
         ->$$;
-    Image *img = ccplot(df, aes("quarter", "balance", .fill = "result"))
+    Image *img = cyplot(df, aes("quarter", "balance", .fill = "result"))
                      ->geom_col(.width = 0.7)
                      ->geom_hline(.yintercept = 0)
                      ->theme_light()
@@ -92,7 +92,7 @@ static Image *columns(void)
 
 static Image *histogram(void)
 {
-    Image *img = ccplot(iris, aes("Sepal.Length", .fill = "Species"))
+    Image *img = cyplot(iris, aes("Sepal.Length", .fill = "Species"))
                      ->geom_histogram(.binwidth = 0.2, .colour = "white", .linewidth = 0.3)
                      ->render(640, 440);
     return img;
@@ -108,7 +108,7 @@ static Image *areas(void)
         series[i] = i < 8 ? "north" : "south";
     }
     DataFrame *df = df_new()->col_d("t", t, 16)->col_d("v", v, 16)->col_s("series", series, 16)->$$;
-    Image *img = ccplot(df, aes("t", "v", .fill = "series"))
+    Image *img = cyplot(df, aes("t", "v", .fill = "series"))
                      ->geom_area(.colour = "black", .linewidth = 0.3, .alpha = 0.8)
                      ->render(640, 440);
     df_free(df);
@@ -117,7 +117,7 @@ static Image *areas(void)
 
 static Image *reference_lines(void)
 {
-    Image *img = ccplot(mtcars, aes("wt", "mpg"))
+    Image *img = cyplot(mtcars, aes("wt", "mpg"))
                      ->geom_point()
                      ->geom_hline(.yintercept = 20, .colour = "firebrick", .linetype = "dashed")
                      ->geom_vline(.xintercept = 3.5, .colour = "steelblue")
@@ -128,7 +128,7 @@ static Image *reference_lines(void)
 
 static Image *wrap(void)
 {
-    Image *img = ccplot(mpg, aes("displ", "hwy"))
+    Image *img = cyplot(mpg, aes("displ", "hwy"))
                      ->geom_point(.colour = "grey30")
                      ->facet_wrap("~ class", .nrow = 2)
                      ->theme_bw()
@@ -138,7 +138,7 @@ static Image *wrap(void)
 
 static Image *grid(void)
 {
-    Image *img = ccplot(mpg, aes("displ", "hwy", .colour = "class"))
+    Image *img = cyplot(mpg, aes("displ", "hwy", .colour = "class"))
                      ->geom_point()
                      ->facet_grid("drv ~ cyl")
                      ->render(640, 440);
@@ -147,7 +147,7 @@ static Image *grid(void)
 
 static Image *free_scales(void)
 {
-    Image *img = ccplot(mpg, aes("displ", "hwy"))
+    Image *img = cyplot(mpg, aes("displ", "hwy"))
                      ->geom_point()
                      ->facet_wrap("~ drv", .scales = "free")
                      ->render(640, 440);
@@ -156,7 +156,7 @@ static Image *free_scales(void)
 
 static Image *rotated_labels(void)
 {
-    Image *img = ccplot(mpg, aes("manufacturer"))
+    Image *img = cyplot(mpg, aes("manufacturer"))
                      ->geom_bar(.fill = "steelblue")
                      ->guides(.x = guide_axis(.angle = 45))
                      ->render(640, 440);
@@ -165,7 +165,7 @@ static Image *rotated_labels(void)
 
 static Image *zoom(void)
 {
-    Image *img = ccplot(mtcars, aes("wt", "mpg"))
+    Image *img = cyplot(mtcars, aes("wt", "mpg"))
                      ->geom_point(.size = 3)
                      ->geom_line(.colour = "grey50")
                      ->coord_cartesian(.xlim = { 2, 4 }, .ylim = { 15, 25 })
@@ -175,7 +175,7 @@ static Image *zoom(void)
 
 static Image *dark(void)
 {
-    Image *img = ccplot(mpg, aes("cty", "hwy", .colour = "displ"))
+    Image *img = cyplot(mpg, aes("cty", "hwy", .colour = "displ"))
                      ->geom_point(.size = 2)
                      ->theme_dark()
                      ->render(640, 440);
@@ -184,7 +184,7 @@ static Image *dark(void)
 
 static Image *custom_theme(void)
 {
-    Image *img = ccplot(mpg, aes("class", "hwy", .colour = "drv"))
+    Image *img = cyplot(mpg, aes("class", "hwy", .colour = "drv"))
                      ->geom_point()
                      ->labs(.title = "Highway mileage by class")
                      ->theme(.axis_text_x = element_text(.angle = 45, .hjust = 1, .vjust = 1),
@@ -200,7 +200,7 @@ static Image *custom_theme(void)
 
 static Image *violin_box(void)
 {
-    Image *img = ccplot(mpg, aes("class", "hwy"))
+    Image *img = cyplot(mpg, aes("class", "hwy"))
                      ->geom_violin(.fill = "grey90", .scale = "width")
                      ->geom_boxplot(.width = 0.15, .outliers = 0)
                      ->render(640, 440);
@@ -209,7 +209,7 @@ static Image *violin_box(void)
 
 static Image *densities(void)
 {
-    Image *img = ccplot(mpg, aes("hwy", .fill = "drv"))
+    Image *img = cyplot(mpg, aes("hwy", .fill = "drv"))
                      ->geom_density(.alpha = 0.5)
                      ->labs(.x = "Highway mileage", .fill = "Drive")
                      ->render(640, 440);
@@ -218,7 +218,7 @@ static Image *densities(void)
 
 static Image *smooth(void)
 {
-    Image *img = ccplot(mpg, aes("displ", "hwy"))
+    Image *img = cyplot(mpg, aes("displ", "hwy"))
                      ->geom_point(.alpha = 0.5)
                      ->geom_smooth()
                      ->render(640, 440);
@@ -232,7 +232,7 @@ static Image *error_bars(void)
                         ->col_d("mean", (double[]){ 4.1, 5.3, 6.8, 7.2 }, 4)
                         ->col_d("se", (double[]){ 0.4, 0.5, 0.6, 0.9 }, 4)
                         ->$$;
-    Image *img = ccplot(df, aes("factor(treatment, levels = c('control', 'low', 'medium', 'high'))", "mean"))
+    Image *img = cyplot(df, aes("factor(treatment, levels = c('control', 'low', 'medium', 'high'))", "mean"))
                      ->geom_col(.fill = "steelblue", .width = 0.6)
                      ->geom_errorbar(aes(.ymin = "mean - se", .ymax = "mean + se"), .width = 0.2)
                      ->labs(.x = "Treatment", .y = "Response (mean and SE)")
@@ -250,7 +250,7 @@ static Image *heatmap(void)
             z[i * 30 + j] = sin(i / 4.0) * cos(j / 5.0) + i / 40.0;
         }
     DataFrame *df = df_new()->col_d("x", x, 900)->col_d("y", y, 900)->col_d("z", z, 900)->$$;
-    Image *img = ccplot(df, aes("x", "y", .fill = "z"))
+    Image *img = cyplot(df, aes("x", "y", .fill = "z"))
                      ->geom_raster()
                      ->scale_fill_viridis_c(.option = "magma")
                      ->coord_fixed()
@@ -261,7 +261,7 @@ static Image *heatmap(void)
 
 static Image *hexbins(void)
 {
-    Image *img = ccplot(economics, aes("unemploy", "psavert"))
+    Image *img = cyplot(economics, aes("unemploy", "psavert"))
                      ->geom_hex(.bins = 20)
                      ->scale_fill_viridis_c()
                      ->render(640, 440);
@@ -270,7 +270,7 @@ static Image *hexbins(void)
 
 static Image *density_2d(void)
 {
-    Image *img = ccplot(mpg, aes("displ", "hwy"))
+    Image *img = cyplot(mpg, aes("displ", "hwy"))
                      ->geom_point(.alpha = 0.3)
                      ->geom_density_2d()
                      ->render(640, 440);
@@ -279,7 +279,7 @@ static Image *density_2d(void)
 
 static Image *dodged_bars(void)
 {
-    Image *img = ccplot(mpg, aes("class", .fill = "drv"))
+    Image *img = cyplot(mpg, aes("class", .fill = "drv"))
                      ->geom_bar(.position = "dodge")
                      ->scale_fill_brewer(.palette = "Set2")
                      ->render(640, 440);
@@ -288,7 +288,7 @@ static Image *dodged_bars(void)
 
 static Image *proportions(void)
 {
-    Image *img = ccplot(mpg, aes("class", .fill = "drv"))
+    Image *img = cyplot(mpg, aes("class", .fill = "drv"))
                      ->geom_bar(.position = "fill")
                      ->scale_y_continuous(.label_fn = label_percent(), .name = "Share")
                      ->scale_fill_viridis_d()
@@ -298,7 +298,7 @@ static Image *proportions(void)
 
 static Image *jitter(void)
 {
-    Image *img = ccplot(mpg, aes("drv", "hwy", .colour = "drv"))
+    Image *img = cyplot(mpg, aes("drv", "hwy", .colour = "drv"))
                      ->geom_boxplot(.outliers = 0)
                      ->geom_jitter(.width = 0.2, .height = 0, .alpha = 0.5)
                      ->theme(.legend_position = "none")
@@ -308,7 +308,7 @@ static Image *jitter(void)
 
 static Image *dates(void)
 {
-    Image *img = ccplot(economics, aes("date", "psavert"))
+    Image *img = cyplot(economics, aes("date", "psavert"))
                      ->geom_area(.fill = "lightblue", .colour = "steelblue")
                      ->scale_x_date(.date_breaks = "10 years", .date_labels = "%Y")
                      ->labs(.x = "", .y = "Personal savings rate (%)")
@@ -318,7 +318,7 @@ static Image *dates(void)
 
 static Image *log_scale(void)
 {
-    Image *img = ccplot(economics, aes("date", "unemploy"))
+    Image *img = cyplot(economics, aes("date", "unemploy"))
                      ->geom_line(.colour = "firebrick")
                      ->scale_y_log10(.label_fn = label_comma())
                      ->labs(.y = "Unemployed (thousands, log scale)")
@@ -328,7 +328,7 @@ static Image *log_scale(void)
 
 static Image *diverging(void)
 {
-    Image *img = ccplot(mtcars, aes("wt", "mpg", .colour = "mpg - 20"))
+    Image *img = cyplot(mtcars, aes("wt", "mpg", .colour = "mpg - 20"))
                      ->geom_point(.size = 3)
                      ->scale_colour_gradient2(.low = "firebrick", .mid = "grey85", .high = "steelblue")
                      ->labs(.colour = "mpg - 20")
@@ -338,19 +338,19 @@ static Image *diverging(void)
 
 static Image *manual_colours(void)
 {
-    Image *img = ccplot(mpg, aes("displ", "hwy", .colour = "drv", .shape = "drv"))
+    Image *img = cyplot(mpg, aes("displ", "hwy", .colour = "drv", .shape = "drv"))
                      ->geom_point(.size = 2.5)
-                     ->scale_colour_manual(.values = cc_s("darkorange", "purple", "cyan4"),
-                                           .labels = cc_s("4wd", "front", "rear"))
-                     ->scale_shape_manual(.values = cc_s("16", "17", "15"),
-                                          .labels = cc_s("4wd", "front", "rear"))
+                     ->scale_colour_manual(.values = cy_s("darkorange", "purple", "cyan4"),
+                                           .labels = cy_s("4wd", "front", "rear"))
+                     ->scale_shape_manual(.values = cy_s("16", "17", "15"),
+                                          .labels = cy_s("4wd", "front", "rear"))
                      ->render(640, 440);
     return img;
 }
 
 static Image *flipped(void)
 {
-    Image *img = ccplot(mpg, aes("class", "hwy"))
+    Image *img = cyplot(mpg, aes("class", "hwy"))
                      ->geom_boxplot(.fill = "wheat")
                      ->coord_flip()
                      ->render(640, 440);
@@ -364,7 +364,7 @@ static Image *pie(void)
                         ->col_s("browser", (const char *[]){ "Alpha", "Beta", "Gamma", "Delta" }, 4)
                         ->col_d("share", (double[]){ 45, 25, 20, 10 }, 4)
                         ->$$;
-    Image *img = ccplot(df, aes("x", "share", .fill = "browser"))
+    Image *img = cyplot(df, aes("x", "share", .fill = "browser"))
                      ->geom_col(.width = 1, .colour = "white")
                      ->coord_polar(.theta = "y")
                      ->theme_void()
@@ -375,7 +375,7 @@ static Image *pie(void)
 
 static Image *radial(void)
 {
-    Image *img = ccplot(mpg, aes("class", .fill = "drv"))
+    Image *img = cyplot(mpg, aes("class", .fill = "drv"))
                      ->geom_bar()
                      ->coord_radial(.inner_radius = 0.3)
                      ->render(640, 440);
@@ -384,7 +384,7 @@ static Image *radial(void)
 
 static Image *transformed(void)
 {
-    Image *img = ccplot(economics, aes("pce", "unemploy"))
+    Image *img = cyplot(economics, aes("pce", "unemploy"))
                      ->geom_point(.alpha = 0.4)
                      ->geom_smooth(.method = "lm")
                      ->coord_transform(.x = "log10", .y = "log10")
@@ -394,7 +394,7 @@ static Image *transformed(void)
 
 static Image *expressions(void)
 {
-    Image *img = ccplot(mpg, aes("cut_width(displ, 1)", "hwy/cty"))
+    Image *img = cyplot(mpg, aes("cut_width(displ, 1)", "hwy/cty"))
                      ->geom_boxplot(.fill = "lightgreen")
                      ->labs(.x = "Engine size (L, binned)", .y = "Highway / city mileage")
                      ->render(640, 440);
@@ -403,7 +403,7 @@ static Image *expressions(void)
 
 static Image *after_stat(void)
 {
-    Image *img = ccplot(mpg, aes("hwy"))
+    Image *img = cyplot(mpg, aes("hwy"))
                      ->geom_histogram(aes(.y = "after_stat(density)"), .binwidth = 2, .fill = "grey70")
                      ->geom_density(.colour = "firebrick", .linewidth = 1)
                      ->render(640, 440);
@@ -412,7 +412,7 @@ static Image *after_stat(void)
 
 static Image *annotations(void)
 {
-    Image *img = ccplot(economics, aes("date", "unemploy"))
+    Image *img = cyplot(economics, aes("date", "unemploy"))
                      ->annotate("rect", .xmin = 14245, .xmax = 14792, .ymin = -INFINITY, .ymax = INFINITY,
                                 .fill = "red", .alpha = 0.15)
                      ->geom_line()
@@ -425,7 +425,7 @@ static Image *annotations(void)
 
 static Image *legend_layout(void)
 {
-    Image *img = ccplot(mpg, aes("displ", "hwy", .colour = "class"))
+    Image *img = cyplot(mpg, aes("displ", "hwy", .colour = "class"))
                      ->geom_point()
                      ->guides(.colour = guide_legend(.nrow = 2, .title = "Vehicle class"))
                      ->theme(.legend_position = "bottom")
@@ -435,7 +435,7 @@ static Image *legend_layout(void)
 
 static Image *dark_ink(void)
 {
-    Image *img = ccplot(mpg, aes("displ", "hwy", .colour = "drv"))
+    Image *img = cyplot(mpg, aes("displ", "hwy", .colour = "drv"))
                      ->geom_point()
                      ->geom_smooth(.method = "lm")
                      ->labs(.title = "Light on dark", .subtitle = "theme_grey(ink = \"white\", paper = \"grey15\")")
@@ -446,7 +446,7 @@ static Image *dark_ink(void)
 
 static Image *minimal_titles(void)
 {
-    Image *img = ccplot(mpg, aes("hwy", .fill = "class"))
+    Image *img = cyplot(mpg, aes("hwy", .fill = "class"))
                      ->geom_histogram(.binwidth = 2)
                      ->labs(.title = "Highway mileage", .subtitle = "Centred over the whole plot",
                             .caption = "Data: EPA (mpg)")
@@ -603,8 +603,8 @@ static int write_page(const char *dir, const char *src)
     FILE *out = fopen(path, "wb");
     if (!out) return -1;
     fprintf(out,
-            "# ccplot gallery\n\n"
-            "Each image below was rendered by ccplot from the C code under it, with the\n"
+            "# cyplot gallery\n\n"
+            "Each image below was rendered by cyplot from the C code under it, with the\n"
             "equivalent ggplot2 call for comparison. The page is generated by\n"
             "[examples/gallery.c](../../examples/gallery.c) (`cmake --build <dir> --target gallery_docs`),\n"
             "which copies the code from its own source, so code and images always match.\n\n");
@@ -630,12 +630,12 @@ static int write_page(const char *dir, const char *src)
             "Every plot above can also be written as vector graphics, with the same layout\n"
             "(text stays selectable text in the embedded Liberation Sans):\n\n"
             "```c\n"
-            "Plot *p = ccplot(mpg, aes(\"displ\", \"hwy\", .colour = \"class\"))->geom_point()->$$;\n"
+            "Plot *p = cyplot(mpg, aes(\"displ\", \"hwy\", .colour = \"class\"))->geom_point()->$$;\n"
             "p->save_svg(\"scatter.svg\", 640, 440);                       /* pixels at 96 dpi */\n"
             "p->save_pdf(\"scatter.pdf\", 640, 440);\n"
             "p->ggsave(\"figure1.pdf\", 6, 4);                              /* 6 x 4 in */\n"
             "p->ggsave(\"figure1.png\", 15, 10, .units = \"cm\", .dpi = 600);\n"
-            "ccplot_free(p);\n"
+            "cyplot_free(p);\n"
             "```\n\n"
             "ggplot2: `ggsave(\"figure1.pdf\", p, width = 6, height = 4)`.\n");
     if (fclose(out) != 0) rc = -1;
@@ -656,8 +656,8 @@ int main(int argc, char **argv)
         snprintf(path, sizeof path, "%s/%s.png", dir, entries[i].name);
         Image *img = entries[i].fn();
         if (!img || image_save_png(img, path) != 0) {
-            fprintf(stderr, "%s: %s\n", path, ccplot_last_error());
-            ccplot_clear_error();
+            fprintf(stderr, "%s: %s\n", path, cyplot_last_error());
+            cyplot_clear_error();
             failures++;
         }
         image_free(img);

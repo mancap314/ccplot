@@ -26,29 +26,29 @@ typedef struct {
 static int cmp_str_ref(const void *a, const void *b)
 {
     const str_ref *x = a, *y = b;
-    return cc_collate(x->v[x->i], y->v[y->i]);
+    return cy_collate(x->v[x->i], y->v[y->i]);
 }
 
 /* Fills rank[i] with the position of row i's value in the column's value
  * order (equal values get equal ranks; NA ranks last). */
-static int column_ranks(const CcDataFrame *df, int col, int n, int *rank)
+static int column_ranks(const CyDataFrame *df, int col, int n, int *rank)
 {
-    switch (cc_df_type(df, col)) {
-    case CC_COL_FACTOR: {
-        const int *codes = cc_df_codes(df, col);
-        int nl = cc_df_nlevels(df, col);
+    switch (cy_df_type(df, col)) {
+    case CY_COL_FACTOR: {
+        const int *codes = cy_df_codes(df, col);
+        int nl = cy_df_nlevels(df, col);
         for (int i = 0; i < n; i++) rank[i] = codes[i] >= 0 ? codes[i] : nl;
         return 0;
     }
-    case CC_COL_NUM:
-    case CC_COL_DATE:
-    case CC_COL_DATETIME: {
-        const double *v = cc_df_num(df, col);
+    case CY_COL_NUM:
+    case CY_COL_DATE:
+    case CY_COL_DATETIME: {
+        const double *v = cy_df_num(df, col);
         num_ref *r = malloc((size_t)(n ? n : 1) * sizeof *r);
         if (!r) return -1;
         int m = 0;
         for (int i = 0; i < n; i++)
-            if (!cc_is_na(v[i])) r[m].v = v, r[m].i = i, m++;
+            if (!cy_is_na(v[i])) r[m].v = v, r[m].i = i, m++;
         qsort(r, (size_t)m, sizeof *r, cmp_num_ref);
         int k = -1;
         for (int j = 0; j < m; j++) {
@@ -56,12 +56,12 @@ static int column_ranks(const CcDataFrame *df, int col, int n, int *rank)
             rank[r[j].i] = k;
         }
         for (int i = 0; i < n; i++)
-            if (cc_is_na(v[i])) rank[i] = k + 1;
+            if (cy_is_na(v[i])) rank[i] = k + 1;
         free(r);
         return 0;
     }
-    case CC_COL_STR: {
-        const char *const *v = cc_df_str(df, col);
+    case CY_COL_STR: {
+        const char *const *v = cy_df_str(df, col);
         str_ref *r = malloc((size_t)(n ? n : 1) * sizeof *r);
         if (!r) return -1;
         int m = 0;
@@ -111,15 +111,15 @@ static void merge_sort(int *idx, int *tmp, int n, const tuple_ctx *c)
     memcpy(idx, tmp, (size_t)n * sizeof *idx);
 }
 
-int cc_df_group_ids(const CcDataFrame *df, const int *cols, int ncols, int *group)
+int cy_df_group_ids(const CyDataFrame *df, const int *cols, int ncols, int *group)
 {
-    int n = cc_df_nrow(df);
+    int n = cy_df_nrow(df);
     if (ncols <= 0) {
         for (int i = 0; i < n; i++) group[i] = 0;
         return 1;
     }
     for (int k = 0; k < ncols; k++)
-        if (cc_df_type(df, cols[k]) == 0) return -1;
+        if (cy_df_type(df, cols[k]) == 0) return -1;
     if (n == 0) return 0;
 
     int ngroups = -1;

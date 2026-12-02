@@ -18,7 +18,7 @@ static char *dupstr(const char *s)
     return r;
 }
 
-void cc_vec_free(cc_vec *v)
+void cy_vec_free(cy_vec *v)
 {
     free(v->num);
     free(v->code);
@@ -28,10 +28,10 @@ void cc_vec_free(cc_vec *v)
     memset(v, 0, sizeof *v);
 }
 
-int cc_vec_new_num(cc_vec *v, int n)
+int cy_vec_new_num(cy_vec *v, int n)
 {
     memset(v, 0, sizeof *v);
-    v->kind = CC_VEC_NUM;
+    v->kind = CY_VEC_NUM;
     v->n = n;
     v->num = malloc((size_t)(n > 0 ? n : 1) * sizeof(double));
     if (!v->num) return -1;
@@ -39,7 +39,7 @@ int cc_vec_new_num(cc_vec *v, int n)
     return 0;
 }
 
-static int copy_levels(cc_vec *dst, const cc_vec *src)
+static int copy_levels(cy_vec *dst, const cy_vec *src)
 {
     dst->nlevels = src->nlevels;
     dst->is_factor = src->is_factor;
@@ -50,33 +50,33 @@ static int copy_levels(cc_vec *dst, const cc_vec *src)
     return 0;
 }
 
-int cc_vec_subset(cc_vec *dst, const cc_vec *src, const int *idx, int m)
+int cy_vec_subset(cy_vec *dst, const cy_vec *src, const int *idx, int m)
 {
     memset(dst, 0, sizeof *dst);
     dst->kind = src->kind;
     dst->n = m;
     dst->mapped_discrete = src->mapped_discrete;
     dst->time_kind = src->time_kind;
-    if (src->kind == CC_VEC_NUM) {
+    if (src->kind == CY_VEC_NUM) {
         dst->num = malloc((size_t)(m > 0 ? m : 1) * sizeof(double));
         if (!dst->num) goto oom;
         for (int i = 0; i < m; i++) dst->num[i] = src->num[idx ? idx[i] : i];
-    } else if (src->kind == CC_VEC_DISC) {
+    } else if (src->kind == CY_VEC_DISC) {
         dst->code = malloc((size_t)(m > 0 ? m : 1) * sizeof(int));
         if (!dst->code || copy_levels(dst, src)) goto oom;
         for (int i = 0; i < m; i++) dst->code[i] = src->code[idx ? idx[i] : i];
     }
     return 0;
 oom:
-    cc_vec_free(dst);
+    cy_vec_free(dst);
     return -1;
 }
 
-int cc_vec_copy(cc_vec *dst, const cc_vec *src) { return cc_vec_subset(dst, src, NULL, src->n); }
+int cy_vec_copy(cy_vec *dst, const cy_vec *src) { return cy_vec_subset(dst, src, NULL, src->n); }
 
-const char *cc_vec_label(const cc_vec *v, int i)
+const char *cy_vec_label(const cy_vec *v, int i)
 {
-    if (v->kind != CC_VEC_DISC || i < 0 || i >= v->n || v->code[i] < 0) return NULL;
+    if (v->kind != CY_VEC_DISC || i < 0 || i >= v->n || v->code[i] < 0) return NULL;
     return v->levels[v->code[i]];
 }
 
@@ -92,18 +92,18 @@ static int cmp_double(const void *a, const void *b)
 
 /* Discrete vector from a numeric column: levels are the sorted unique
  * values, labelled like as.character(). */
-int cc_vec_factor_num(const double *v, int n, int time_kind, cc_vec *out)
+int cy_vec_factor_num(const double *v, int n, int time_kind, cy_vec *out)
 {
     double *u = malloc((size_t)(n > 0 ? n : 1) * sizeof *u);
     if (!u) return -1;
     int m = 0;
     for (int i = 0; i < n; i++)
-        if (!cc_is_na(v[i])) u[m++] = v[i];
+        if (!cy_is_na(v[i])) u[m++] = v[i];
     qsort(u, (size_t)m, sizeof *u, cmp_double);
     int w = 0;
     for (int i = 0; i < m; i++)
         if (w == 0 || u[w - 1] != u[i]) u[w++] = u[i];
-    out->kind = CC_VEC_DISC;
+    out->kind = CY_VEC_DISC;
     out->n = n;
     out->is_factor = 1; /* numeric order, not string order */
     out->nlevels = w;
@@ -112,13 +112,13 @@ int cc_vec_factor_num(const double *v, int n, int time_kind, cc_vec *out)
     if (!out->levels || !out->code) goto oom;
     for (int k = 0; k < w; k++) {
         char buf[64];
-        if (time_kind) cc_format_time(u[k], time_kind == 2, time_kind == 2 ? "%Y-%m-%d %H:%M:%S" : "%Y-%m-%d", buf, sizeof buf);
-        else cc_format_number(u[k], buf);
+        if (time_kind) cy_format_time(u[k], time_kind == 2, time_kind == 2 ? "%Y-%m-%d %H:%M:%S" : "%Y-%m-%d", buf, sizeof buf);
+        else cy_format_number(u[k], buf);
         if (!(out->levels[k] = dupstr(buf))) goto oom;
     }
     for (int i = 0; i < n; i++) {
         out->code[i] = -1;
-        if (cc_is_na(v[i])) continue;
+        if (cy_is_na(v[i])) continue;
         /* binary search in the sorted unique values */
         int lo = 0, hi = w - 1;
         while (lo <= hi) {
@@ -132,17 +132,17 @@ int cc_vec_factor_num(const double *v, int n, int time_kind, cc_vec *out)
     return 0;
 oom:
     free(u);
-    cc_vec_free(out);
+    cy_vec_free(out);
     return -1;
 }
 
 static int cmp_collate_p(const void *a, const void *b)
 {
-    return cc_collate(*(const char *const *)a, *(const char *const *)b);
+    return cy_collate(*(const char *const *)a, *(const char *const *)b);
 }
 
 /* Discrete vector from strings: sorted unique levels (R-like collation). */
-int cc_vec_from_strings(const char *const *v, int n, cc_vec *out)
+int cy_vec_from_strings(const char *const *v, int n, cy_vec *out)
 {
     const char **u = malloc((size_t)(n > 0 ? n : 1) * sizeof *u);
     if (!u) return -1;
@@ -153,7 +153,7 @@ int cc_vec_from_strings(const char *const *v, int n, cc_vec *out)
     int w = 0;
     for (int i = 0; i < m; i++)
         if (w == 0 || strcmp(u[w - 1], u[i]) != 0) u[w++] = u[i];
-    out->kind = CC_VEC_DISC;
+    out->kind = CY_VEC_DISC;
     out->n = n;
     out->nlevels = w;
     out->levels = calloc((size_t)(w > 0 ? w : 1), sizeof(char *));
@@ -166,7 +166,7 @@ int cc_vec_from_strings(const char *const *v, int n, cc_vec *out)
         if (!v[i]) continue;
         int lo = 0, hi = w - 1;
         while (lo <= hi) {
-            int mid = (lo + hi) / 2, c = cc_collate(u[mid], v[i]);
+            int mid = (lo + hi) / 2, c = cy_collate(u[mid], v[i]);
             if (c == 0) c = strcmp(u[mid], v[i]);
             if (c < 0) lo = mid + 1;
             else if (c > 0) hi = mid - 1;
@@ -177,7 +177,7 @@ int cc_vec_from_strings(const char *const *v, int n, cc_vec *out)
     return 0;
 oom:
     free(u);
-    cc_vec_free(out);
+    cy_vec_free(out);
     return -1;
 }
 
@@ -192,29 +192,29 @@ static void trimmed(const char *s, size_t len, char *dst, size_t dstsz)
 }
 
 /* Column j as a vector (factor(): as_factor). 0, or -1 when out of memory. */
-static int column_vec(const CcDataFrame *df, int j, int as_factor, cc_vec *out)
+static int column_vec(const CyDataFrame *df, int j, int as_factor, cy_vec *out)
 {
-    int n = cc_df_nrow(df), rc = 0;
-    switch (cc_df_type(df, j)) {
-    case CC_COL_NUM:
-    case CC_COL_DATE:
-    case CC_COL_DATETIME: {
-        int tk = cc_df_type(df, j) == CC_COL_DATE ? 1 : cc_df_type(df, j) == CC_COL_DATETIME ? 2 : 0;
+    int n = cy_df_nrow(df), rc = 0;
+    switch (cy_df_type(df, j)) {
+    case CY_COL_NUM:
+    case CY_COL_DATE:
+    case CY_COL_DATETIME: {
+        int tk = cy_df_type(df, j) == CY_COL_DATE ? 1 : cy_df_type(df, j) == CY_COL_DATETIME ? 2 : 0;
         if (as_factor) {
-            rc = cc_vec_factor_num(cc_df_num(df, j), n, tk, out);
+            rc = cy_vec_factor_num(cy_df_num(df, j), n, tk, out);
         } else {
-            rc = cc_vec_new_num(out, n);
-            if (!rc) memcpy(out->num, cc_df_num(df, j), (size_t)n * sizeof(double));
+            rc = cy_vec_new_num(out, n);
+            if (!rc) memcpy(out->num, cy_df_num(df, j), (size_t)n * sizeof(double));
             out->time_kind = tk;
         }
         break;
     }
-    case CC_COL_STR:
-        rc = cc_vec_from_strings(cc_df_str(df, j), n, out);
+    case CY_COL_STR:
+        rc = cy_vec_from_strings(cy_df_str(df, j), n, out);
         break;
-    case CC_COL_FACTOR: {
-        int nl = cc_df_nlevels(df, j);
-        out->kind = CC_VEC_DISC;
+    case CY_COL_FACTOR: {
+        int nl = cy_df_nlevels(df, j);
+        out->kind = CY_VEC_DISC;
         out->n = n;
         out->is_factor = 1;
         out->nlevels = nl;
@@ -225,25 +225,25 @@ static int column_vec(const CcDataFrame *df, int j, int as_factor, cc_vec *out)
             break;
         }
         for (int k = 0; k < nl && !rc; k++)
-            if (!(out->levels[k] = dupstr(cc_df_level(df, j, k)))) rc = -1;
-        if (!rc) memcpy(out->code, cc_df_codes(df, j), (size_t)n * sizeof(int));
+            if (!(out->levels[k] = dupstr(cy_df_level(df, j, k)))) rc = -1;
+        if (!rc) memcpy(out->code, cy_df_codes(df, j), (size_t)n * sizeof(int));
         break;
     }
     }
-    if (rc) cc_vec_free(out);
+    if (rc) cy_vec_free(out);
     return rc;
 }
 
 /* Expression variables are the data frame's columns. */
-static int df_lookup(void *ctx, const char *name, cc_vec *out)
+static int df_lookup(void *ctx, const char *name, cy_vec *out)
 {
-    const CcDataFrame *df = ctx;
-    int j = cc_df_find(df, name);
+    const CyDataFrame *df = ctx;
+    int j = cy_df_find(df, name);
     if (j < 0) return 1;
     return column_vec(df, j, 0, out);
 }
 
-int cc_eval_aes(const CcDataFrame *df, const char *expr, cc_vec *out, char *err, size_t errsz)
+int cy_eval_aes(const CyDataFrame *df, const char *expr, cy_vec *out, char *err, size_t errsz)
 {
     memset(out, 0, sizeof *out);
     char e[256];
@@ -252,14 +252,14 @@ int cc_eval_aes(const CcDataFrame *df, const char *expr, cc_vec *out, char *err,
         snprintf(err, errsz, "\"%s\": the layer has no data", e);
         return -1;
     }
-    int j = cc_df_find(df, e);
+    int j = cy_df_find(df, e);
     if (j < 0) {
         /* anything but a column name (as written, even if not syntactic in
          * R): an expression */
-        cc_expr *x;
-        if (cc_expr_parse(expr, &x, err, errsz)) return -1;
-        int rc = cc_expr_eval(x, cc_df_nrow(df), df_lookup, (void *)df, out, err, errsz);
-        cc_expr_free(x);
+        cy_expr *x;
+        if (cy_expr_parse(expr, &x, err, errsz)) return -1;
+        int rc = cy_expr_eval(x, cy_df_nrow(df), df_lookup, (void *)df, out, err, errsz);
+        cy_expr_free(x);
         return rc;
     }
     if (column_vec(df, j, 0, out)) {
@@ -285,9 +285,9 @@ static int cmp_num_ref(const void *a, const void *b)
     return x < y ? -1 : x > y ? 1 : 0;
 }
 
-static int ranks_of(const cc_vec *c, int n, int *rank)
+static int ranks_of(const cy_vec *c, int n, int *rank)
 {
-    if (c->kind == CC_VEC_DISC) {
+    if (c->kind == CY_VEC_DISC) {
         for (int i = 0; i < n; i++) rank[i] = c->code[i] >= 0 ? c->code[i] : c->nlevels;
         return 0;
     }
@@ -295,7 +295,7 @@ static int ranks_of(const cc_vec *c, int n, int *rank)
     if (!r) return -1;
     int m = 0;
     for (int i = 0; i < n; i++)
-        if (!cc_is_na(c->num[i])) r[m].v = c->num, r[m].i = i, m++;
+        if (!cy_is_na(c->num[i])) r[m].v = c->num, r[m].i = i, m++;
     qsort(r, (size_t)m, sizeof *r, cmp_num_ref);
     int k = -1;
     for (int j = 0; j < m; j++) {
@@ -303,7 +303,7 @@ static int ranks_of(const cc_vec *c, int n, int *rank)
         rank[r[j].i] = k;
     }
     for (int i = 0; i < n; i++)
-        if (cc_is_na(c->num[i])) rank[i] = k + 1;
+        if (cy_is_na(c->num[i])) rank[i] = k + 1;
     free(r);
     return 0;
 }
@@ -328,7 +328,7 @@ static void msort(int *idx, int *tmp, int n, int *const *ranks, int nc)
     memcpy(idx, tmp, (size_t)n * sizeof *idx);
 }
 
-int cc_vec_group_ids(const cc_vec *const *cols, int ncols, int n, int *group)
+int cy_vec_group_ids(const cy_vec *const *cols, int ncols, int n, int *group)
 {
     if (ncols <= 0) {
         for (int i = 0; i < n; i++) group[i] = 0;

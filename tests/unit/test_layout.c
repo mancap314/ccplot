@@ -38,36 +38,36 @@ static int first_dark_col(const Image *img, int x0, int x1, int y0, int y1, int 
 
 static void test_gtable(void)
 {
-    cc_gtable g;
-    cc_gt_init(&g);
-    int a = cc_gt_add_col(&g, 10), n1 = cc_gt_add_null_col(&g, 1), n2 = cc_gt_add_null_col(&g, 3);
-    int b = cc_gt_add_col(&g, 20);
-    int r = cc_gt_add_null_row(&g, 1);
-    cc_box area = { 0, 0, 110, 50 };
-    CHECK_EQ_INT(cc_gt_layout(&g, area), 0);
-    cc_box c1 = cc_gt_cell(&g, r, n1, r, n1), c2 = cc_gt_cell(&g, r, n2, r, n2);
+    cy_gtable g;
+    cy_gt_init(&g);
+    int a = cy_gt_add_col(&g, 10), n1 = cy_gt_add_null_col(&g, 1), n2 = cy_gt_add_null_col(&g, 3);
+    int b = cy_gt_add_col(&g, 20);
+    int r = cy_gt_add_null_row(&g, 1);
+    cy_box area = { 0, 0, 110, 50 };
+    CHECK_EQ_INT(cy_gt_layout(&g, area), 0);
+    cy_box c1 = cy_gt_cell(&g, r, n1, r, n1), c2 = cy_gt_cell(&g, r, n2, r, n2);
     CHECK_NEAR(c1.x0, 10, 1e-12);
     CHECK_NEAR(c1.x1 - c1.x0, 20, 1e-12); /* 80 shared 1:3 */
     CHECK_NEAR(c2.x1 - c2.x0, 60, 1e-12);
-    cc_box all = cc_gt_cell(&g, r, a, r, b);
+    cy_box all = cy_gt_cell(&g, r, a, r, b);
     CHECK_NEAR(all.x1, 110, 1e-12);
-    cc_box tiny = { 0, 0, 20, 50 };
-    CHECK_EQ_INT(cc_gt_layout(&g, tiny), -1); /* fixed tracks do not fit */
+    cy_box tiny = { 0, 0, 20, 50 };
+    CHECK_EQ_INT(cy_gt_layout(&g, tiny), -1); /* fixed tracks do not fit */
 
     double hn, vn; /* rotate_just: 90 degrees, hjust .5, vjust 1 -> left edge */
-    cc_rotate_just(90, 0.5, 1, &hn, &vn);
+    cy_rotate_just(90, 0.5, 1, &hn, &vn);
     CHECK_NEAR(hn, 0, 1e-12);
     CHECK_NEAR(vn, 0.5, 1e-12);
-    cc_rotate_just(0, 0.2, 0.7, &hn, &vn);
+    cy_rotate_just(0, 0.2, 0.7, &hn, &vn);
     CHECK_NEAR(hn, 0.2, 1e-12);
     CHECK_NEAR(vn, 0.7, 1e-12);
 }
 
 static void test_title_caption_placement(void)
 {
-    ccplot_clear_error();
+    cyplot_clear_error();
     const double margin = 5.5 * 96 / 72; /* plot.margin, px */
-    Plot *p = ccplot(mtcars, aes("wt", "mpg"))
+    Plot *p = cyplot(mtcars, aes("wt", "mpg"))
                   ->geom_point()
                   ->labs(.title = "FTITLE", .caption = "CAPTION")
                   ->$$;
@@ -91,7 +91,7 @@ static void test_title_caption_placement(void)
     int left2 = first_dark_col(img, 0, 400, top, top + 8, 1);
     CHECK_NEAR(left2, margin, 2.0);
     image_free(img);
-    ccplot_free(p);
+    cyplot_free(p);
 }
 
 /* Panel box from the grey92 background along the middle row/column. */
@@ -117,9 +117,9 @@ static void panel_box(const Image *img, int *x0, int *x1, int *y0, int *y1)
 
 static void test_axis_geometry(void)
 {
-    ccplot_clear_error();
+    cyplot_clear_error();
     const double px = 96.0 / 72; /* px per point */
-    Plot *p = ccplot(mtcars, aes("wt", "mpg"))->geom_point(.alpha = 0)->$$;
+    Plot *p = cyplot(mtcars, aes("wt", "mpg"))->geom_point(.alpha = 0)->$$;
     Image *img = $(p)->render(400, 300);
     REQUIRE(img != NULL);
     int x0, x1, y0, y1;
@@ -146,7 +146,7 @@ static void test_axis_geometry(void)
     image_free(img);
 
     /* blank ticks take no space: labels move up by the tick length */
-    p->impl_->theme.el[CC_EL_AXIS_TICKS] = cc_el_blank();
+    p->impl_->theme.el[CY_EL_AXIS_TICKS] = cy_el_blank();
     img = $(p)->render(400, 300);
     REQUIRE(img != NULL);
     int bx0, bx1, by0, by1;
@@ -154,49 +154,49 @@ static void test_axis_geometry(void)
     int top2 = first_dark_row(img, bx0, bx1, by1 + 1, img->height);
     CHECK_NEAR(top2, by1 + 1 + 2.2 * px, 1.5);
     image_free(img);
-    ccplot_free(p);
+    cyplot_free(p);
 }
 
-static int legends_of(Plot *p, cc_legend *out)
+static int legends_of(Plot *p, cy_legend *out)
 {
-    cc_built b;
+    cy_built b;
     char err[200];
-    if (cc_build(p->impl_, &b, err, sizeof err)) return -1;
-    int n = cc_legends_build(p->impl_, &b, out, CC_LEGEND_MAX);
-    cc_built_free(&b);
+    if (cy_build(p->impl_, &b, err, sizeof err)) return -1;
+    int n = cy_legends_build(p->impl_, &b, out, CY_LEGEND_MAX);
+    cy_built_free(&b);
     return n;
 }
 
 static void test_legend_merging(void)
 {
-    static cc_legend lg[CC_LEGEND_MAX];
+    static cy_legend lg[CY_LEGEND_MAX];
     /* same variable for colour and shape: one legend showing both */
-    Plot *p = ccplot(mtcars, aes("wt", "mpg", .colour = "factor(cyl)", .shape = "factor(cyl)"))
+    Plot *p = cyplot(mtcars, aes("wt", "mpg", .colour = "factor(cyl)", .shape = "factor(cyl)"))
                   ->geom_point()->$$;
     CHECK_EQ_INT(legends_of(p, lg), 1);
     CHECK_STR_EQ(lg[0].title, "factor(cyl)");
     CHECK(lg[0].has[0] && lg[0].has[4]); /* colour and shape */
     CHECK_EQ_INT(lg[0].nkeys, 3);
     CHECK_NEAR(lg[0].shape[1], 17, 0);
-    ccplot_free(p);
+    cyplot_free(p);
 
     /* different titles: two legends; a shared labs() title merges again */
-    p = ccplot(mtcars, aes("wt", "mpg", .colour = "factor(cyl)", .shape = "factor(gear)"))
+    p = cyplot(mtcars, aes("wt", "mpg", .colour = "factor(cyl)", .shape = "factor(gear)"))
             ->geom_point()->$$;
     CHECK_EQ_INT(legends_of(p, lg), 2);
-    ccplot_free(p);
-    p = ccplot(mtcars, aes("wt", "mpg", .colour = "factor(cyl)", .shape = "factor(cyl)"))
+    cyplot_free(p);
+    p = cyplot(mtcars, aes("wt", "mpg", .colour = "factor(cyl)", .shape = "factor(cyl)"))
             ->geom_point()->labs(.colour = "Cylinders")->$$;
     CHECK_EQ_INT(legends_of(p, lg), 2); /* titles now differ */
     $(p)->labs(.shape = "Cylinders");
     CHECK_EQ_INT(legends_of(p, lg), 1);
     CHECK_STR_EQ(lg[0].title, "Cylinders");
-    ccplot_free(p);
+    cyplot_free(p);
 
     /* show.legend = FALSE removes a layer's legend */
-    p = ccplot(mtcars, aes("wt", "mpg", .colour = "factor(cyl)"))->geom_point(.show_legend = 0)->$$;
+    p = cyplot(mtcars, aes("wt", "mpg", .colour = "factor(cyl)"))->geom_point(.show_legend = 0)->$$;
     CHECK_EQ_INT(legends_of(p, lg), 0);
-    ccplot_free(p);
+    cyplot_free(p);
 }
 
 TEST_MAIN(TEST_CASE(test_gtable),

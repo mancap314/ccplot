@@ -8,13 +8,13 @@
 
 #define DF_MAGIC 0xDA7AF4A3u
 
-int cc_is_na(double v) { return v != v; }
+int cy_is_na(double v) { return v != v; }
 
 /* ------------------------------------------------------------------------ */
 /* Type, allocation, destruction                                             */
 /* ------------------------------------------------------------------------ */
 
-static void free_column(cc_column *c, int nrow)
+static void free_column(cy_column *c, int nrow)
 {
     free(c->name);
     free(c->num);
@@ -28,10 +28,10 @@ static void free_column(cc_column *c, int nrow)
     memset(c, 0, sizeof *c);
 }
 
-static void df_destroy(CcObj *o)
+static void df_destroy(CyObj *o)
 {
-    CcDataFrame *df = (CcDataFrame *)o;
-    cc_df_impl *d = df->impl_;
+    CyDataFrame *df = (CyDataFrame *)o;
+    cy_df_impl *d = df->impl_;
     if (d) {
         for (int j = 0; j < d->ncol; j++) free_column(&d->cols[j], d->nrow);
         free(d->cols);
@@ -43,136 +43,136 @@ static void df_destroy(CcObj *o)
     free(df);
 }
 
-CC_DEFINE_TOP_SLOT(df_top)
-static CcDataFrame df_sink;
-#define CC_DF_SINK (&df_sink)
+CY_DEFINE_TOP_SLOT(df_top)
+static CyDataFrame df_sink;
+#define CY_DF_SINK (&df_sink)
 
-static CcDataFrame *df_bind(CcDataFrame *self) { return (CcDataFrame *)cc_obj_bind(&self->obj); }
+static CyDataFrame *df_bind(CyDataFrame *self) { return (CyDataFrame *)cy_obj_bind(&self->obj); }
 
 /* Traps for calls on a data frame that is not the current one. */
-#define M(r, n, p, t) CC_TRAP_FN(CC_DATAFRAME_TYPE, r, n, p, t)
-CC_DATAFRAME_METHODS(M)
+#define M(r, n, p, t) CY_TRAP_FN(CY_DATAFRAME_TYPE, r, n, p, t)
+CY_DATAFRAME_METHODS(M)
 #undef M
 
 /* Live methods (defined below). */
-static CcDataFrame *impl_keep(void);
-static CcDataFrame *impl_col_d_(CcColNumArgs a);
-static CcDataFrame *impl_col_i_(CcColIntArgs a);
-static CcDataFrame *impl_col_s_(CcColStrArgs a);
-static CcDataFrame *impl_col_date_(CcColStrArgs a);
-static CcDataFrame *impl_col_datetime_(CcColStrArgs a);
-static CcDataFrame *impl_col_f_(CcColFactorArgs a);
-static CcDataFrame *impl_rownames_(CcRownamesArgs a);
+static CyDataFrame *impl_keep(void);
+static CyDataFrame *impl_col_d_(CyColNumArgs a);
+static CyDataFrame *impl_col_i_(CyColIntArgs a);
+static CyDataFrame *impl_col_s_(CyColStrArgs a);
+static CyDataFrame *impl_col_date_(CyColStrArgs a);
+static CyDataFrame *impl_col_datetime_(CyColStrArgs a);
+static CyDataFrame *impl_col_f_(CyColFactorArgs a);
+static CyDataFrame *impl_rownames_(CyRownamesArgs a);
 
-typedef struct { CC_DATAFRAME_METHODS(CC_METHOD_MEMBER) } CcDataFrameMethods;
-static const CcDataFrameMethods df_live = { CC_DATAFRAME_METHODS(CC_LIVE_ENTRY) };
-static const CcDataFrameMethods df_traps = { CC_DATAFRAME_METHODS(CC_TRAP_ENTRY) };
+typedef struct { CY_DATAFRAME_METHODS(CY_METHOD_MEMBER) } CyDataFrameMethods;
+static const CyDataFrameMethods df_live = { CY_DATAFRAME_METHODS(CY_LIVE_ENTRY) };
+static const CyDataFrameMethods df_traps = { CY_DATAFRAME_METHODS(CY_TRAP_ENTRY) };
 
-_Static_assert(offsetof(CcDataFrame, rownames_) - offsetof(CcDataFrame, keep) ==
-                   offsetof(CcDataFrameMethods, rownames_),
+_Static_assert(offsetof(CyDataFrame, rownames_) - offsetof(CyDataFrame, keep) ==
+                   offsetof(CyDataFrameMethods, rownames_),
                "DataFrame method block layout");
 
-cc_type CC_DATAFRAME_TYPE = {
+cy_type CY_DATAFRAME_TYPE = {
     "DataFrame", DF_MAGIC, df_top, df_destroy,
-    offsetof(CcDataFrame, keep), sizeof(CcDataFrameMethods),
+    offsetof(CyDataFrame, keep), sizeof(CyDataFrameMethods),
     &df_live, &df_traps, &df_sink.obj,
 };
-static CcDataFrame df_sink = {
-    .obj = { .magic_ = DF_MAGIC, .refs_ = 1 << 29, .failed_ = 1, .type_ = &CC_DATAFRAME_TYPE },
+static CyDataFrame df_sink = {
+    .obj = { .magic_ = DF_MAGIC, .refs_ = 1 << 29, .failed_ = 1, .type_ = &CY_DATAFRAME_TYPE },
     .bind = df_bind,
-    CC_DATAFRAME_METHODS(CC_SINK_ENTRY)
+    CY_DATAFRAME_METHODS(CY_SINK_ENTRY)
 };
 
-CcDataFrame *cc_df_new(void) { return cc_df_alloc(); }
+CyDataFrame *cy_df_new(void) { return cy_df_alloc(); }
 
-CcDataFrame *cc_df_alloc(void)
+CyDataFrame *cy_df_alloc(void)
 {
-    CcDataFrame *df = calloc(1, sizeof *df);
-    cc_df_impl *d = calloc(1, sizeof *d);
+    CyDataFrame *df = calloc(1, sizeof *df);
+    cy_df_impl *d = calloc(1, sizeof *d);
     if (!df || !d) {
         free(df);
         free(d);
-        cc_error("DataFrame: out of memory");
+        cy_error("DataFrame: out of memory");
         return &df_sink;
     }
-    cc_obj_init(&df->obj, &CC_DATAFRAME_TYPE);
+    cy_obj_init(&df->obj, &CY_DATAFRAME_TYPE);
     df->bind = df_bind;
     df->impl_ = d;
-    cc_obj_push(&df->obj);
+    cy_obj_push(&df->obj);
     return df;
 }
 
-void cc_df_free(CcDataFrame *df)
+void cy_df_free(CyDataFrame *df)
 {
-    if (df) cc_obj_release(&df->obj);
+    if (df) cy_obj_release(&df->obj);
 }
 
 /* ------------------------------------------------------------------------ */
 /* Accessors                                                                 */
 /* ------------------------------------------------------------------------ */
 
-static const cc_column *col_at(const CcDataFrame *df, int j)
+static const cy_column *col_at(const CyDataFrame *df, int j)
 {
     if (!df || !df->impl_ || df->obj.magic_ != DF_MAGIC) return NULL;
     if (j < 0 || j >= df->impl_->ncol) return NULL;
     return &df->impl_->cols[j];
 }
 
-int cc_df_nrow(const CcDataFrame *df) { return df && df->impl_ ? df->impl_->nrow : 0; }
-int cc_df_ncol(const CcDataFrame *df) { return df && df->impl_ ? df->impl_->ncol : 0; }
+int cy_df_nrow(const CyDataFrame *df) { return df && df->impl_ ? df->impl_->nrow : 0; }
+int cy_df_ncol(const CyDataFrame *df) { return df && df->impl_ ? df->impl_->ncol : 0; }
 
-int cc_df_find(const CcDataFrame *df, const char *name)
+int cy_df_find(const CyDataFrame *df, const char *name)
 {
     if (!name) return -1;
-    for (int j = 0; j < cc_df_ncol(df); j++)
+    for (int j = 0; j < cy_df_ncol(df); j++)
         if (strcmp(df->impl_->cols[j].name, name) == 0) return j;
     return -1;
 }
 
-const char *cc_df_name(const CcDataFrame *df, int j)
+const char *cy_df_name(const CyDataFrame *df, int j)
 {
-    const cc_column *c = col_at(df, j);
+    const cy_column *c = col_at(df, j);
     return c ? c->name : NULL;
 }
 
-CcColType cc_df_type(const CcDataFrame *df, int j)
+CyColType cy_df_type(const CyDataFrame *df, int j)
 {
-    const cc_column *c = col_at(df, j);
-    return c ? c->type : (CcColType)0;
+    const cy_column *c = col_at(df, j);
+    return c ? c->type : (CyColType)0;
 }
 
-const double *cc_df_num(const CcDataFrame *df, int j)
+const double *cy_df_num(const CyDataFrame *df, int j)
 {
-    const cc_column *c = col_at(df, j);
-    return c && (c->type == CC_COL_NUM || c->type == CC_COL_DATE || c->type == CC_COL_DATETIME) ? c->num : NULL;
+    const cy_column *c = col_at(df, j);
+    return c && (c->type == CY_COL_NUM || c->type == CY_COL_DATE || c->type == CY_COL_DATETIME) ? c->num : NULL;
 }
 
-const char *const *cc_df_str(const CcDataFrame *df, int j)
+const char *const *cy_df_str(const CyDataFrame *df, int j)
 {
-    const cc_column *c = col_at(df, j);
-    return c && c->type == CC_COL_STR ? (const char *const *)c->str : NULL;
+    const cy_column *c = col_at(df, j);
+    return c && c->type == CY_COL_STR ? (const char *const *)c->str : NULL;
 }
 
-const int *cc_df_codes(const CcDataFrame *df, int j)
+const int *cy_df_codes(const CyDataFrame *df, int j)
 {
-    const cc_column *c = col_at(df, j);
-    return c && c->type == CC_COL_FACTOR ? c->codes : NULL;
+    const cy_column *c = col_at(df, j);
+    return c && c->type == CY_COL_FACTOR ? c->codes : NULL;
 }
 
-int cc_df_nlevels(const CcDataFrame *df, int j)
+int cy_df_nlevels(const CyDataFrame *df, int j)
 {
-    const cc_column *c = col_at(df, j);
-    return c && c->type == CC_COL_FACTOR ? c->nlevels : -1;
+    const cy_column *c = col_at(df, j);
+    return c && c->type == CY_COL_FACTOR ? c->nlevels : -1;
 }
 
-const char *cc_df_level(const CcDataFrame *df, int j, int k)
+const char *cy_df_level(const CyDataFrame *df, int j, int k)
 {
-    const cc_column *c = col_at(df, j);
-    if (!c || c->type != CC_COL_FACTOR || k < 0 || k >= c->nlevels) return NULL;
+    const cy_column *c = col_at(df, j);
+    if (!c || c->type != CY_COL_FACTOR || k < 0 || k >= c->nlevels) return NULL;
     return c->levels[k];
 }
 
-const char *cc_df_rowname(const CcDataFrame *df, int i)
+const char *cy_df_rowname(const CyDataFrame *df, int i)
 {
     if (!df || !df->impl_ || !df->impl_->rownames || i < 0 || i >= df->impl_->nrow) return NULL;
     return df->impl_->rownames[i];
@@ -184,7 +184,7 @@ const char *cc_df_rowname(const CcDataFrame *df, int i)
 
 static int lower(int c) { return c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c; }
 
-int cc_collate(const char *a, const char *b)
+int cy_collate(const char *a, const char *b)
 {
     const unsigned char *p = (const unsigned char *)a, *q = (const unsigned char *)b;
     /* primary: case-insensitive */
@@ -219,31 +219,31 @@ static char *dupstr(const char *s)
 
 /* Validates and returns the slot for column `name`: an existing column of
  * that name (cleared for replacement) or a new one. NULL on error. */
-static cc_column *prepare(CcDataFrame *df, const char *fn, const char *name, int n,
+static cy_column *prepare(CyDataFrame *df, const char *fn, const char *name, int n,
                           const void *values)
 {
     if (!df || df->obj.magic_ != DF_MAGIC || !df->impl_) {
-        cc_error("DataFrame: %s(): invalid data frame", fn);
+        cy_error("DataFrame: %s(): invalid data frame", fn);
         return NULL;
     }
-    if (cc_obj_failed(&df->obj)) return NULL;
-    cc_df_impl *d = df->impl_;
+    if (cy_obj_failed(&df->obj)) return NULL;
+    cy_df_impl *d = df->impl_;
     if (!name || !*name) {
-        cc_obj_fail(&df->obj, "%s(): column name is missing", fn);
+        cy_obj_fail(&df->obj, "%s(): column name is missing", fn);
         return NULL;
     }
     if (n < 0) {
-        cc_obj_fail(&df->obj, "%s(\"%s\"): negative length %d", fn, name, n);
+        cy_obj_fail(&df->obj, "%s(\"%s\"): negative length %d", fn, name, n);
         return NULL;
     }
     if (n > 0 && !values) {
-        cc_obj_fail(&df->obj, "%s(\"%s\"): values are NULL", fn, name);
+        cy_obj_fail(&df->obj, "%s(\"%s\"): values are NULL", fn, name);
         return NULL;
     }
-    int j = cc_df_find(df, name);
+    int j = cy_df_find(df, name);
     int sole = d->ncol == 0 || (d->ncol == 1 && j == 0);
     if (!sole && n != d->nrow) {
-        cc_obj_fail(&df->obj, "%s(\"%s\"): length %d does not match the %d rows of the data frame",
+        cy_obj_fail(&df->obj, "%s(\"%s\"): length %d does not match the %d rows of the data frame",
                     fn, name, n, d->nrow);
         return NULL;
     }
@@ -254,22 +254,22 @@ static cc_column *prepare(CcDataFrame *df, const char *fn, const char *name, int
     }
     if (d->ncol == d->cap) {
         int ncap = d->cap ? d->cap * 2 : 8;
-        cc_column *nc = realloc(d->cols, (size_t)ncap * sizeof *nc);
+        cy_column *nc = realloc(d->cols, (size_t)ncap * sizeof *nc);
         if (!nc) {
-            cc_obj_fail(&df->obj, "%s(\"%s\"): out of memory", fn, name);
+            cy_obj_fail(&df->obj, "%s(\"%s\"): out of memory", fn, name);
             return NULL;
         }
         d->cols = nc;
         d->cap = ncap;
     }
-    cc_column *c = &d->cols[d->ncol++];
+    cy_column *c = &d->cols[d->ncol++];
     memset(c, 0, sizeof *c);
     c->name = dupstr(name);
     return c;
 }
 
 /* After a successful fill: the first column fixes nrow. */
-static void commit(CcDataFrame *df, int n) { df->impl_->nrow = n; }
+static void commit(CyDataFrame *df, int n) { df->impl_->nrow = n; }
 
 /* Element count for an allocation: at least 1, and visibly non-negative to
  * the optimiser (callers have already rejected n < 0). */
@@ -279,21 +279,21 @@ static size_t alloc_count(int n)
 }
 
 /* Undoes a half-built column after an allocation failure. */
-static int oom(CcDataFrame *df, cc_column *c, int n, const char *fn)
+static int oom(CyDataFrame *df, cy_column *c, int n, const char *fn)
 {
     free_column(c, n);
     c->name = dupstr("(invalid)");
-    c->type = CC_COL_NUM;
+    c->type = CY_COL_NUM;
     c->num = calloc((size_t)(df->impl_->nrow > 0 ? df->impl_->nrow : 1), sizeof(double));
-    cc_obj_fail(&df->obj, "%s(): out of memory", fn);
+    cy_obj_fail(&df->obj, "%s(): out of memory", fn);
     return -1;
 }
 
-int cc_df_add_num(CcDataFrame *df, const char *name, const double *v, int n)
+int cy_df_add_num(CyDataFrame *df, const char *name, const double *v, int n)
 {
-    cc_column *c = prepare(df, "col_d", name, n, v);
+    cy_column *c = prepare(df, "col_d", name, n, v);
     if (!c) return -1;
-    c->type = CC_COL_NUM;
+    c->type = CY_COL_NUM;
     c->num = malloc(alloc_count(n) * sizeof(double));
     if (!c->num) return oom(df, c, n, "col_d");
     for (int i = 0; i < n; i++) c->num[i] = v[i];
@@ -301,10 +301,10 @@ int cc_df_add_num(CcDataFrame *df, const char *name, const double *v, int n)
     return 0;
 }
 
-int cc_df_add_time(CcDataFrame *df, const char *name, const double *v, int n, CcColType type)
+int cy_df_add_time(CyDataFrame *df, const char *name, const double *v, int n, CyColType type)
 {
-    const char *fn = type == CC_COL_DATE ? "col_date" : "col_datetime";
-    cc_column *c = prepare(df, fn, name, n, v);
+    const char *fn = type == CY_COL_DATE ? "col_date" : "col_datetime";
+    cy_column *c = prepare(df, fn, name, n, v);
     if (!c) return -1;
     c->type = type;
     c->num = malloc(alloc_count(n) * sizeof(double));
@@ -314,11 +314,11 @@ int cc_df_add_time(CcDataFrame *df, const char *name, const double *v, int n, Cc
     return 0;
 }
 
-int cc_df_add_str(CcDataFrame *df, const char *name, const char *const *v, int n)
+int cy_df_add_str(CyDataFrame *df, const char *name, const char *const *v, int n)
 {
-    cc_column *c = prepare(df, "col_s", name, n, v);
+    cy_column *c = prepare(df, "col_s", name, n, v);
     if (!c) return -1;
-    c->type = CC_COL_STR;
+    c->type = CY_COL_STR;
     c->str = calloc(alloc_count(n), sizeof(char *));
     if (!c->str) return oom(df, c, n, "col_s");
     for (int i = 0; i < n; i++) {
@@ -330,10 +330,10 @@ int cc_df_add_str(CcDataFrame *df, const char *name, const char *const *v, int n
 
 static int cmp_collate(const void *a, const void *b)
 {
-    return cc_collate(*(const char *const *)a, *(const char *const *)b);
+    return cy_collate(*(const char *const *)a, *(const char *const *)b);
 }
 
-static int set_levels(cc_column *c, const char *const *levels, int nlevels)
+static int set_levels(cy_column *c, const char *const *levels, int nlevels)
 {
     c->levels = calloc(alloc_count(nlevels), sizeof(char *));
     if (!c->levels) return -1;
@@ -343,28 +343,28 @@ static int set_levels(cc_column *c, const char *const *levels, int nlevels)
     return 0;
 }
 
-static int level_index(const cc_column *c, const char *s)
+static int level_index(const cy_column *c, const char *s)
 {
     for (int k = 0; k < c->nlevels; k++)
         if (strcmp(c->levels[k], s) == 0) return k;
     return -1;
 }
 
-int cc_df_add_factor(CcDataFrame *df, const char *name, const char *const *v, int n,
+int cy_df_add_factor(CyDataFrame *df, const char *name, const char *const *v, int n,
                      const char *const *levels, int nlevels)
 {
-    cc_column *c = prepare(df, "col_f", name, n, v);
+    cy_column *c = prepare(df, "col_f", name, n, v);
     if (!c) return -1;
-    c->type = CC_COL_FACTOR;
+    c->type = CY_COL_FACTOR;
     if (levels && nlevels > 0) {
         for (int k = 0; k < nlevels; k++) {
             if (!levels[k]) {
-                cc_obj_fail(&df->obj, "col_f(\"%s\"): level %d is NA", name, k + 1);
+                cy_obj_fail(&df->obj, "col_f(\"%s\"): level %d is NA", name, k + 1);
                 return -1;
             }
             for (int m = 0; m < k; m++)
                 if (strcmp(levels[m], levels[k]) == 0) {
-                    cc_obj_fail(&df->obj, "col_f(\"%s\"): duplicated level \"%s\"", name, levels[k]);
+                    cy_obj_fail(&df->obj, "col_f(\"%s\"): duplicated level \"%s\"", name, levels[k]);
                     return -1;
                 }
         }
@@ -391,14 +391,14 @@ int cc_df_add_factor(CcDataFrame *df, const char *name, const char *const *v, in
     return 0;
 }
 
-int cc_df_add_codes(CcDataFrame *df, const char *name, const int *codes, int n,
+int cy_df_add_codes(CyDataFrame *df, const char *name, const int *codes, int n,
                     const char *const *levels, int nlevels)
 {
-    cc_column *c = prepare(df, "col_f", name, n, codes);
+    cy_column *c = prepare(df, "col_f", name, n, codes);
     if (!c) return -1;
-    c->type = CC_COL_FACTOR;
+    c->type = CY_COL_FACTOR;
     if (nlevels < 0 || (nlevels > 0 && !levels)) {
-        cc_obj_fail(&df->obj, "col_f(\"%s\"): invalid levels", name);
+        cy_obj_fail(&df->obj, "col_f(\"%s\"): invalid levels", name);
         return -1;
     }
     if (set_levels(c, levels, nlevels)) return oom(df, c, n, "col_f");
@@ -409,12 +409,12 @@ int cc_df_add_codes(CcDataFrame *df, const char *name, const int *codes, int n,
     return 0;
 }
 
-int cc_df_set_rownames(CcDataFrame *df, const char *const *names, int n)
+int cy_df_set_rownames(CyDataFrame *df, const char *const *names, int n)
 {
-    if (!df || !df->impl_ || cc_obj_failed(&df->obj)) return -1;
-    cc_df_impl *d = df->impl_;
+    if (!df || !df->impl_ || cy_obj_failed(&df->obj)) return -1;
+    cy_df_impl *d = df->impl_;
     if (n != d->nrow || !names) {
-        cc_obj_fail(&df->obj, "rownames: length %d does not match the %d rows", n, d->nrow);
+        cy_obj_fail(&df->obj, "rownames: length %d does not match the %d rows", n, d->nrow);
         return -1;
     }
     if (d->rownames)
@@ -422,7 +422,7 @@ int cc_df_set_rownames(CcDataFrame *df, const char *const *names, int n)
     free(d->rownames);
     d->rownames = calloc(alloc_count(n), sizeof(char *));
     if (!d->rownames) {
-        cc_obj_fail(&df->obj, "rownames: out of memory");
+        cy_obj_fail(&df->obj, "rownames: out of memory");
         return -1;
     }
     for (int i = 0; i < n; i++) d->rownames[i] = dupstr(names[i]);
@@ -433,91 +433,91 @@ int cc_df_set_rownames(CcDataFrame *df, const char *const *names, int n)
 /* Fluent builder methods                                                    */
 /* ------------------------------------------------------------------------ */
 
-static CcDataFrame *self_df(void) { return (CcDataFrame *)cc_obj_self(&CC_DATAFRAME_TYPE); }
+static CyDataFrame *self_df(void) { return (CyDataFrame *)cy_obj_self(&CY_DATAFRAME_TYPE); }
 
-static CcDataFrame *impl_keep(void)
+static CyDataFrame *impl_keep(void)
 {
-    return (CcDataFrame *)cc_obj_keep_current(&CC_DATAFRAME_TYPE);
+    return (CyDataFrame *)cy_obj_keep_current(&CY_DATAFRAME_TYPE);
 }
 
-static CcDataFrame *impl_col_d_(CcColNumArgs a)
+static CyDataFrame *impl_col_d_(CyColNumArgs a)
 {
-    CcDataFrame *df = self_df();
-    if (df != &df_sink) cc_df_add_num(df, a.name, a.values, a.n);
+    CyDataFrame *df = self_df();
+    if (df != &df_sink) cy_df_add_num(df, a.name, a.values, a.n);
     return df;
 }
 
-static CcDataFrame *impl_col_i_(CcColIntArgs a)
+static CyDataFrame *impl_col_i_(CyColIntArgs a)
 {
-    CcDataFrame *df = self_df();
-    if (df == &df_sink || cc_obj_failed(&df->obj)) return df;
+    CyDataFrame *df = self_df();
+    if (df == &df_sink || cy_obj_failed(&df->obj)) return df;
     if (a.n > 0 && !a.values) {
-        cc_df_add_num(df, a.name, NULL, a.n); /* reports the error */
+        cy_df_add_num(df, a.name, NULL, a.n); /* reports the error */
         return df;
     }
     double *tmp = malloc((size_t)(a.n > 0 ? a.n : 1) * sizeof(double));
     if (!tmp) {
-        cc_obj_fail(&df->obj, "col_i(): out of memory");
+        cy_obj_fail(&df->obj, "col_i(): out of memory");
         return df;
     }
-    for (int i = 0; i < a.n; i++) tmp[i] = a.values[i] == CC_NA_INT ? NAN : (double)a.values[i];
-    cc_df_add_num(df, a.name, tmp, a.n);
+    for (int i = 0; i < a.n; i++) tmp[i] = a.values[i] == CY_NA_INT ? NAN : (double)a.values[i];
+    cy_df_add_num(df, a.name, tmp, a.n);
     free(tmp);
     return df;
 }
 
-static CcDataFrame *impl_col_s_(CcColStrArgs a)
+static CyDataFrame *impl_col_s_(CyColStrArgs a)
 {
-    CcDataFrame *df = self_df();
-    if (df != &df_sink) cc_df_add_str(df, a.name, a.values, a.n);
+    CyDataFrame *df = self_df();
+    if (df != &df_sink) cy_df_add_str(df, a.name, a.values, a.n);
     return df;
 }
 
 /* col_date() / col_datetime(): ISO 8601 strings (NULL = NA). */
-static CcDataFrame *add_time_strings(CcColStrArgs a, CcColType type)
+static CyDataFrame *add_time_strings(CyColStrArgs a, CyColType type)
 {
-    CcDataFrame *df = self_df();
+    CyDataFrame *df = self_df();
     if (df == &df_sink) return df;
-    const char *fn = type == CC_COL_DATE ? "col_date" : "col_datetime";
+    const char *fn = type == CY_COL_DATE ? "col_date" : "col_datetime";
     if (a.n < 0 || (a.n > 0 && !a.values)) {
-        cc_df_add_time(df, a.name, NULL, a.n, type); /* reports the error */
+        cy_df_add_time(df, a.name, NULL, a.n, type); /* reports the error */
         return df;
     }
     double *v = malloc(alloc_count(a.n) * sizeof *v);
     if (!v) {
-        cc_obj_fail(&df->obj, "%s(): out of memory", fn);
+        cy_obj_fail(&df->obj, "%s(): out of memory", fn);
         return df;
     }
     for (int i = 0; i < a.n; i++) {
         v[i] = NAN;
         if (!a.values[i]) continue;
-        int ok = type == CC_COL_DATE ? cc_parse_date(a.values[i], &v[i]) : cc_parse_datetime(a.values[i], &v[i]);
-        if (!ok && type == CC_COL_DATETIME && cc_parse_date(a.values[i], &v[i])) v[i] *= 86400, ok = 1;
+        int ok = type == CY_COL_DATE ? cy_parse_date(a.values[i], &v[i]) : cy_parse_datetime(a.values[i], &v[i]);
+        if (!ok && type == CY_COL_DATETIME && cy_parse_date(a.values[i], &v[i])) v[i] *= 86400, ok = 1;
         if (!ok) {
-            cc_obj_fail(&df->obj, "%s(\"%s\"): cannot parse \"%s\" (expected %s)", fn, a.name ? a.name : "",
-                        a.values[i], type == CC_COL_DATE ? "YYYY-MM-DD" : "YYYY-MM-DD HH:MM:SS");
+            cy_obj_fail(&df->obj, "%s(\"%s\"): cannot parse \"%s\" (expected %s)", fn, a.name ? a.name : "",
+                        a.values[i], type == CY_COL_DATE ? "YYYY-MM-DD" : "YYYY-MM-DD HH:MM:SS");
             free(v);
             return df;
         }
     }
-    cc_df_add_time(df, a.name, v, a.n, type);
+    cy_df_add_time(df, a.name, v, a.n, type);
     free(v);
     return df;
 }
 
-static CcDataFrame *impl_col_date_(CcColStrArgs a) { return add_time_strings(a, CC_COL_DATE); }
-static CcDataFrame *impl_col_datetime_(CcColStrArgs a) { return add_time_strings(a, CC_COL_DATETIME); }
+static CyDataFrame *impl_col_date_(CyColStrArgs a) { return add_time_strings(a, CY_COL_DATE); }
+static CyDataFrame *impl_col_datetime_(CyColStrArgs a) { return add_time_strings(a, CY_COL_DATETIME); }
 
-static CcDataFrame *impl_col_f_(CcColFactorArgs a)
+static CyDataFrame *impl_col_f_(CyColFactorArgs a)
 {
-    CcDataFrame *df = self_df();
-    if (df != &df_sink) cc_df_add_factor(df, a.name, a.values, a.n, a.levels, a.nlevels);
+    CyDataFrame *df = self_df();
+    if (df != &df_sink) cy_df_add_factor(df, a.name, a.values, a.n, a.levels, a.nlevels);
     return df;
 }
 
-static CcDataFrame *impl_rownames_(CcRownamesArgs a)
+static CyDataFrame *impl_rownames_(CyRownamesArgs a)
 {
-    CcDataFrame *df = self_df();
-    if (df != &df_sink) cc_df_set_rownames(df, a.names, a.n);
+    CyDataFrame *df = self_df();
+    if (df != &df_sink) cy_df_set_rownames(df, a.names, a.n);
     return df;
 }

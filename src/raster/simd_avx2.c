@@ -7,9 +7,9 @@
 #include "raster/simd.h"
 
 /* keeps the file a translation unit where the paths do not apply */
-typedef int cc_simd_avx2_unit;
+typedef int cy_simd_avx2_unit;
 
-#if defined(CC_SIMD_X86)
+#if defined(CY_SIMD_X86)
 #include <immintrin.h>
 #include <string.h>
 
@@ -19,7 +19,7 @@ typedef int cc_simd_avx2_unit;
 #define AVX2
 #endif
 
-AVX2 void cc_paint_span_avx2(float *d, const float *cov, int n, const float src[4])
+AVX2 void cy_paint_span_avx2(float *d, const float *cov, int n, const float src[4])
 {
     const __m256 s = _mm256_setr_ps(src[0], src[1], src[2], src[3], src[0], src[1], src[2], src[3]);
     const __m256 zero = _mm256_setzero_ps();
@@ -44,7 +44,7 @@ AVX2 void cc_paint_span_avx2(float *d, const float *cov, int n, const float src[
         __m256 paint = _mm256_cmp_ps(kv, zero, _CMP_NLE_UQ);
         _mm256_storeu_ps(d, _mm256_blendv_ps(dv, r, paint));
     }
-    if (x < n) cc_paint_span_scalar(d, cov + x, n - x, src);
+    if (x < n) cy_paint_span_scalar(d, cov + x, n - x, src);
 }
 
 static inline AVX2 __m256 sel8(__m256 c, __m256 a, __m256 b) { return _mm256_blendv_ps(b, a, c); }
@@ -89,7 +89,7 @@ static inline AVX2 void transpose8(__m256 *r)
     r[7] = _mm256_permute2f128_ps(s3, s7, 0x31);
 }
 
-AVX2 void cc_coverage_nonzero_avx2(float *cov, int stride, int w, int h, float fxa, float fxb, float fya, float fyb)
+AVX2 void cy_coverage_nonzero_avx2(float *cov, int stride, int w, int h, float fxa, float fxb, float fya, float fyb)
 {
     int y = 0;
     for (; y + 8 <= h; y += 8) {
@@ -125,11 +125,11 @@ AVX2 void cc_coverage_nonzero_avx2(float *cov, int stride, int w, int h, float f
          * takes the first) */
         int left = h - y;
         float fa = y == 0 ? fya : left == 1 ? fyb : 1.0f;
-        cc_coverage_nonzero_sse2(cov + (size_t)y * stride, stride, w, left, fxa, fxb, fa, fyb);
+        cy_coverage_nonzero_sse2(cov + (size_t)y * stride, stride, w, left, fxa, fxb, fa, fyb);
     }
 }
 
-AVX2 void cc_to_rgba8_avx2(const float *s, uint8_t *d, int n)
+AVX2 void cy_to_rgba8_avx2(const float *s, uint8_t *d, int n)
 {
     const __m256 zero = _mm256_setzero_ps(), one = _mm256_set1_ps(1.0f), k255 = _mm256_set1_ps(255.0f),
                  half = _mm256_set1_ps(0.5f);
@@ -156,6 +156,6 @@ AVX2 void cc_to_rgba8_avx2(const float *s, uint8_t *d, int n)
         __m128i p = _mm_packs_epi32(_mm256_castsi256_si128(t), _mm256_extracti128_si256(t, 1));
         _mm_storel_epi64((__m128i *)(void *)d, _mm_packus_epi16(p, p));
     }
-    if (x < n) cc_to_rgba8_scalar(s, d, n - x);
+    if (x < n) cy_to_rgba8_scalar(s, d, n - x);
 }
 #endif

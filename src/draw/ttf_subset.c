@@ -39,7 +39,7 @@ static table find(const unsigned char *font, size_t len, const char *tag)
     return t;
 }
 
-int cc_ttf_info_read(const unsigned char *font, size_t len, cc_ttf_info *info)
+int cy_ttf_info_read(const unsigned char *font, size_t len, cy_ttf_info *info)
 {
     memset(info, 0, sizeof *info);
     table head = find(font, len, "head"), hhea = find(font, len, "hhea"), maxp = find(font, len, "maxp");
@@ -114,10 +114,10 @@ static void add_components(table loca, table glyf, int long_loca, int num_glyphs
 
 static int tag_cmp(const void *a, const void *b) { return memcmp(a, b, 4); }
 
-unsigned char *cc_ttf_subset(const unsigned char *font, size_t len, unsigned char *used, size_t *out_len)
+unsigned char *cy_ttf_subset(const unsigned char *font, size_t len, unsigned char *used, size_t *out_len)
 {
-    cc_ttf_info info;
-    if (cc_ttf_info_read(font, len, &info)) return NULL;
+    cy_ttf_info info;
+    if (cy_ttf_info_read(font, len, &info)) return NULL;
     table head = find(font, len, "head"), loca = find(font, len, "loca"), glyf = find(font, len, "glyf");
     if (!loca.data || !glyf.data) return NULL;
     int long_loca = rds16(head.data + 50) != 0, ng = info.num_glyphs;

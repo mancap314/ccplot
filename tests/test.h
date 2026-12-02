@@ -1,5 +1,5 @@
 /*
- * Minimal, dependency-free test runner for ccplot.
+ * Minimal, dependency-free test runner for cyplot.
  * SPDX-License-Identifier: MIT
  *
  * One executable per test file:
@@ -10,21 +10,21 @@
  *
  * Run `./test_x [substring]` to run only the cases whose name contains substring.
  */
-#ifndef CCPLOT_TEST_H
-#define CCPLOT_TEST_H
+#ifndef CYPLOT_TEST_H
+#define CYPLOT_TEST_H
 
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 
-static int cct_failures;      /* failed checks in the whole run   */
-static int cct_checks;        /* executed checks in the whole run */
-static const char *cct_name;  /* name of the running test case    */
+static int cyt_failures;      /* failed checks in the whole run   */
+static int cyt_checks;        /* executed checks in the whole run */
+static const char *cyt_name;  /* name of the running test case    */
 
-#define CCT_FAIL_(...)                                                         \
+#define CYT_FAIL_(...)                                                         \
     do {                                                                       \
-        cct_failures++;                                                        \
-        fprintf(stderr, "%s:%d: [%s] ", __FILE__, __LINE__, cct_name);         \
+        cyt_failures++;                                                        \
+        fprintf(stderr, "%s:%d: [%s] ", __FILE__, __LINE__, cyt_name);         \
         fprintf(stderr, __VA_ARGS__);                                          \
         fputc('\n', stderr);                                                   \
     } while (0)
@@ -32,43 +32,43 @@ static const char *cct_name;  /* name of the running test case    */
 /* Non-fatal checks: record the failure and continue. */
 #define CHECK(cond)                                                            \
     do {                                                                       \
-        cct_checks++;                                                          \
-        if (!(cond)) CCT_FAIL_("CHECK failed: %s", #cond);                     \
+        cyt_checks++;                                                          \
+        if (!(cond)) CYT_FAIL_("CHECK failed: %s", #cond);                     \
     } while (0)
 
 #define CHECK_EQ_INT(a, b)                                                     \
     do {                                                                       \
-        long long cct_a_ = (long long)(a), cct_b_ = (long long)(b);            \
-        cct_checks++;                                                          \
-        if (cct_a_ != cct_b_)                                                  \
-            CCT_FAIL_("CHECK_EQ_INT(%s, %s): %lld != %lld", #a, #b, cct_a_,    \
-                      cct_b_);                                                 \
+        long long cyt_a_ = (long long)(a), cyt_b_ = (long long)(b);            \
+        cyt_checks++;                                                          \
+        if (cyt_a_ != cyt_b_)                                                  \
+            CYT_FAIL_("CHECK_EQ_INT(%s, %s): %lld != %lld", #a, #b, cyt_a_,    \
+                      cyt_b_);                                                 \
     } while (0)
 
 #define CHECK_NEAR(a, b, eps)                                                  \
     do {                                                                       \
-        double cct_a_ = (double)(a), cct_b_ = (double)(b);                     \
-        cct_checks++;                                                          \
-        if (!(fabs(cct_a_ - cct_b_) <= (double)(eps)))                         \
-            CCT_FAIL_("CHECK_NEAR(%s, %s, %s): %.17g vs %.17g", #a, #b, #eps,  \
-                      cct_a_, cct_b_);                                         \
+        double cyt_a_ = (double)(a), cyt_b_ = (double)(b);                     \
+        cyt_checks++;                                                          \
+        if (!(fabs(cyt_a_ - cyt_b_) <= (double)(eps)))                         \
+            CYT_FAIL_("CHECK_NEAR(%s, %s, %s): %.17g vs %.17g", #a, #b, #eps,  \
+                      cyt_a_, cyt_b_);                                         \
     } while (0)
 
 #define CHECK_STR_EQ(a, b)                                                     \
     do {                                                                       \
-        const char *cct_a_ = (a), *cct_b_ = (b);                               \
-        cct_checks++;                                                          \
-        if (!cct_a_ || !cct_b_ || strcmp(cct_a_, cct_b_) != 0)                 \
-            CCT_FAIL_("CHECK_STR_EQ(%s, %s): \"%s\" != \"%s\"", #a, #b,        \
-                      cct_a_ ? cct_a_ : "(null)", cct_b_ ? cct_b_ : "(null)"); \
+        const char *cyt_a_ = (a), *cyt_b_ = (b);                               \
+        cyt_checks++;                                                          \
+        if (!cyt_a_ || !cyt_b_ || strcmp(cyt_a_, cyt_b_) != 0)                 \
+            CYT_FAIL_("CHECK_STR_EQ(%s, %s): \"%s\" != \"%s\"", #a, #b,        \
+                      cyt_a_ ? cyt_a_ : "(null)", cyt_b_ ? cyt_b_ : "(null)"); \
     } while (0)
 
 /* Fatal check: on failure, abort the current test case (test fns return void). */
 #define REQUIRE(cond)                                                          \
     do {                                                                       \
-        cct_checks++;                                                          \
+        cyt_checks++;                                                          \
         if (!(cond)) {                                                         \
-            CCT_FAIL_("REQUIRE failed: %s", #cond);                            \
+            CYT_FAIL_("REQUIRE failed: %s", #cond);                            \
             return;                                                            \
         }                                                                      \
     } while (0)
@@ -76,21 +76,21 @@ static const char *cct_name;  /* name of the running test case    */
 typedef struct {
     const char *name;
     void (*fn)(void);
-} cct_case;
+} cyt_case;
 
 #define TEST_CASE(fn) { #fn, fn }
 
-static int cct_run(const cct_case *cases, size_t n, int argc, char **argv)
+static int cyt_run(const cyt_case *cases, size_t n, int argc, char **argv)
 {
     const char *filter = argc > 1 ? argv[1] : NULL;
     int ran = 0, failed = 0;
     for (size_t i = 0; i < n; i++) {
         if (filter && !strstr(cases[i].name, filter)) continue;
-        int before = cct_failures;
-        cct_name = cases[i].name;
+        int before = cyt_failures;
+        cyt_name = cases[i].name;
         cases[i].fn();
         ran++;
-        if (cct_failures != before) {
+        if (cyt_failures != before) {
             failed++;
             printf("[FAIL] %s\n", cases[i].name);
         } else {
@@ -98,7 +98,7 @@ static int cct_run(const cct_case *cases, size_t n, int argc, char **argv)
         }
     }
     printf("%d/%d test cases passed, %d checks, %d failed checks\n",
-           ran - failed, ran, cct_checks, cct_failures);
+           ran - failed, ran, cyt_checks, cyt_failures);
     if (ran == 0) {
         fprintf(stderr, "no test case matched\n");
         return 1;
@@ -109,9 +109,9 @@ static int cct_run(const cct_case *cases, size_t n, int argc, char **argv)
 #define TEST_MAIN(...)                                                         \
     int main(int argc, char **argv)                                            \
     {                                                                          \
-        static const cct_case cct_cases[] = { __VA_ARGS__ };                   \
-        return cct_run(cct_cases, sizeof cct_cases / sizeof cct_cases[0],      \
+        static const cyt_case cyt_cases[] = { __VA_ARGS__ };                   \
+        return cyt_run(cyt_cases, sizeof cyt_cases / sizeof cyt_cases[0],      \
                        argc, argv);                                            \
     }
 
-#endif /* CCPLOT_TEST_H */
+#endif /* CYPLOT_TEST_H */

@@ -203,11 +203,11 @@ static char *read_file(const char *path, char *err, size_t errsz)
     return buf;
 }
 
-CcDataFrame *cc_read_csv_(CcCsvArgs a)
+CyDataFrame *cy_read_csv_(CyCsvArgs a)
 {
     char err[300] = "";
-    CcDataFrame *df = cc_df_alloc();
-    if (cc_obj_failed(&df->obj)) return df;
+    CyDataFrame *df = cy_df_alloc();
+    if (cy_obj_failed(&df->obj)) return df;
     char sep = a.sep ? a.sep : ',';
     const char *what = a.path ? a.path : "text";
 
@@ -223,7 +223,7 @@ CcDataFrame *cc_read_csv_(CcCsvArgs a)
         snprintf(err, sizeof err, "neither .path nor .text given");
     }
     if (!buf) {
-        cc_obj_fail(&df->obj, "read_csv(): %s", err);
+        cy_obj_fail(&df->obj, "read_csv(): %s", err);
         return df;
     }
 
@@ -231,7 +231,7 @@ CcDataFrame *cc_read_csv_(CcCsvArgs a)
     double *num = NULL;
     const char **col = NULL;
     if (tokenize(buf, sep, &t, err, sizeof err)) {
-        cc_obj_fail(&df->obj, "read_csv(%s): %s", what, err);
+        cy_obj_fail(&df->obj, "read_csv(%s): %s", what, err);
         goto done;
     }
     if (t.nrec == 0) goto done; /* empty input: empty data frame */
@@ -241,13 +241,13 @@ CcDataFrame *cc_read_csv_(CcCsvArgs a)
     int nfields = ndata > 0 ? rec_len(&t, first) : rec_len(&t, 0);
     int has_rownames = !a.no_header && ndata > 0 && rec_len(&t, 0) == nfields - 1;
     if (!a.no_header && ndata > 0 && !has_rownames && rec_len(&t, 0) != nfields) {
-        cc_obj_fail(&df->obj, "read_csv(%s): header has %d fields but line %d has %d", what,
+        cy_obj_fail(&df->obj, "read_csv(%s): header has %d fields but line %d has %d", what,
                     rec_len(&t, 0), t.line[first], nfields);
         goto done;
     }
     for (int r = first; r < t.nrec; r++) {
         if (rec_len(&t, r) != nfields) {
-            cc_obj_fail(&df->obj, "read_csv(%s): line %d has %d fields, expected %d", what,
+            cy_obj_fail(&df->obj, "read_csv(%s): line %d has %d fields, expected %d", what,
                         t.line[r], rec_len(&t, r), nfields);
             goto done;
         }
@@ -256,7 +256,7 @@ CcDataFrame *cc_read_csv_(CcCsvArgs a)
     num = malloc((size_t)(ndata > 0 ? ndata : 1) * sizeof *num);
     col = malloc((size_t)(ndata > 0 ? ndata : 1) * sizeof *col);
     if (!num || !col) {
-        cc_obj_fail(&df->obj, "read_csv(): out of memory");
+        cy_obj_fail(&df->obj, "read_csv(): out of memory");
         goto done;
     }
 
@@ -281,7 +281,7 @@ CcDataFrame *cc_read_csv_(CcCsvArgs a)
             numeric = parse_number(s, &num[i]);
         }
         /* otherwise ISO dates or date-times (as readr guesses them) */
-        int kind = numeric ? CC_COL_NUM : 0;
+        int kind = numeric ? CY_COL_NUM : 0;
         for (int pass = 0; !kind && pass < 2; pass++) {
             int ok = 1, any = 0;
             for (int i = 0; i < ndata && ok; i++) {
@@ -289,28 +289,28 @@ CcDataFrame *cc_read_csv_(CcCsvArgs a)
                 num[i] = NAN;
                 if (is_na_token(s, a.na) || *s == '\0') continue;
                 any = 1;
-                ok = pass == 0 ? cc_parse_date(s, &num[i]) : cc_parse_datetime(s, &num[i]);
-                if (!ok && pass == 1 && cc_parse_date(s, &num[i])) num[i] *= 86400, ok = 1;
+                ok = pass == 0 ? cy_parse_date(s, &num[i]) : cy_parse_datetime(s, &num[i]);
+                if (!ok && pass == 1 && cy_parse_date(s, &num[i])) num[i] *= 86400, ok = 1;
             }
-            if (ok && any) kind = pass == 0 ? CC_COL_DATE : CC_COL_DATETIME;
+            if (ok && any) kind = pass == 0 ? CY_COL_DATE : CY_COL_DATETIME;
         }
-        if (kind == CC_COL_NUM) {
-            cc_df_add_num(df, cname, num, ndata);
+        if (kind == CY_COL_NUM) {
+            cy_df_add_num(df, cname, num, ndata);
         } else if (kind) {
-            cc_df_add_time(df, cname, num, ndata, (CcColType)kind);
+            cy_df_add_time(df, cname, num, ndata, (CyColType)kind);
         } else {
             for (int i = 0; i < ndata; i++) {
                 const char *s = t.f[t.rec[first + i] + j];
                 col[i] = is_na_token(s, a.na) ? NULL : s;
             }
-            if (a.strings_as_factors) cc_df_add_factor(df, cname, col, ndata, NULL, 0);
-            else cc_df_add_str(df, cname, col, ndata);
+            if (a.strings_as_factors) cy_df_add_factor(df, cname, col, ndata, NULL, 0);
+            else cy_df_add_str(df, cname, col, ndata);
         }
-        if (cc_obj_failed(&df->obj)) goto done;
+        if (cy_obj_failed(&df->obj)) goto done;
     }
     if (has_rownames) {
         for (int i = 0; i < ndata; i++) col[i] = t.f[t.rec[first + i]];
-        cc_df_set_rownames(df, col, ndata);
+        cy_df_set_rownames(df, col, ndata);
     }
 
 done:

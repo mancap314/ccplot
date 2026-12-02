@@ -3,18 +3,18 @@
 
 #include <string.h>
 
-const cc_geom *cc_geom_find(const char *name)
+const cy_geom *cy_geom_find(const char *name)
 {
-    const cc_geom *all[] = { &CC_GEOM_POINT, &CC_GEOM_PATH, &CC_GEOM_LINE, &CC_GEOM_COL,
-                             &CC_GEOM_BAR, &CC_GEOM_HISTOGRAM, &CC_GEOM_AREA,
-                             &CC_GEOM_TEXT, &CC_GEOM_HLINE, &CC_GEOM_VLINE, &CC_GEOM_ABLINE,
-                             &CC_GEOM_BOXPLOT, &CC_GEOM_DENSITY, &CC_GEOM_VIOLIN,
-                             &CC_GEOM_RIBBON, &CC_GEOM_SMOOTH, &CC_GEOM_ERRORBAR,
-                             &CC_GEOM_LINERANGE, &CC_GEOM_POINTRANGE, &CC_GEOM_CROSSBAR,
-                             &CC_GEOM_SEGMENT, &CC_GEOM_RECT, &CC_GEOM_STEP, &CC_GEOM_FREQPOLY,
-                             &CC_GEOM_TILE, &CC_GEOM_RASTER, &CC_GEOM_RUG,
-                             &CC_GEOM_LABEL, &CC_GEOM_CONTOUR,
-                             &CC_GEOM_DENSITY_2D, &CC_GEOM_BIN_2D, &CC_GEOM_HEX };
+    const cy_geom *all[] = { &CY_GEOM_POINT, &CY_GEOM_PATH, &CY_GEOM_LINE, &CY_GEOM_COL,
+                             &CY_GEOM_BAR, &CY_GEOM_HISTOGRAM, &CY_GEOM_AREA,
+                             &CY_GEOM_TEXT, &CY_GEOM_HLINE, &CY_GEOM_VLINE, &CY_GEOM_ABLINE,
+                             &CY_GEOM_BOXPLOT, &CY_GEOM_DENSITY, &CY_GEOM_VIOLIN,
+                             &CY_GEOM_RIBBON, &CY_GEOM_SMOOTH, &CY_GEOM_ERRORBAR,
+                             &CY_GEOM_LINERANGE, &CY_GEOM_POINTRANGE, &CY_GEOM_CROSSBAR,
+                             &CY_GEOM_SEGMENT, &CY_GEOM_RECT, &CY_GEOM_STEP, &CY_GEOM_FREQPOLY,
+                             &CY_GEOM_TILE, &CY_GEOM_RASTER, &CY_GEOM_RUG,
+                             &CY_GEOM_LABEL, &CY_GEOM_CONTOUR,
+                             &CY_GEOM_DENSITY_2D, &CY_GEOM_BIN_2D, &CY_GEOM_HEX };
     for (size_t i = 0; i < sizeof all / sizeof *all; i++)
         if (name && strcmp(name, all[i]->name) == 0) return all[i];
     return NULL;

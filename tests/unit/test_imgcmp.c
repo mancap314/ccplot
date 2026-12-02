@@ -74,8 +74,8 @@ static void test_png_roundtrip(void)
     b[(3 * W + 5) * 4 + 1] = (uint8_t)(b[(3 * W + 5) * 4 + 1] + 30);
     imgcmp_image ia = { W, H, W * 4, a }, ib = { W, H, W * 4, b };
 
-    const char *pa = CCPLOT_TEST_OUTPUT_DIR "/imgcmp_a.png";
-    const char *pb = CCPLOT_TEST_OUTPUT_DIR "/imgcmp_b.png";
+    const char *pa = CYPLOT_TEST_OUTPUT_DIR "/imgcmp_a.png";
+    const char *pb = CYPLOT_TEST_OUTPUT_DIR "/imgcmp_b.png";
     REQUIRE(imgcmp_save_png(pa, &ia) == 0);
     REQUIRE(imgcmp_save_png(pb, &ib) == 0);
 
@@ -86,7 +86,7 @@ static void test_png_roundtrip(void)
     CHECK(memcmp(back.pixels, a, sizeof a) == 0);
     imgcmp_free(&back);
 
-    CHECK(imgcmp_load_png(CCPLOT_TEST_OUTPUT_DIR "/does_not_exist.png", &back) != 0);
+    CHECK(imgcmp_load_png(CYPLOT_TEST_OUTPUT_DIR "/does_not_exist.png", &back) != 0);
 }
 
 TEST_MAIN(TEST_CASE(test_identical),

@@ -12,7 +12,7 @@
 
 static int is_leap(long y) { return (y % 4 == 0 && y % 100 != 0) || y % 400 == 0; }
 
-int cc_days_in_month(long y, int m)
+int cy_days_in_month(long y, int m)
 {
     static const int d[12] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
     return m == 2 && is_leap(y) ? 29 : d[m - 1];
@@ -20,7 +20,7 @@ int cc_days_in_month(long y, int m)
 
 /* Days from 1970-01-01 to y-m-d: whole 400-year eras of 146097 days, then
  * years counted from March so that the leap day ends the year. */
-long cc_days_from_civil(long y, int m, int d)
+long cy_days_from_civil(long y, int m, int d)
 {
     long yy = m <= 2 ? y - 1 : y;
     long era = (yy >= 0 ? yy : yy - 399) / 400;
@@ -31,7 +31,7 @@ long cc_days_from_civil(long y, int m, int d)
     return era * 146097 + doe - 719468;                     /* 719468: 0000-03-01 to 1970-01-01 */
 }
 
-void cc_civil_from_days(long z, long *y, int *m, int *d)
+void cy_civil_from_days(long z, long *y, int *m, int *d)
 {
     z += 719468;
     long era = (z >= 0 ? z : z - 146096) / 146097;
@@ -69,8 +69,8 @@ static int date_part(const char **s, long *days)
     if (!digits(&p, 2, &m) || *p != sep) return 0;
     p++;
     if (!digits(&p, 2, &d)) return 0;
-    if (m < 1 || m > 12 || d < 1 || d > cc_days_in_month(y, (int)m)) return 0;
-    *days = cc_days_from_civil(y, (int)m, (int)d);
+    if (m < 1 || m > 12 || d < 1 || d > cy_days_in_month(y, (int)m)) return 0;
+    *days = cy_days_from_civil(y, (int)m, (int)d);
     *s = p;
     return 1;
 }
@@ -81,7 +81,7 @@ static const char *skip_blank(const char *s)
     return s;
 }
 
-int cc_parse_date(const char *s, double *days)
+int cy_parse_date(const char *s, double *days)
 {
     long d;
     s = skip_blank(s);
@@ -90,7 +90,7 @@ int cc_parse_date(const char *s, double *days)
     return 1;
 }
 
-int cc_parse_datetime(const char *s, double *secs)
+int cy_parse_datetime(const char *s, double *secs)
 {
     long d, hh, mm, ss = 0;
     s = skip_blank(s);
@@ -121,7 +121,7 @@ static const char *const MONTHS[12] = { "January", "February", "March",     "Apr
                                         "July",    "August",   "September", "October", "November", "December" };
 static const char *const DAYS[7] = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
 
-void cc_format_time(double v, int datetime, const char *fmt, char *out, size_t cap)
+void cy_format_time(double v, int datetime, const char *fmt, char *out, size_t cap)
 {
     if (!cap) return;
     out[0] = '\0';
@@ -134,10 +134,10 @@ void cc_format_time(double v, int datetime, const char *fmt, char *out, size_t c
     double sod = secs - day * 86400; /* seconds of the day */
     long y;
     int m, d;
-    cc_civil_from_days((long)day, &y, &m, &d);
+    cy_civil_from_days((long)day, &y, &m, &d);
     int hh = (int)(sod / 3600), mi = (int)(fmod(sod, 3600) / 60), ss = (int)fmod(sod, 60);
     int wday = (int)(((long)day % 7 + 7 + 4) % 7); /* 1970-01-01 was a Thursday */
-    long yday = (long)day - cc_days_from_civil(y, 1, 1) + 1;
+    long yday = (long)day - cy_days_from_civil(y, 1, 1) + 1;
     size_t o = 0;
     for (const char *f = fmt; *f && o + 1 < cap; f++) {
         char buf[32];

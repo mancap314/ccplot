@@ -1,4 +1,4 @@
-# ccplot
+# cyplot
 
 A ggplot2-style plotting library in pure C11 with a fluent interface. See
 [PLAN.md](PLAN.md) for the design and [TASKS.md](TASKS.md) for progress.
@@ -12,7 +12,7 @@ A ggplot2-style plotting library in pure C11 with a fluent interface. See
   the count correct.
 
 ## Git workflow (always)
-- Remote: private GitHub repo `mancap314/ccplot`. The default branch is `main`.
+- Remote: private GitHub repo `mancap314/cyplot`. The default branch is `main`.
 - **One commit per finished TASKS.md task.** Each commit holds the task's code,
   its tests, and the TASKS.md checkbox and Status update. The subject line names
   the task, for example `Phase 1: stroker caps (butt/round/square)`.
@@ -29,25 +29,25 @@ A ggplot2-style plotting library in pure C11 with a fluent interface. See
   - ticks the task and recounts the Status line;
   - refuses to commit if the latest CI run failed;
   - commits everything and pushes.
-  `CCPLOT_LOCAL=1` commits without the CI check and the push (while CI
+  `CYPLOT_LOCAL=1` commits without the CI check and the push (while CI
   cannot run); push and check CI once it is back.
-  Set `CCPLOT_COAUTHOR` (for example `"Claude Opus 5.5 <noreply@anthropic.com>"`)
+  Set `CYPLOT_COAUTHOR` (for example `"Claude Opus 5.5 <noreply@anthropic.com>"`)
   to add the Co-Authored-By trailer.
 - Commits that are not a task, such as fixes or TASKS.md edits, use plain git.
 
 ## Performance and thread safety
 - No hidden mutable global state. A `static` variable, at file or function
-  scope, must be `const`, a `CC_THREAD_LOCAL` value, or a never-written
+  scope, must be `const`, a `CY_THREAD_LOCAL` value, or a never-written
   sentinel. Caches and scratch data belong to the plot, the render or the
   call (pass a context). Lazily initialised globals (`static int done`) are
   forbidden: compute up front, or per call when it is cheap.
 - Optimisations must keep output identical: goldens and the R reference
   tests (`test_rvalues`) must not change.
-- Compare `tools/ccplot_bench` (Release build) with
+- Compare `tools/cyplot_bench` (Release build) with
   `tools/bench_baseline.txt` before and after performance work.
 
 ## Conventions
-- The public API mirrors ggplot2 names. The entry point is `ccplot(df, aes(...))`.
+- The public API mirrors ggplot2 names. The entry point is `cyplot(df, aes(...))`.
 - License: MIT. Keep it that way:
   - Never translate or copy code under GPL/LGPL (R, R packages such as MASS or
     hexbin) or Numerical Recipes. Implement those algorithms from papers,

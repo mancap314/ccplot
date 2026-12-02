@@ -5,13 +5,13 @@
 #include <stdlib.h>
 #include <string.h>
 
-void cc_mask_init(cc_mask *m) { memset(m, 0, sizeof *m); }
+void cy_mask_init(cy_mask *m) { memset(m, 0, sizeof *m); }
 
-void cc_mask_free(cc_mask *m)
+void cy_mask_free(cy_mask *m)
 {
     int simd = m->simd, wy0 = m->win_y0, wy1 = m->win_y1;
     free(m->cov);
-    cc_mask_init(m);
+    cy_mask_init(m);
     m->simd = simd, m->win_y0 = wy0, m->win_y1 = wy1;
 }
 
@@ -143,22 +143,22 @@ static float span_frac(int i, double lo, double hi)
     return b > a ? (float)(b - a) : 0.0f;
 }
 
-int cc_raster_coverage(const cc_polyset *s, cc_rect clip, cc_fill_rule rule, cc_mask *m)
+int cy_raster_coverage(const cy_polyset *s, cy_rect clip, cy_fill_rule rule, cy_mask *m)
 {
     m->w = m->h = 0;
-    if (s->npts == 0 || cc_rect_empty(clip)) return 0;
+    if (s->npts == 0 || cy_rect_empty(clip)) return 0;
 
-    cc_rect bb = { INFINITY, INFINITY, -INFINITY, -INFINITY };
+    cy_rect bb = { INFINITY, INFINITY, -INFINITY, -INFINITY };
     for (int i = 0; i < s->npts; i++) {
-        cc_pt p = s->pts[i];
+        cy_pt p = s->pts[i];
         if (!(p.x == p.x) || !(p.y == p.y)) return 0; /* NaN guard */
         if (p.x < bb.x0) bb.x0 = p.x;
         if (p.y < bb.y0) bb.y0 = p.y;
         if (p.x > bb.x1) bb.x1 = p.x;
         if (p.y > bb.y1) bb.y1 = p.y;
     }
-    cc_rect r = cc_rect_intersect(bb, clip);
-    if (cc_rect_empty(r)) return 0;
+    cy_rect r = cy_rect_intersect(bb, clip);
+    if (cy_rect_empty(r)) return 0;
 
     int X0 = (int)floor(r.x0), Y0 = (int)floor(r.y0);
     int X1 = (int)ceil(r.x1), Y1 = (int)ceil(r.y1);
@@ -184,20 +184,20 @@ int cc_raster_coverage(const cc_polyset *s, cc_rect clip, cc_fill_rule rule, cc_
     m->x0 = X0; m->y0 = Y0 + r0; m->w = w; m->h = nh; m->stride = stride;
 
     for (int c = 0; c < s->ncont; c++) {
-        int st = s->starts[c], n = cc_polyset_contour_len(s, c);
+        int st = s->starts[c], n = cy_polyset_contour_len(s, c);
         if (n < 3) continue; /* no area */
         for (int i = 0; i < n; i++) {
-            cc_pt a = s->pts[st + i], b = s->pts[st + (i + 1) % n];
+            cy_pt a = s->pts[st + i], b = s->pts[st + (i + 1) % n];
             add_edge(m->cov, stride, w, r0, r1, a.x - X0, a.y - Y0, b.x - X0, b.y - Y0);
         }
     }
 
     /* Prefix sums -> coverage, then fractional clip edges (only the first
      * and last rows and columns can be cut: the box lies inside the clip) */
-    if (rule == CC_FILL_NONZERO) {
+    if (rule == CY_FILL_NONZERO) {
         float fxa = span_frac(X0, clip.x0, clip.x1), fxb = span_frac(X0 + w - 1, clip.x0, clip.x1);
         float fya = span_frac(m->y0, clip.y0, clip.y1), fyb = span_frac(m->y0 + nh - 1, clip.y0, clip.y1);
-        cc_simd_coverage_nonzero(m->simd, m->cov, stride, w, nh, fxa, fxb, fya, fyb);
+        cy_simd_coverage_nonzero(m->simd, m->cov, stride, w, nh, fxa, fxb, fya, fyb);
         for (int y = 0; y < nh; y++) m->cov[(size_t)y * stride + w] = m->cov[(size_t)y * stride + w + 1] = 0.0f;
         return 1;
     }
@@ -209,7 +209,7 @@ int cc_raster_coverage(const cc_polyset *s, cc_rect clip, cc_fill_rule rule, cc_
             run += row[x];
             float a = run < 0 ? -run : run;
             float cov;
-            if (rule == CC_FILL_EVENODD) {
+            if (rule == CY_FILL_EVENODD) {
                 float f = a - 2.0f * floorf(a * 0.5f);
                 cov = f <= 1.0f ? f : 2.0f - f;
             } else {

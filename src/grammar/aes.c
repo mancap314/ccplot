@@ -14,50 +14,50 @@
 static const struct {
     const char *name;
     size_t offset;
-} AES[CC_A_COUNT] = {
-    [CC_A_X] = { "x", offsetof(CcAes, x) },
-    [CC_A_Y] = { "y", offsetof(CcAes, y) },
-    [CC_A_COLOUR] = { "colour", offsetof(CcAes, colour) },
-    [CC_A_FILL] = { "fill", offsetof(CcAes, fill) },
-    [CC_A_SIZE] = { "size", offsetof(CcAes, size) },
-    [CC_A_SHAPE] = { "shape", offsetof(CcAes, shape) },
-    [CC_A_ALPHA] = { "alpha", offsetof(CcAes, alpha) },
-    [CC_A_LINETYPE] = { "linetype", offsetof(CcAes, linetype) },
-    [CC_A_LINEWIDTH] = { "linewidth", offsetof(CcAes, linewidth) },
-    [CC_A_GROUP] = { "group", offsetof(CcAes, group) },
-    [CC_A_LABEL] = { "label", offsetof(CcAes, label) },
-    [CC_A_WEIGHT] = { "weight", offsetof(CcAes, weight) },
-    [CC_A_XMIN] = { "xmin", offsetof(CcAes, xmin) },
-    [CC_A_XMAX] = { "xmax", offsetof(CcAes, xmax) },
-    [CC_A_YMIN] = { "ymin", offsetof(CcAes, ymin) },
-    [CC_A_YMAX] = { "ymax", offsetof(CcAes, ymax) },
-    [CC_A_XEND] = { "xend", offsetof(CcAes, xend) },
-    [CC_A_YEND] = { "yend", offsetof(CcAes, yend) },
-    [CC_A_XINTERCEPT] = { "xintercept", offsetof(CcAes, xintercept) },
-    [CC_A_YINTERCEPT] = { "yintercept", offsetof(CcAes, yintercept) },
-    [CC_A_INTERCEPT] = { "intercept", offsetof(CcAes, intercept) },
-    [CC_A_SLOPE] = { "slope", offsetof(CcAes, slope) },
-    [CC_A_LOWER] = { "lower", offsetof(CcAes, lower) },
-    [CC_A_MIDDLE] = { "middle", offsetof(CcAes, middle) },
-    [CC_A_UPPER] = { "upper", offsetof(CcAes, upper) },
-    [CC_A_Z] = { "z", offsetof(CcAes, z) },
-    [CC_A_YMIN_FINAL] = { "ymin_final", 0 },
-    [CC_A_YMAX_FINAL] = { "ymax_final", 0 },
+} AES[CY_A_COUNT] = {
+    [CY_A_X] = { "x", offsetof(CyAes, x) },
+    [CY_A_Y] = { "y", offsetof(CyAes, y) },
+    [CY_A_COLOUR] = { "colour", offsetof(CyAes, colour) },
+    [CY_A_FILL] = { "fill", offsetof(CyAes, fill) },
+    [CY_A_SIZE] = { "size", offsetof(CyAes, size) },
+    [CY_A_SHAPE] = { "shape", offsetof(CyAes, shape) },
+    [CY_A_ALPHA] = { "alpha", offsetof(CyAes, alpha) },
+    [CY_A_LINETYPE] = { "linetype", offsetof(CyAes, linetype) },
+    [CY_A_LINEWIDTH] = { "linewidth", offsetof(CyAes, linewidth) },
+    [CY_A_GROUP] = { "group", offsetof(CyAes, group) },
+    [CY_A_LABEL] = { "label", offsetof(CyAes, label) },
+    [CY_A_WEIGHT] = { "weight", offsetof(CyAes, weight) },
+    [CY_A_XMIN] = { "xmin", offsetof(CyAes, xmin) },
+    [CY_A_XMAX] = { "xmax", offsetof(CyAes, xmax) },
+    [CY_A_YMIN] = { "ymin", offsetof(CyAes, ymin) },
+    [CY_A_YMAX] = { "ymax", offsetof(CyAes, ymax) },
+    [CY_A_XEND] = { "xend", offsetof(CyAes, xend) },
+    [CY_A_YEND] = { "yend", offsetof(CyAes, yend) },
+    [CY_A_XINTERCEPT] = { "xintercept", offsetof(CyAes, xintercept) },
+    [CY_A_YINTERCEPT] = { "yintercept", offsetof(CyAes, yintercept) },
+    [CY_A_INTERCEPT] = { "intercept", offsetof(CyAes, intercept) },
+    [CY_A_SLOPE] = { "slope", offsetof(CyAes, slope) },
+    [CY_A_LOWER] = { "lower", offsetof(CyAes, lower) },
+    [CY_A_MIDDLE] = { "middle", offsetof(CyAes, middle) },
+    [CY_A_UPPER] = { "upper", offsetof(CyAes, upper) },
+    [CY_A_Z] = { "z", offsetof(CyAes, z) },
+    [CY_A_YMIN_FINAL] = { "ymin_final", 0 },
+    [CY_A_YMAX_FINAL] = { "ymax_final", 0 },
 };
 
-static const char **slot(CcAes *a, cc_aes_id id) { return (const char **)((char *)a + AES[id].offset); }
-static const char *const *cslot(const CcAes *a, cc_aes_id id)
+static const char **slot(CyAes *a, cy_aes_id id) { return (const char **)((char *)a + AES[id].offset); }
+static const char *const *cslot(const CyAes *a, cy_aes_id id)
 {
     return (const char *const *)((const char *)a + AES[id].offset);
 }
 
-const char *cc_aes_name(cc_aes_id id) { return id < CC_A_COUNT ? AES[id].name : "?"; }
+const char *cy_aes_name(cy_aes_id id) { return id < CY_A_COUNT ? AES[id].name : "?"; }
 
-const char *cc_aes_get(const CcAes *a, cc_aes_id id)
+const char *cy_aes_get(const CyAes *a, cy_aes_id id)
 {
-    if (!a || id >= CC_A_MAPPABLE) return NULL;
+    if (!a || id >= CY_A_MAPPABLE) return NULL;
     const char *s = *cslot(a, id);
-    if (!s && id == CC_A_COLOUR) s = a->color;
+    if (!s && id == CY_A_COLOUR) s = a->color;
     return s && *s ? s : NULL;
 }
 
@@ -70,45 +70,45 @@ static char *dupstr(const char *s)
     return r;
 }
 
-CcAes cc_aes_copy(const CcAes *a)
+CyAes cy_aes_copy(const CyAes *a)
 {
-    CcAes r;
+    CyAes r;
     memset(&r, 0, sizeof r);
     if (!a) return r;
-    for (int id = 0; id < CC_A_MAPPABLE; id++) *slot(&r, (cc_aes_id)id) = dupstr(cc_aes_get(a, (cc_aes_id)id));
+    for (int id = 0; id < CY_A_MAPPABLE; id++) *slot(&r, (cy_aes_id)id) = dupstr(cy_aes_get(a, (cy_aes_id)id));
     return r;
 }
 
-void cc_aes_free(CcAes *a)
+void cy_aes_free(CyAes *a)
 {
-    for (int id = 0; id < CC_A_MAPPABLE; id++) free((char *)*slot(a, (cc_aes_id)id));
+    for (int id = 0; id < CY_A_MAPPABLE; id++) free((char *)*slot(a, (cy_aes_id)id));
     free((char *)a->color);
     memset(a, 0, sizeof *a);
 }
 
-CcAes cc_aes_merge(const CcAes *plot, const CcAes *layer, int inherit)
+CyAes cy_aes_merge(const CyAes *plot, const CyAes *layer, int inherit)
 {
-    CcAes r;
+    CyAes r;
     memset(&r, 0, sizeof r);
-    for (int id = 0; id < CC_A_MAPPABLE; id++) {
-        const char *s = cc_aes_get(layer, (cc_aes_id)id);
-        if (!s && inherit) s = cc_aes_get(plot, (cc_aes_id)id);
-        *slot(&r, (cc_aes_id)id) = s;
+    for (int id = 0; id < CY_A_MAPPABLE; id++) {
+        const char *s = cy_aes_get(layer, (cy_aes_id)id);
+        if (!s && inherit) s = cy_aes_get(plot, (cy_aes_id)id);
+        *slot(&r, (cy_aes_id)id) = s;
     }
     return r;
 }
 
-int cc_aes_is_x(cc_aes_id id)
+int cy_aes_is_x(cy_aes_id id)
 {
-    return id == CC_A_X || id == CC_A_XMIN || id == CC_A_XMAX || id == CC_A_XEND ||
-           id == CC_A_XINTERCEPT;
+    return id == CY_A_X || id == CY_A_XMIN || id == CY_A_XMAX || id == CY_A_XEND ||
+           id == CY_A_XINTERCEPT;
 }
 
-int cc_aes_is_y(cc_aes_id id)
+int cy_aes_is_y(cy_aes_id id)
 {
-    return id == CC_A_Y || id == CC_A_YMIN || id == CC_A_YMAX || id == CC_A_YEND ||
-           id == CC_A_YINTERCEPT || id == CC_A_LOWER || id == CC_A_MIDDLE || id == CC_A_UPPER ||
-           id == CC_A_YMIN_FINAL || id == CC_A_YMAX_FINAL;
+    return id == CY_A_Y || id == CY_A_YMIN || id == CY_A_YMAX || id == CY_A_YEND ||
+           id == CY_A_YINTERCEPT || id == CY_A_LOWER || id == CY_A_MIDDLE || id == CY_A_UPPER ||
+           id == CY_A_YMIN_FINAL || id == CY_A_YMAX_FINAL;
 }
 
 /* Copies the identifier at s (letters, digits, '_', '.') into out;
@@ -149,18 +149,18 @@ static int closes(const char *s)
 
 /* Replaces after_stat(x) / stat(x) calls by x (after_scale too when
  * `scale`); counts the after_stat ones. */
-static void strip_stage(cc_expr *e, int scale, int *nstat)
+static void strip_stage(cy_expr *e, int scale, int *nstat)
 {
     for (int i = 0; i < e->nargs; i++) {
-        cc_expr *a = e->args[i];
-        int stat = a->kind == CC_EX_CALL && a->nargs == 1 && !a->argnames[0] &&
+        cy_expr *a = e->args[i];
+        int stat = a->kind == CY_EX_CALL && a->nargs == 1 && !a->argnames[0] &&
                    (!strcmp(a->str, "after_stat") || !strcmp(a->str, "stat"));
-        int scl = scale && a->kind == CC_EX_CALL && a->nargs == 1 && !strcmp(a->str, "after_scale");
+        int scl = scale && a->kind == CY_EX_CALL && a->nargs == 1 && !strcmp(a->str, "after_scale");
         if (stat || scl) {
             if (stat) (*nstat)++;
             e->args[i] = a->args[0];
             a->nargs = 0; /* the argument moved up */
-            cc_expr_free(a);
+            cy_expr_free(a);
             i--;
             continue;
         }
@@ -194,20 +194,20 @@ static int has_dots(const char *s)
 
 /* The expression with the after_stat() wrappers removed, wrapped in a
  * dummy call so that the top level can be replaced too. */
-static cc_expr *parse_stripped(const char *expr, int scale, int *nstat)
+static cy_expr *parse_stripped(const char *expr, int scale, int *nstat)
 {
-    cc_expr *e;
+    cy_expr *e;
     char err[8];
-    if (cc_expr_parse(expr, &e, err, sizeof err)) return NULL;
-    cc_expr *box = calloc(1, sizeof *box);
-    cc_expr **args = malloc(sizeof *args);
+    if (cy_expr_parse(expr, &e, err, sizeof err)) return NULL;
+    cy_expr *box = calloc(1, sizeof *box);
+    cy_expr **args = malloc(sizeof *args);
     char **names = calloc(1, sizeof *names);
     if (!box || !args || !names) {
         free(box), free(args), free(names);
-        cc_expr_free(e);
+        cy_expr_free(e);
         return NULL;
     }
-    box->kind = CC_EX_CALL;
+    box->kind = CY_EX_CALL;
     box->nargs = 1, box->args = args, box->argnames = names;
     args[0] = e;
     *nstat = 0;
@@ -215,28 +215,28 @@ static cc_expr *parse_stripped(const char *expr, int scale, int *nstat)
     return box;
 }
 
-void cc_aes_label(const char *expr, cc_aes_id a, const CcDataFrame *df, char *out, size_t size)
+void cy_aes_label(const char *expr, cy_aes_id a, const CyDataFrame *df, char *out, size_t size)
 {
-    if (expr && df && cc_df_find(df, expr) >= 0) {
+    if (expr && df && cy_df_find(df, expr) >= 0) {
         snprintf(out, size, "%s", expr);
         return;
     }
     int nstat;
-    cc_expr *box = expr ? parse_stripped(expr, 1, &nstat) : NULL;
+    cy_expr *box = expr ? parse_stripped(expr, 1, &nstat) : NULL;
     if (!box) { /* not an expression: as written */
-        snprintf(out, size, "%s", expr ? expr : cc_aes_name(a));
+        snprintf(out, size, "%s", expr ? expr : cy_aes_name(a));
         return;
     }
-    const cc_expr *e = box->args[0];
-    if (e->kind == CC_EX_NUM || e->kind == CC_EX_STR || e->kind == CC_EX_BOOL || e->kind == CC_EX_NA ||
-        e->kind == CC_EX_NULL)
-        snprintf(out, size, "%s", cc_aes_name(a)); /* a constant */
+    const cy_expr *e = box->args[0];
+    if (e->kind == CY_EX_NUM || e->kind == CY_EX_STR || e->kind == CY_EX_BOOL || e->kind == CY_EX_NA ||
+        e->kind == CY_EX_NULL)
+        snprintf(out, size, "%s", cy_aes_name(a)); /* a constant */
     else
-        cc_expr_deparse(e, out, size);
-    cc_expr_free(box);
+        cy_expr_deparse(e, out, size);
+    cy_expr_free(box);
 }
 
-int cc_stage_parse(const char *expr, cc_stage *st, char *err, size_t errsz)
+int cy_stage_parse(const char *expr, cy_stage *st, char *err, size_t errsz)
 {
     memset(st, 0, sizeof *st);
     st->alpha = NAN;
@@ -248,8 +248,8 @@ int cc_stage_parse(const char *expr, cc_stage *st, char *err, size_t errsz)
         const char *p = skip_ws(in ? in : a);
         size_t n = ident(p, name, sizeof name);
         if (!n) goto bad_scale;
-        if (strcmp(name, "colour") == 0 || strcmp(name, "color") == 0) st->src = CC_A_COLOUR;
-        else if (strcmp(name, "fill") == 0) st->src = CC_A_FILL;
+        if (strcmp(name, "colour") == 0 || strcmp(name, "color") == 0) st->src = CY_A_COLOUR;
+        else if (strcmp(name, "fill") == 0) st->src = CY_A_FILL;
         else goto bad_scale;
         p = skip_ws(p + n);
         if (in) {
@@ -262,23 +262,23 @@ int cc_stage_parse(const char *expr, cc_stage *st, char *err, size_t errsz)
             p++;
         }
         if (!closes(p)) goto bad_scale;
-        st->kind = CC_STAGE_AFTER_SCALE;
+        st->kind = CY_STAGE_AFTER_SCALE;
         return 0;
     }
     /* after_stat() anywhere, or ..name.. (ggplot2 < 3.3): computed; the
      * parser reads ..name.. as name */
     if (strstr(s, "stat(") || has_dots(s)) {
         int nstat;
-        cc_expr *box = parse_stripped(s, 0, &nstat);
+        cy_expr *box = parse_stripped(s, 0, &nstat);
         if (box && (nstat > 0 || has_dots(s))) {
-            st->kind = CC_STAGE_AFTER_STAT;
-            if (cc_expr_deparse(box->args[0], st->expr, sizeof st->expr) >= sizeof st->expr) {
-                cc_expr_free(box);
+            st->kind = CY_STAGE_AFTER_STAT;
+            if (cy_expr_deparse(box->args[0], st->expr, sizeof st->expr) >= sizeof st->expr) {
+                cy_expr_free(box);
                 snprintf(err, errsz, "after_stat(): the expression is too long");
                 return -1;
             }
         }
-        cc_expr_free(box);
+        cy_expr_free(box);
     }
     return 0;
 bad_scale:

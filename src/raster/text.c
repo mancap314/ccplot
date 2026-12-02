@@ -42,18 +42,18 @@ typedef struct {
     int ascent, descent, line_gap;
     glyph_entry *tab;      /* open-addressing hash by code point */
     int cap, count;
-} cc_font;
+} cy_font;
 
-struct cc_fontset {
-    cc_font fonts[4]; /* faces 1..4 */
+struct cy_fontset {
+    cy_font fonts[4]; /* faces 1..4 */
 };
 
 #define EMPTY_KEY 0xFFFFFFFFu
 
-static int font_init(cc_font *f, cc_font_face face)
+static int font_init(cy_font *f, cy_font_face face)
 {
     size_t n;
-    const unsigned char *data = cc_font_data(face, &n);
+    const unsigned char *data = cy_font_data(face, &n);
     memset(f, 0, sizeof *f);
     if (!stbtt_InitFont(&f->info, data, stbtt_GetFontOffsetForIndex(data, 0))) return -1;
     f->scale1 = stbtt_ScaleForMappingEmToPixels(&f->info, 1.0f);
@@ -65,7 +65,7 @@ static int font_init(cc_font *f, cc_font_face face)
     return 0;
 }
 
-static void font_free(cc_font *f)
+static void font_free(cy_font *f)
 {
     if (!f->tab) return;
     for (int i = 0; i < f->cap; i++)
@@ -77,7 +77,7 @@ static void font_free(cc_font *f)
 
 static unsigned int hash_cp(unsigned int cp) { return cp * 2654435761u; }
 
-static int font_grow(cc_font *f)
+static int font_grow(cy_font *f)
 {
     int ncap = f->cap * 2;
     glyph_entry *nt = malloc((size_t)ncap * sizeof *nt);
@@ -96,7 +96,7 @@ static int font_grow(cc_font *f)
 }
 
 /* Returns the cached glyph for a code point, loading it on first use. */
-static const glyph_entry *font_glyph(cc_font *f, unsigned int cp)
+static const glyph_entry *font_glyph(cy_font *f, unsigned int cp)
 {
     unsigned int mask = (unsigned)(f->cap - 1);
     unsigned int h = hash_cp(cp) & mask;
@@ -121,27 +121,27 @@ static const glyph_entry *font_glyph(cc_font *f, unsigned int cp)
     return e;
 }
 
-cc_fontset *cc_fontset_new(void)
+cy_fontset *cy_fontset_new(void)
 {
-    cc_fontset *fs = calloc(1, sizeof *fs);
+    cy_fontset *fs = calloc(1, sizeof *fs);
     if (!fs) return NULL;
     for (int i = 0; i < 4; i++) {
-        if (font_init(&fs->fonts[i], (cc_font_face)(i + 1))) {
-            cc_fontset_free(fs);
+        if (font_init(&fs->fonts[i], (cy_font_face)(i + 1))) {
+            cy_fontset_free(fs);
             return NULL;
         }
     }
     return fs;
 }
 
-void cc_fontset_free(cc_fontset *fs)
+void cy_fontset_free(cy_fontset *fs)
 {
     if (!fs) return;
     for (int i = 0; i < 4; i++) font_free(&fs->fonts[i]);
     free(fs);
 }
 
-static cc_font *get_font(cc_fontset *fs, cc_font_face face)
+static cy_font *get_font(cy_fontset *fs, cy_font_face face)
 {
     int i = (int)face - 1;
     if (i < 0 || i > 3) i = 0;
@@ -152,7 +152,7 @@ static cc_font *get_font(cc_fontset *fs, cc_font_face face)
 /* UTF-8                                                                     */
 /* ------------------------------------------------------------------------ */
 
-unsigned int cc_utf8_next(const char **s)
+unsigned int cy_utf8_next(const char **s)
 {
     const unsigned char *p = (const unsigned char *)*s;
     unsigned int c = p[0];
@@ -176,23 +176,23 @@ unsigned int cc_utf8_next(const char **s)
 /* Measurement                                                               */
 /* ------------------------------------------------------------------------ */
 
-cc_font_vmetrics cc_font_metrics(cc_fontset *fs, cc_font_face face, double size)
+cy_font_vmetrics cy_font_metrics(cy_fontset *fs, cy_font_face face, double size)
 {
-    cc_font *f = get_font(fs, face);
+    cy_font *f = get_font(fs, face);
     double s = f->scale1 * size;
-    cc_font_vmetrics m = { f->ascent * s, -f->descent * s, f->line_gap * s };
+    cy_font_vmetrics m = { f->ascent * s, -f->descent * s, f->line_gap * s };
     return m;
 }
 
 /* Measures one line (up to '\n' or end), in font units. Returns the advance
  * width and sets the ink extents (y up, font units). */
-static int line_units(cc_font *f, const char *s, const char **end, int *ymax, int *ymin)
+static int line_units(cy_font *f, const char *s, const char **end, int *ymax, int *ymin)
 {
     int w = 0, prev = -1;
     *ymax = 0;
     *ymin = 0;
     while (*s && *s != '\n') {
-        unsigned int cp = cc_utf8_next(&s);
+        unsigned int cp = cy_utf8_next(&s);
         const glyph_entry *g = font_glyph(f, cp);
         if (!g) break;
         if (prev >= 0) w += stbtt_GetGlyphKernAdvance(&f->info, prev, g->glyph);
@@ -207,19 +207,19 @@ static int line_units(cc_font *f, const char *s, const char **end, int *ymax, in
     return w;
 }
 
-double cc_text_width(cc_fontset *fs, cc_font_face face, double size, const char *utf8)
+double cy_text_width(cy_fontset *fs, cy_font_face face, double size, const char *utf8)
 {
-    cc_font *f = get_font(fs, face);
+    cy_font *f = get_font(fs, face);
     int ymax, ymin;
     return line_units(f, utf8 ? utf8 : "", NULL, &ymax, &ymin) * f->scale1 * size;
 }
 
-cc_text_metrics cc_text_measure(cc_fontset *fs, cc_font_face face, double size,
+cy_text_metrics cy_text_measure(cy_fontset *fs, cy_font_face face, double size,
                                 double lineheight, const char *utf8)
 {
-    cc_font *f = get_font(fs, face);
+    cy_font *f = get_font(fs, face);
     double s = f->scale1 * size, step = lineheight * size;
-    cc_text_metrics m = { 0, 0, 0, 0 };
+    cy_text_metrics m = { 0, 0, 0, 0 };
     const char *p = utf8 ? utf8 : "";
     int nlines = 0;
     double top = 0, bottom = 0; /* relative to the FIRST baseline, y up */
@@ -248,14 +248,14 @@ cc_text_metrics cc_text_measure(cc_fontset *fs, cc_font_face face, double size,
 /* ------------------------------------------------------------------------ */
 
 /* Appends one line's glyph outlines, origin at (ox, oy) in y-down pixels. */
-static double line_path(cc_font *f, double size, const char *s, const char **end, double ox,
-                        double oy, CcPath *p)
+static double line_path(cy_font *f, double size, const char *s, const char **end, double ox,
+                        double oy, CyPath *p)
 {
     double sc = f->scale1 * size;
     double pen = 0;
     int prev = -1;
     while (*s && *s != '\n') {
-        unsigned int cp = cc_utf8_next(&s);
+        unsigned int cp = cy_utf8_next(&s);
         const glyph_entry *g = font_glyph(f, cp);
         if (!g) break;
         if (prev >= 0) pen += stbtt_GetGlyphKernAdvance(&f->info, prev, g->glyph) * sc;
@@ -265,22 +265,22 @@ static double line_path(cc_font *f, double size, const char *s, const char **end
             double x = gx + v->x * sc, y = oy - v->y * sc;
             switch (v->type) {
             case STBTT_vmove:
-                cc_path_close(p);
-                cc_path_move_to(p, x, y);
+                cy_path_close(p);
+                cy_path_move_to(p, x, y);
                 break;
             case STBTT_vline:
-                cc_path_line_to(p, x, y);
+                cy_path_line_to(p, x, y);
                 break;
             case STBTT_vcurve:
-                cc_path_quad_to(p, gx + v->cx * sc, oy - v->cy * sc, x, y);
+                cy_path_quad_to(p, gx + v->cx * sc, oy - v->cy * sc, x, y);
                 break;
             case STBTT_vcubic:
-                cc_path_cubic_to(p, gx + v->cx * sc, oy - v->cy * sc, gx + v->cx1 * sc,
+                cy_path_cubic_to(p, gx + v->cx * sc, oy - v->cy * sc, gx + v->cx1 * sc,
                                  oy - v->cy1 * sc, x, y);
                 break;
             }
         }
-        cc_path_close(p);
+        cy_path_close(p);
         pen += g->advance * sc;
         prev = g->glyph;
     }
@@ -288,15 +288,15 @@ static double line_path(cc_font *f, double size, const char *s, const char **end
     return pen;
 }
 
-int cc_text_glyphs(cc_fontset *fs, cc_font_face face, double size, const char *utf8, cc_glyph_pos *out,
+int cy_text_glyphs(cy_fontset *fs, cy_font_face face, double size, const char *utf8, cy_glyph_pos *out,
                    int max)
 {
-    cc_font *f = get_font(fs, face);
+    cy_font *f = get_font(fs, face);
     double sc = f->scale1 * size, pen = 0;
     int prev = -1, n = 0;
     const char *s = utf8 ? utf8 : "";
     while (*s && *s != '\n') {
-        unsigned int cp = cc_utf8_next(&s);
+        unsigned int cp = cy_utf8_next(&s);
         const glyph_entry *g = font_glyph(f, cp);
         if (!g) break;
         if (prev >= 0) pen += stbtt_GetGlyphKernAdvance(&f->info, prev, g->glyph) * sc;
@@ -312,71 +312,71 @@ int cc_text_glyphs(cc_fontset *fs, cc_font_face face, double size, const char *u
     return n;
 }
 
-int cc_font_units_per_em(cc_fontset *fs, cc_font_face face)
+int cy_font_units_per_em(cy_fontset *fs, cy_font_face face)
 {
-    cc_font *f = get_font(fs, face);
+    cy_font *f = get_font(fs, face);
     return f->scale1 > 0 ? (int)floor(1.0 / f->scale1 + 0.5) : 2048;
 }
 
-int cc_font_glyph_advance(cc_fontset *fs, cc_font_face face, int glyph)
+int cy_font_glyph_advance(cy_fontset *fs, cy_font_face face, int glyph)
 {
     int adv, lsb;
     stbtt_GetGlyphHMetrics(&get_font(fs, face)->info, glyph, &adv, &lsb);
     return adv;
 }
 
-double cc_text_path(cc_fontset *fs, cc_font_face face, double size, const char *utf8,
-                    CcPath *p)
+double cy_text_path(cy_fontset *fs, cy_font_face face, double size, const char *utf8,
+                    CyPath *p)
 {
     return line_path(get_font(fs, face), size, utf8 ? utf8 : "", NULL, 0, 0, p);
 }
 
-void cc_fontset_preload(cc_fontset *fs, cc_font_face face, const char *utf8)
+void cy_fontset_preload(cy_fontset *fs, cy_font_face face, const char *utf8)
 {
     if (!fs || !utf8) return;
-    cc_font *f = get_font(fs, face);
-    for (const char *s = utf8; *s;) font_glyph(f, cc_utf8_next(&s));
-    /* and the strings that drawing measures (cc_text_m_ascent,
-     * cc_text_g_descent) */
-    for (const char *s = "MgjpqyQ"; *s;) font_glyph(f, cc_utf8_next(&s));
+    cy_font *f = get_font(fs, face);
+    for (const char *s = utf8; *s;) font_glyph(f, cy_utf8_next(&s));
+    /* and the strings that drawing measures (cy_text_m_ascent,
+     * cy_text_g_descent) */
+    for (const char *s = "MgjpqyQ"; *s;) font_glyph(f, cy_utf8_next(&s));
 }
 
-void cc_canvas_text(CcCanvas *cv, cc_fontset *fs, cc_font_face face, double size,
+void cy_canvas_text(CyCanvas *cv, cy_fontset *fs, cy_font_face face, double size,
                     double lineheight, const char *utf8, double x, double y, double hjust,
-                    double vjust, double angle, cc_rgba col)
+                    double vjust, double angle, cy_rgba col)
 {
     if (!utf8 || !*utf8 || !(size > 0) || col.a <= 0) return;
     if (cv->rec) { /* recorded whole: vector backends write it as text */
-        cc_dl_text(cv->rec, face, size, lineheight, utf8, x, y, hjust, vjust, angle, col);
+        cy_dl_text(cv->rec, face, size, lineheight, utf8, x, y, hjust, vjust, angle, col);
         return;
     }
-    cc_font *f = get_font(fs, face);
-    cc_text_metrics m = cc_text_measure(fs, face, size, lineheight, utf8);
+    cy_font *f = get_font(fs, face);
+    cy_text_metrics m = cy_text_measure(fs, face, size, lineheight, utf8);
     double step = lineheight * size;
-    double box = (m.nlines - 1) * step + cc_text_m_ascent(fs, face, size);
+    double box = (m.nlines - 1) * step + cy_text_m_ascent(fs, face, size);
     if (cv->band_y0 > 0 || cv->band_y1 < cv->height) {
         /* a band canvas: skip text that misses the band, before making its
          * glyphs. The block, grown by the size on every side, holds them. */
-        CcPath r;
-        cc_path_init(&r);
+        CyPath r;
+        cy_path_init(&r);
         double x0 = -hjust * m.width - size, y0 = vjust * box - (m.nlines - 1) * step - 2 * size;
-        cc_path_rect(&r, x0, y0, m.width + 2 * size, (m.nlines - 1) * step + 4 * size);
-        cc_canvas_save(cv);
-        cc_canvas_translate(cv, x, y);
-        if (angle != 0) cc_canvas_rotate_deg(cv, angle);
-        int misses = cc_canvas_misses_band(cv, &r, 1.0);
-        cc_canvas_restore(cv);
-        cc_path_free(&r);
+        cy_path_rect(&r, x0, y0, m.width + 2 * size, (m.nlines - 1) * step + 4 * size);
+        cy_canvas_save(cv);
+        cy_canvas_translate(cv, x, y);
+        if (angle != 0) cy_canvas_rotate_deg(cv, angle);
+        int misses = cy_canvas_misses_band(cv, &r, 1.0);
+        cy_canvas_restore(cv);
+        cy_path_free(&r);
         if (misses) return;
     }
 
     /* Text-local coordinates: last baseline at y = 0, block from x = 0
      * (the canvas's scratch path: its memory is reused) */
-    CcPath *p = &cv->scratch_path;
-    cc_path_reset(p);
+    CyPath *p = &cv->scratch_path;
+    cy_path_reset(p);
     const char *s = utf8;
     for (int line = 0; line < m.nlines; line++) {
-        double lw = cc_text_width(fs, face, size, s);
+        double lw = cy_text_width(fs, face, size, s);
         double oy = -(m.nlines - 1 - line) * step;
         /* each line justified within the block width, as grid does */
         double ox = hjust * (m.width - lw);
@@ -387,20 +387,20 @@ void cc_canvas_text(CcCanvas *cv, cc_fontset *fs, cc_font_face face, double size
 
     /* grid justifies vertically against `box`: from the last baseline up to
      * (nlines - 1) line steps plus the ascent of "M", whatever the string */
-    cc_canvas_save(cv);
-    cc_canvas_translate(cv, x, y);
-    if (angle != 0) cc_canvas_rotate_deg(cv, angle);
-    cc_canvas_translate(cv, -hjust * m.width, vjust * box);
-    cc_canvas_fill_path(cv, p, CC_FILL_NONZERO, col);
-    cc_canvas_restore(cv);
+    cy_canvas_save(cv);
+    cy_canvas_translate(cv, x, y);
+    if (angle != 0) cy_canvas_rotate_deg(cv, angle);
+    cy_canvas_translate(cv, -hjust * m.width, vjust * box);
+    cy_canvas_fill_path(cv, p, CY_FILL_NONZERO, col);
+    cy_canvas_restore(cv);
 }
 
-double cc_text_m_ascent(cc_fontset *fs, cc_font_face face, double size)
+double cy_text_m_ascent(cy_fontset *fs, cy_font_face face, double size)
 {
-    return cc_text_measure(fs, face, size, 1.0, "M").ascent;
+    return cy_text_measure(fs, face, size, 1.0, "M").ascent;
 }
 
-double cc_text_g_descent(cc_fontset *fs, cc_font_face face, double size)
+double cy_text_g_descent(cy_fontset *fs, cy_font_face face, double size)
 {
-    return cc_text_measure(fs, face, size, 1.0, "gjpqyQ").descent;
+    return cy_text_measure(fs, face, size, 1.0, "gjpqyQ").descent;
 }

@@ -16,26 +16,26 @@
 
 #define ALIGN 16
 
-struct cc_arena_chunk {
-    cc_arena_chunk *prev;
+struct cy_arena_chunk {
+    cy_arena_chunk *prev;
     size_t size, used;
     /* data from offset HEADER */
 };
 
 /* the header rounded up to the alignment */
-#define HEADER ((sizeof(cc_arena_chunk) + ALIGN - 1) / ALIGN * ALIGN)
+#define HEADER ((sizeof(cy_arena_chunk) + ALIGN - 1) / ALIGN * ALIGN)
 
-void cc_arena_init(cc_arena *a, size_t chunk_size)
+void cy_arena_init(cy_arena *a, size_t chunk_size)
 {
     memset(a, 0, sizeof *a);
     a->chunk_size = chunk_size ? chunk_size : (size_t)64 << 10;
 }
 
-void *cc_arena_alloc(cc_arena *a, size_t n)
+void *cy_arena_alloc(cy_arena *a, size_t n)
 {
     if (n == 0) n = 1;
     n = (n + ALIGN - 1) / ALIGN * ALIGN;
-    cc_arena_chunk *c = a->top;
+    cy_arena_chunk *c = a->top;
 #if !defined(PLAIN_MALLOC)
     if (c && c->size - c->used >= n) {
         void *p = (char *)c + HEADER + c->used;
@@ -63,23 +63,23 @@ void *cc_arena_alloc(cc_arena *a, size_t n)
     return (char *)c + HEADER;
 }
 
-void *cc_arena_calloc(cc_arena *a, size_t n)
+void *cy_arena_calloc(cy_arena *a, size_t n)
 {
-    void *p = cc_arena_alloc(a, n);
+    void *p = cy_arena_alloc(a, n);
     if (p) memset(p, 0, n);
     return p;
 }
 
-cc_arena_mark cc_arena_save(const cc_arena *a)
+cy_arena_mark cy_arena_save(const cy_arena *a)
 {
-    cc_arena_mark m = { a->top, a->top ? a->top->used : 0 };
+    cy_arena_mark m = { a->top, a->top ? a->top->used : 0 };
     return m;
 }
 
-void cc_arena_restore(cc_arena *a, cc_arena_mark m)
+void cy_arena_restore(cy_arena *a, cy_arena_mark m)
 {
     while (a->top && a->top != m.top) {
-        cc_arena_chunk *c = a->top;
+        cy_arena_chunk *c = a->top;
         a->top = c->prev;
         a->total -= c->size;
         free(c);
@@ -87,21 +87,21 @@ void cc_arena_restore(cc_arena *a, cc_arena_mark m)
     if (a->top) a->top->used = m.used;
 }
 
-void cc_arena_reset(cc_arena *a)
+void cy_arena_reset(cy_arena *a)
 {
-    cc_arena_chunk *first = a->top;
+    cy_arena_chunk *first = a->top;
     while (first && first->prev) first = first->prev;
 #if defined(PLAIN_MALLOC)
     first = NULL; /* every allocation is its own chunk: keep none */
 #endif
-    cc_arena_mark m = { first, 0 };
-    cc_arena_restore(a, m);
+    cy_arena_mark m = { first, 0 };
+    cy_arena_restore(a, m);
     a->oom = 0;
 }
 
-void cc_arena_free(cc_arena *a)
+void cy_arena_free(cy_arena *a)
 {
-    cc_arena_mark none = { NULL, 0 };
-    cc_arena_restore(a, none);
+    cy_arena_mark none = { NULL, 0 };
+    cy_arena_restore(a, none);
     a->oom = 0;
 }

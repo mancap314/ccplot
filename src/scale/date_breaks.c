@@ -54,15 +54,15 @@ static long first_day(step s, long lo)
 {
     long y;
     int m, d;
-    cc_civil_from_days(lo, &y, &m, &d);
+    cy_civil_from_days(lo, &y, &m, &d);
     switch (s.u) {
     case U_DAY: return lo;
     case U_WEEK: return lo - ((lo % 7 + 7 + 3) % 7); /* back to Monday (1970-01-01 was a Thursday) */
-    case U_HALF: return cc_days_from_civil(y, m, d >= 15 ? 15 : 1);
-    case U_MONTH: return cc_days_from_civil(y, (m - 1) / s.k * s.k + 1, 1);
+    case U_HALF: return cy_days_from_civil(y, m, d >= 15 ? 15 : 1);
+    case U_MONTH: return cy_days_from_civil(y, (m - 1) / s.k * s.k + 1, 1);
     case U_YEAR: {
         long y0 = s.k > 100 ? floor_div(y, 100) * 100 : floor_div(y, s.k) * s.k;
-        return cc_days_from_civil(y0, 1, 1);
+        return cy_days_from_civil(y0, 1, 1);
     }
     default: return lo;
     }
@@ -72,16 +72,16 @@ static long next_day(step s, long day)
 {
     long y;
     int m, d;
-    cc_civil_from_days(day, &y, &m, &d);
+    cy_civil_from_days(day, &y, &m, &d);
     switch (s.u) {
     case U_DAY: return day + s.k;
     case U_WEEK: return day + 7;
-    case U_HALF: return d == 1 ? cc_days_from_civil(y, m, 15) : (m == 12 ? cc_days_from_civil(y + 1, 1, 1) : cc_days_from_civil(y, m + 1, 1));
+    case U_HALF: return d == 1 ? cy_days_from_civil(y, m, 15) : (m == 12 ? cy_days_from_civil(y + 1, 1, 1) : cy_days_from_civil(y, m + 1, 1));
     case U_MONTH: {
         long mm = m - 1 + s.k;
-        return cc_days_from_civil(y + mm / 12, (int)(mm % 12) + 1, 1);
+        return cy_days_from_civil(y + mm / 12, (int)(mm % 12) + 1, 1);
     }
-    case U_YEAR: return cc_days_from_civil(y + s.k, 1, 1);
+    case U_YEAR: return cy_days_from_civil(y + s.k, 1, 1);
     default: return day + 1;
     }
 }
@@ -131,7 +131,7 @@ static const char *format_for(step s, int datetime, double span_days)
     return "%Y-%m-%d";
 }
 
-int cc_date_breaks(double lo, double hi, int datetime, double *out, char (*labels)[CC_LABEL_MAX], int max)
+int cy_date_breaks(double lo, double hi, int datetime, double *out, char (*labels)[CY_LABEL_MAX], int max)
 {
     if (!isfinite(lo) || !isfinite(hi) || max < 2) return 0;
     if (hi < lo) {
@@ -167,7 +167,7 @@ int cc_date_breaks(double lo, double hi, int datetime, double *out, char (*label
     const char *fmt = format_for(s, datetime, span_days);
     for (int i = 0; i < n; i++) {
         out[i] = buf[i];
-        if (labels) cc_format_time(buf[i], datetime, fmt, labels[i], CC_LABEL_MAX);
+        if (labels) cy_format_time(buf[i], datetime, fmt, labels[i], CY_LABEL_MAX);
     }
     return n;
 }
@@ -176,7 +176,7 @@ int cc_date_breaks(double lo, double hi, int datetime, double *out, char (*label
 /* Width breaks: date_breaks = "5 years" (scales::breaks_width / fullseq)   */
 /* ------------------------------------------------------------------------ */
 
-int cc_date_width_parse(const char *spec, int *mult, char *unit_out)
+int cy_date_width_parse(const char *spec, int *mult, char *unit_out)
 {
     if (!spec) return 0;
     while (*spec == ' ') spec++;
@@ -216,11 +216,11 @@ static double width_floor(double t, int datetime, int k, char u)
     if (u == 'd') return datetime ? floor(t / 86400) * 86400 : nearbyint(t / k) * k;
     long d = (long)floor(t / day_s), y;
     int m, dd;
-    cc_civil_from_days(d, &y, &m, &dd);
+    cy_civil_from_days(d, &y, &m, &dd);
     long out = d;
     if (u == 'w') out = d - ((d % 7 + 7 + 3) % 7);
-    else if (u == 'M') out = cc_days_from_civil(y, m, 1);
-    else if (u == 'y') out = cc_days_from_civil(y, 1, 1);
+    else if (u == 'M') out = cy_days_from_civil(y, m, 1);
+    else if (u == 'y') out = cy_days_from_civil(y, 1, 1);
     return (double)out * day_s;
 }
 
@@ -237,19 +237,19 @@ static double width_add(double t, int datetime, int k, char u)
     }
     long d = (long)floor(t / day_s), y;
     int m, dd;
-    cc_civil_from_days(d, &y, &m, &dd);
+    cy_civil_from_days(d, &y, &m, &dd);
     if (u == 'M') {
         long mm = m - 1 + k;
-        return (double)cc_days_from_civil(y + floor_div(mm, 12), (int)(mm - floor_div(mm, 12) * 12) + 1, dd) * day_s;
+        return (double)cy_days_from_civil(y + floor_div(mm, 12), (int)(mm - floor_div(mm, 12) * 12) + 1, dd) * day_s;
     }
-    return (double)cc_days_from_civil(y + k, m, dd) * day_s;
+    return (double)cy_days_from_civil(y + k, m, dd) * day_s;
 }
 
-int cc_date_width_breaks(double lo, double hi, int datetime, const char *spec, double *out, int max)
+int cy_date_width_breaks(double lo, double hi, int datetime, const char *spec, double *out, int max)
 {
     int k;
     char u;
-    if (!cc_date_width_parse(spec, &k, &u) || !isfinite(lo) || !isfinite(hi)) return 0;
+    if (!cy_date_width_parse(spec, &k, &u) || !isfinite(lo) || !isfinite(hi)) return 0;
     if (hi < lo) {
         double t = lo;
         lo = hi, hi = t;
@@ -271,7 +271,7 @@ int cc_date_width_breaks(double lo, double hi, int datetime, const char *spec, d
     return n;
 }
 
-void cc_date_default_format(const double *v, int n, int datetime, char (*labels)[CC_LABEL_MAX])
+void cy_date_default_format(const double *v, int n, int datetime, char (*labels)[CY_LABEL_MAX])
 {
     /* format(): dates as %Y-%m-%d; date-times drop zero seconds, and the
      * time when every value is at midnight */
@@ -286,5 +286,5 @@ void cc_date_default_format(const double *v, int n, int datetime, char (*labels)
         }
         fmt = secs ? "%Y-%m-%d %H:%M:%S" : times ? "%Y-%m-%d %H:%M" : "%Y-%m-%d";
     }
-    for (int i = 0; i < n; i++) cc_format_time(v[i], datetime, fmt, labels[i], CC_LABEL_MAX);
+    for (int i = 0; i < n; i++) cy_format_time(v[i], datetime, fmt, labels[i], CY_LABEL_MAX);
 }

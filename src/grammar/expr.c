@@ -25,7 +25,7 @@ typedef enum {
 
 typedef struct {
     tok_kind kind;
-    cc_op op;      /* T_OP */
+    cy_op op;      /* T_OP */
     double num;    /* T_NUM */
     int integer;   /* T_NUM with L suffix */
     char *text;    /* T_STR / T_NAME (owned), NULL otherwise */
@@ -137,42 +137,42 @@ static void next(parser *p)
     case '(': t->kind = T_LPAREN; return;
     case ')': t->kind = T_RPAREN; return;
     case ',': t->kind = T_COMMA; return;
-    case '+': t->op = CC_OP_ADD; return;
-    case '-': t->op = CC_OP_SUB; return;
-    case '*': t->op = CC_OP_MUL; return;
-    case '/': t->op = CC_OP_DIV; return;
-    case '^': t->op = CC_OP_POW; return;
+    case '+': t->op = CY_OP_ADD; return;
+    case '-': t->op = CY_OP_SUB; return;
+    case '*': t->op = CY_OP_MUL; return;
+    case '/': t->op = CY_OP_DIV; return;
+    case '^': t->op = CY_OP_POW; return;
     case '=':
-        if (c1 == '=') p->i++, t->op = CC_OP_EQ;
+        if (c1 == '=') p->i++, t->op = CY_OP_EQ;
         else t->kind = T_ASSIGN;
         return;
     case '!':
-        if (c1 == '=') p->i++, t->op = CC_OP_NE;
-        else t->op = CC_OP_NOT;
+        if (c1 == '=') p->i++, t->op = CY_OP_NE;
+        else t->op = CY_OP_NOT;
         return;
     case '<':
-        if (c1 == '=') p->i++, t->op = CC_OP_LE;
-        else t->op = CC_OP_LT;
+        if (c1 == '=') p->i++, t->op = CY_OP_LE;
+        else t->op = CY_OP_LT;
         return;
     case '>':
-        if (c1 == '=') p->i++, t->op = CC_OP_GE;
-        else t->op = CC_OP_GT;
+        if (c1 == '=') p->i++, t->op = CY_OP_GE;
+        else t->op = CY_OP_GT;
         return;
     case '&':
-        if (c1 == '&') p->i++, t->op = CC_OP_AND2;
-        else t->op = CC_OP_AND;
+        if (c1 == '&') p->i++, t->op = CY_OP_AND2;
+        else t->op = CY_OP_AND;
         return;
     case '|':
-        if (c1 == '|') p->i++, t->op = CC_OP_OR2;
-        else t->op = CC_OP_OR;
+        if (c1 == '|') p->i++, t->op = CY_OP_OR2;
+        else t->op = CY_OP_OR;
         return;
     case '%':
         if (c1 == '%') {
-            p->i = st + 2, t->op = CC_OP_MOD;
+            p->i = st + 2, t->op = CY_OP_MOD;
             return;
         }
         if (c1 == '/' && s[st + 2] == '%') {
-            p->i = st + 3, t->op = CC_OP_IDIV;
+            p->i = st + 3, t->op = CY_OP_IDIV;
             return;
         }
         break;
@@ -187,24 +187,24 @@ static void next(parser *p)
 /* Parser                                                                    */
 /* ------------------------------------------------------------------------ */
 
-static cc_expr *node(parser *p, cc_ex_kind k)
+static cy_expr *node(parser *p, cy_ex_kind k)
 {
-    cc_expr *e = calloc(1, sizeof *e);
+    cy_expr *e = calloc(1, sizeof *e);
     if (!e) fail(p, p->tok.pos, "out of memory");
     else e->kind = k;
     return e;
 }
 
 /* Appends an argument (and its name, or NULL) to a node. */
-static int add_arg(parser *p, cc_expr *e, cc_expr *a, char *name)
+static int add_arg(parser *p, cy_expr *e, cy_expr *a, char *name)
 {
-    cc_expr **na = realloc(e->args, (size_t)(e->nargs + 1) * sizeof *na);
+    cy_expr **na = realloc(e->args, (size_t)(e->nargs + 1) * sizeof *na);
     if (na) e->args = na;
     char **nn = na ? realloc(e->argnames, (size_t)(e->nargs + 1) * sizeof *nn) : NULL;
     if (nn) e->argnames = nn;
     if (!na || !nn) {
         fail(p, p->tok.pos, "out of memory");
-        cc_expr_free(a);
+        cy_expr_free(a);
         free(name);
         return -1;
     }
@@ -215,33 +215,33 @@ static int add_arg(parser *p, cc_expr *e, cc_expr *a, char *name)
 }
 
 /* Binding power of a binary operator (0: not binary). */
-static int lbp(cc_op op)
+static int lbp(cy_op op)
 {
     switch (op) {
-    case CC_OP_OR: case CC_OP_OR2: return 1;
-    case CC_OP_AND: case CC_OP_AND2: return 2;
-    case CC_OP_EQ: case CC_OP_NE: case CC_OP_LT: case CC_OP_GT: case CC_OP_LE: case CC_OP_GE: return 4;
-    case CC_OP_ADD: case CC_OP_SUB: return 5;
-    case CC_OP_MUL: case CC_OP_DIV: return 6;
-    case CC_OP_MOD: case CC_OP_IDIV: return 7;
-    case CC_OP_POW: return 9;
+    case CY_OP_OR: case CY_OP_OR2: return 1;
+    case CY_OP_AND: case CY_OP_AND2: return 2;
+    case CY_OP_EQ: case CY_OP_NE: case CY_OP_LT: case CY_OP_GT: case CY_OP_LE: case CY_OP_GE: return 4;
+    case CY_OP_ADD: case CY_OP_SUB: return 5;
+    case CY_OP_MUL: case CY_OP_DIV: return 6;
+    case CY_OP_MOD: case CY_OP_IDIV: return 7;
+    case CY_OP_POW: return 9;
     default: return 0;
     }
 }
 
-static cc_expr *parse_expr(parser *p, int minbp);
+static cy_expr *parse_expr(parser *p, int minbp);
 
-static cc_expr *parse_primary(parser *p)
+static cy_expr *parse_primary(parser *p)
 {
     token *t = &p->tok;
-    cc_expr *e = NULL;
+    cy_expr *e = NULL;
     switch (t->kind) {
     case T_NUM:
-        if ((e = node(p, CC_EX_NUM))) e->num = t->num, e->integer = t->integer;
+        if ((e = node(p, CY_EX_NUM))) e->num = t->num, e->integer = t->integer;
         next(p);
         return e;
     case T_STR:
-        if ((e = node(p, CC_EX_STR))) e->str = t->text, t->text = NULL;
+        if ((e = node(p, CY_EX_STR))) e->str = t->text, t->text = NULL;
         next(p);
         return e;
     case T_NAME: {
@@ -249,26 +249,26 @@ static cc_expr *parse_primary(parser *p)
         t->text = NULL;
         next(p);
         if (t->kind != T_LPAREN) {
-            static const struct { const char *name; cc_ex_kind kind; double num; } lit[] = {
-                { "TRUE", CC_EX_BOOL, 1 },   { "FALSE", CC_EX_BOOL, 0 }, { "NA", CC_EX_NA, 0 },
-                { "NA_real_", CC_EX_NUM, NAN }, { "NA_integer_", CC_EX_NUM, NAN },
-                { "NA_character_", CC_EX_STR, 0 }, { "Inf", CC_EX_NUM, INFINITY },
-                { "NaN", CC_EX_NUM, NAN },   { "NULL", CC_EX_NULL, 0 },
+            static const struct { const char *name; cy_ex_kind kind; double num; } lit[] = {
+                { "TRUE", CY_EX_BOOL, 1 },   { "FALSE", CY_EX_BOOL, 0 }, { "NA", CY_EX_NA, 0 },
+                { "NA_real_", CY_EX_NUM, NAN }, { "NA_integer_", CY_EX_NUM, NAN },
+                { "NA_character_", CY_EX_STR, 0 }, { "Inf", CY_EX_NUM, INFINITY },
+                { "NaN", CY_EX_NUM, NAN },   { "NULL", CY_EX_NULL, 0 },
             };
             for (size_t k = 0; k < sizeof lit / sizeof *lit; k++)
                 if (!strcmp(name, lit[k].name)) {
                     if ((e = node(p, lit[k].kind))) e->num = lit[k].num, e->str = NULL;
-                    if (e && lit[k].kind == CC_EX_STR) e->num = NAN; /* NA string */
-                    if (e && lit[k].kind == CC_EX_NUM) e->str = name, name = NULL; /* keeps the spelling */
+                    if (e && lit[k].kind == CY_EX_STR) e->num = NAN; /* NA string */
+                    if (e && lit[k].kind == CY_EX_NUM) e->str = name, name = NULL; /* keeps the spelling */
                     free(name);
                     return e;
                 }
-            if ((e = node(p, CC_EX_NAME))) e->str = name;
+            if ((e = node(p, CY_EX_NAME))) e->str = name;
             else free(name);
             return e;
         }
         /* a call: name(arg, name = arg, ...) */
-        if (!(e = node(p, CC_EX_CALL))) {
+        if (!(e = node(p, CY_EX_CALL))) {
             free(name);
             return NULL;
         }
@@ -296,10 +296,10 @@ static cc_expr *parse_primary(parser *p)
                     t->text = txt;
                 }
             }
-            cc_expr *a = parse_expr(p, 0);
+            cy_expr *a = parse_expr(p, 0);
             if (!a || add_arg(p, e, a, an)) {
                 if (a == NULL) free(an);
-                cc_expr_free(e);
+                cy_expr_free(e);
                 return NULL;
             }
             if (t->kind == T_COMMA) {
@@ -311,38 +311,38 @@ static cc_expr *parse_primary(parser *p)
                 return e;
             }
             fail(p, t->pos, "expected ',' or ')'");
-            cc_expr_free(e);
+            cy_expr_free(e);
             return NULL;
         }
     }
     case T_LPAREN: {
         next(p);
-        cc_expr *in = parse_expr(p, 0);
+        cy_expr *in = parse_expr(p, 0);
         if (!in) return NULL;
         if (t->kind != T_RPAREN) {
             fail(p, t->pos, "expected ')'");
-            cc_expr_free(in);
+            cy_expr_free(in);
             return NULL;
         }
         next(p);
-        if (!(e = node(p, CC_EX_PAREN)) || add_arg(p, e, in, NULL)) {
-            if (!e) cc_expr_free(in);
-            cc_expr_free(e);
+        if (!(e = node(p, CY_EX_PAREN)) || add_arg(p, e, in, NULL)) {
+            if (!e) cy_expr_free(in);
+            cy_expr_free(e);
             return NULL;
         }
         return e;
     }
     case T_OP:
-        if (t->op == CC_OP_SUB || t->op == CC_OP_ADD || t->op == CC_OP_NOT) {
+        if (t->op == CY_OP_SUB || t->op == CY_OP_ADD || t->op == CY_OP_NOT) {
             /* prefix: - and + bind tighter than everything but ^; ! looser
              * than comparisons */
-            cc_op op = t->op == CC_OP_SUB ? CC_OP_NEG : t->op == CC_OP_ADD ? CC_OP_POS : CC_OP_NOT;
+            cy_op op = t->op == CY_OP_SUB ? CY_OP_NEG : t->op == CY_OP_ADD ? CY_OP_POS : CY_OP_NOT;
             next(p);
-            cc_expr *in = parse_expr(p, op == CC_OP_NOT ? 3 : 8);
+            cy_expr *in = parse_expr(p, op == CY_OP_NOT ? 3 : 8);
             if (!in) return NULL;
-            if (!(e = node(p, CC_EX_UNARY)) || add_arg(p, e, in, NULL)) {
-                if (!e) cc_expr_free(in);
-                cc_expr_free(e);
+            if (!(e = node(p, CY_EX_UNARY)) || add_arg(p, e, in, NULL)) {
+                if (!e) cy_expr_free(in);
+                cy_expr_free(e);
                 return NULL;
             }
             e->op = op;
@@ -360,50 +360,50 @@ static cc_expr *parse_primary(parser *p)
 }
 
 /* Precedence climbing: operators binding tighter than minbp. */
-static cc_expr *parse_expr(parser *p, int minbp)
+static cy_expr *parse_expr(parser *p, int minbp)
 {
-    cc_expr *left = parse_primary(p);
+    cy_expr *left = parse_primary(p);
     while (left && !p->failed && p->tok.kind == T_OP) {
-        cc_op op = p->tok.op;
+        cy_op op = p->tok.op;
         int bp = lbp(op);
         if (bp == 0 || bp <= minbp) break;
         next(p);
         /* ^ is right-associative */
-        cc_expr *right = parse_expr(p, op == CC_OP_POW ? bp - 1 : bp);
-        cc_expr *e = right ? node(p, CC_EX_BINARY) : NULL;
+        cy_expr *right = parse_expr(p, op == CY_OP_POW ? bp - 1 : bp);
+        cy_expr *e = right ? node(p, CY_EX_BINARY) : NULL;
         if (!e) {
-            cc_expr_free(left);
-            cc_expr_free(right);
+            cy_expr_free(left);
+            cy_expr_free(right);
             return NULL;
         }
         if (add_arg(p, e, left, NULL)) { /* add_arg frees what it fails to add */
-            cc_expr_free(right);
-            cc_expr_free(e);
+            cy_expr_free(right);
+            cy_expr_free(e);
             return NULL;
         }
         if (add_arg(p, e, right, NULL)) {
-            cc_expr_free(e);
+            cy_expr_free(e);
             return NULL;
         }
         e->op = op;
         left = e;
     }
     if (p->failed) {
-        cc_expr_free(left);
+        cy_expr_free(left);
         return NULL;
     }
     return left;
 }
 
-int cc_expr_parse(const char *src, cc_expr **out, char *err, size_t errsz)
+int cy_expr_parse(const char *src, cy_expr **out, char *err, size_t errsz)
 {
     *out = NULL;
     parser p = { .src = src ? src : "", .err = err, .errsz = errsz };
     next(&p);
-    cc_expr *e = p.failed ? NULL : parse_expr(&p, 0);
+    cy_expr *e = p.failed ? NULL : parse_expr(&p, 0);
     if (e && p.tok.kind != T_END) {
         fail(&p, p.tok.pos, p.tok.kind == T_RPAREN ? "unexpected ')'" : "unexpected '%c'", p.src[p.tok.pos]);
-        cc_expr_free(e);
+        cy_expr_free(e);
         e = NULL;
     }
     free(p.tok.text);
@@ -415,11 +415,11 @@ int cc_expr_parse(const char *src, cc_expr **out, char *err, size_t errsz)
     return 0;
 }
 
-void cc_expr_free(cc_expr *e)
+void cy_expr_free(cy_expr *e)
 {
     if (!e) return;
     for (int i = 0; i < e->nargs; i++) {
-        cc_expr_free(e->args[i]);
+        cy_expr_free(e->args[i]);
         if (e->argnames) free(e->argnames[i]);
     }
     free(e->args);
@@ -482,68 +482,68 @@ static void put_string(sbuf *b, const char *s)
     put(b, "\"");
 }
 
-static const char *op_text(cc_op op)
+static const char *op_text(cy_op op)
 {
     switch (op) {
-    case CC_OP_ADD: return " + ";
-    case CC_OP_SUB: return " - ";
-    case CC_OP_MUL: return " * ";
-    case CC_OP_DIV: return "/";
-    case CC_OP_POW: return "^";
-    case CC_OP_MOD: return "%%";
-    case CC_OP_IDIV: return "%/%";
-    case CC_OP_EQ: return " == ";
-    case CC_OP_NE: return " != ";
-    case CC_OP_LT: return " < ";
-    case CC_OP_GT: return " > ";
-    case CC_OP_LE: return " <= ";
-    case CC_OP_GE: return " >= ";
-    case CC_OP_AND: return " & ";
-    case CC_OP_OR: return " | ";
-    case CC_OP_AND2: return " && ";
-    case CC_OP_OR2: return " || ";
-    case CC_OP_NOT: return "!";
-    case CC_OP_NEG: return "-";
-    case CC_OP_POS: return "+";
+    case CY_OP_ADD: return " + ";
+    case CY_OP_SUB: return " - ";
+    case CY_OP_MUL: return " * ";
+    case CY_OP_DIV: return "/";
+    case CY_OP_POW: return "^";
+    case CY_OP_MOD: return "%%";
+    case CY_OP_IDIV: return "%/%";
+    case CY_OP_EQ: return " == ";
+    case CY_OP_NE: return " != ";
+    case CY_OP_LT: return " < ";
+    case CY_OP_GT: return " > ";
+    case CY_OP_LE: return " <= ";
+    case CY_OP_GE: return " >= ";
+    case CY_OP_AND: return " & ";
+    case CY_OP_OR: return " | ";
+    case CY_OP_AND2: return " && ";
+    case CY_OP_OR2: return " || ";
+    case CY_OP_NOT: return "!";
+    case CY_OP_NEG: return "-";
+    case CY_OP_POS: return "+";
     default: return "?";
     }
 }
 
-static void dep(sbuf *b, const cc_expr *e)
+static void dep(sbuf *b, const cy_expr *e)
 {
     char num[64];
     switch (e->kind) {
-    case CC_EX_NUM:
+    case CY_EX_NUM:
         if (e->str) put(b, e->str); /* Inf, NaN, NA_real_ as written */
         else {
-            cc_format_number(e->num, num);
+            cy_format_number(e->num, num);
             put(b, num);
             if (e->integer) put(b, "L");
         }
         return;
-    case CC_EX_STR:
+    case CY_EX_STR:
         if (!e->str) put(b, "NA_character_");
         else put_string(b, e->str);
         return;
-    case CC_EX_NAME: put_name(b, e->str); return;
-    case CC_EX_BOOL: put(b, e->num != 0 ? "TRUE" : "FALSE"); return;
-    case CC_EX_NA: put(b, "NA"); return;
-    case CC_EX_NULL: put(b, "NULL"); return;
-    case CC_EX_PAREN:
+    case CY_EX_NAME: put_name(b, e->str); return;
+    case CY_EX_BOOL: put(b, e->num != 0 ? "TRUE" : "FALSE"); return;
+    case CY_EX_NA: put(b, "NA"); return;
+    case CY_EX_NULL: put(b, "NULL"); return;
+    case CY_EX_PAREN:
         put(b, "(");
         dep(b, e->args[0]);
         put(b, ")");
         return;
-    case CC_EX_UNARY:
+    case CY_EX_UNARY:
         put(b, op_text(e->op));
         dep(b, e->args[0]);
         return;
-    case CC_EX_BINARY:
+    case CY_EX_BINARY:
         dep(b, e->args[0]);
         put(b, op_text(e->op));
         dep(b, e->args[1]);
         return;
-    case CC_EX_CALL:
+    case CY_EX_CALL:
         put_name(b, e->str);
         put(b, "(");
         for (int i = 0; i < e->nargs; i++) {
@@ -559,18 +559,18 @@ static void dep(sbuf *b, const cc_expr *e)
     }
 }
 
-int cc_expr_each_name(const cc_expr *e, int (*fn)(void *ctx, const char *name), void *ctx)
+int cy_expr_each_name(const cy_expr *e, int (*fn)(void *ctx, const char *name), void *ctx)
 {
     if (!e) return 0;
-    if (e->kind == CC_EX_NAME) return fn(ctx, e->str);
+    if (e->kind == CY_EX_NAME) return fn(ctx, e->str);
     for (int i = 0; i < e->nargs; i++) {
-        int r = cc_expr_each_name(e->args[i], fn, ctx);
+        int r = cy_expr_each_name(e->args[i], fn, ctx);
         if (r) return r;
     }
     return 0;
 }
 
-size_t cc_expr_deparse(const cc_expr *e, char *buf, size_t size)
+size_t cy_expr_deparse(const cy_expr *e, char *buf, size_t size)
 {
     sbuf b = { buf, size, 0 };
     if (size) buf[0] = 0;
@@ -598,7 +598,7 @@ typedef struct {
 
 typedef struct {
     int n;
-    cc_expr_lookup look;
+    cy_expr_lookup look;
     void *ctx;
     char *err;
     size_t errsz;
@@ -649,22 +649,22 @@ static int val_str(val *v, int n)
 }
 
 /* Value from an evaluated aesthetic vector (characters as strings). */
-static int val_from_vec(val *v, const cc_vec *x)
+static int val_from_vec(val *v, const cy_vec *x)
 {
     memset(v, 0, sizeof *v);
-    if (x->kind == CC_VEC_NUM) {
+    if (x->kind == CY_VEC_NUM) {
         if (val_num(v, V_NUM, x->n)) return -1;
         memcpy(v->num, x->num, (size_t)x->n * sizeof *v->num);
         v->time_kind = x->time_kind;
         return 0;
     }
-    if (x->kind == CC_VEC_DISC && !x->is_factor) {
+    if (x->kind == CY_VEC_DISC && !x->is_factor) {
         if (val_str(v, x->n)) return -1;
         for (int i = 0; i < x->n; i++)
             if (x->code[i] >= 0 && !(v->str[i] = dupstr(x->levels[x->code[i]]))) return -1;
         return 0;
     }
-    if (x->kind == CC_VEC_DISC) {
+    if (x->kind == CY_VEC_DISC) {
         v->k = V_FAC;
         v->n = x->n;
         v->nlevels = x->nlevels;
@@ -682,7 +682,7 @@ static int val_from_vec(val *v, const cc_vec *x)
 
 /* The string of element i (factor label; NULL = NA). Numbers as R's
  * as.character() into buf. */
-static const char *str_at(const val *v, int i, char buf[CC_NUMBUF])
+static const char *str_at(const val *v, int i, char buf[CY_NUMBUF])
 {
     int j = v->n == 1 ? 0 : i;
     switch (v->k) {
@@ -694,10 +694,10 @@ static const char *str_at(const val *v, int i, char buf[CC_NUMBUF])
     case V_NUM:
         if (v->num[j] != v->num[j]) return NULL;
         if (v->time_kind && isfinite(v->num[j])) /* as.character(<Date>) */
-            cc_format_time(v->num[j], v->time_kind == 2,
-                           v->time_kind == 2 ? "%Y-%m-%d %H:%M:%S" : "%Y-%m-%d", buf, CC_NUMBUF);
+            cy_format_time(v->num[j], v->time_kind == 2,
+                           v->time_kind == 2 ? "%Y-%m-%d %H:%M:%S" : "%Y-%m-%d", buf, CY_NUMBUF);
         else
-            cc_format_number(v->num[j], buf);
+            cy_format_number(v->num[j], buf);
         return buf;
     default: return NULL;
     }
@@ -717,7 +717,7 @@ static const char *kind_name(vkind k)
 }
 
 /* The operator without its surrounding spaces, into buf */
-static const char *op_name(cc_op op, char buf[8])
+static const char *op_name(cy_op op, char buf[8])
 {
     const char *t = op_text(op);
     while (*t == ' ') t++;
@@ -726,7 +726,7 @@ static const char *op_name(cc_op op, char buf[8])
     return buf;
 }
 
-static int eval_node(evalctx *c, const cc_expr *e, val *out);
+static int eval_node(evalctx *c, const cy_expr *e, val *out);
 
 static int is_textual(const val *v) { return v->k == V_STR || v->k == V_FAC; }
 
@@ -739,7 +739,7 @@ static double r_mod(double a, double b)
     return r;
 }
 
-static int eval_arith(evalctx *c, cc_op op, const val *a, const val *b, val *out)
+static int eval_arith(evalctx *c, cy_op op, const val *a, const val *b, val *out)
 {
     if (a->k == V_NULL || b->k == V_NULL) return eval_fail(c, "NULL in arithmetic");
     if (is_textual(a) || is_textual(b)) {
@@ -752,28 +752,28 @@ static int eval_arith(evalctx *c, cc_op op, const val *a, const val *b, val *out
     for (int i = 0; i < n; i++) {
         double x = num_at(a, i), y = num_at(b, i), r;
         switch (op) {
-        case CC_OP_ADD: r = x + y; break;
-        case CC_OP_SUB: r = x - y; break;
-        case CC_OP_MUL: r = x * y; break;
-        case CC_OP_DIV: r = x / y; break;
-        case CC_OP_POW: r = (x == 1 || y == 0) ? 1 : pow(x, y); break; /* 1^NA, NA^0 */
-        case CC_OP_MOD: r = r_mod(x, y); break;
+        case CY_OP_ADD: r = x + y; break;
+        case CY_OP_SUB: r = x - y; break;
+        case CY_OP_MUL: r = x * y; break;
+        case CY_OP_DIV: r = x / y; break;
+        case CY_OP_POW: r = (x == 1 || y == 0) ? 1 : pow(x, y); break; /* 1^NA, NA^0 */
+        case CY_OP_MOD: r = r_mod(x, y); break;
         default: r = floor(x / y); break; /* %/% */
         }
         out->num[i] = r;
     }
     /* a date plus or minus a number stays a date */
     int ta = a->k == V_NUM ? a->time_kind : 0, tb = b->k == V_NUM ? b->time_kind : 0;
-    if (op == CC_OP_ADD && (ta != 0) != (tb != 0)) out->time_kind = ta ? ta : tb;
-    if (op == CC_OP_SUB && ta && !tb) out->time_kind = ta;
+    if (op == CY_OP_ADD && (ta != 0) != (tb != 0)) out->time_kind = ta ? ta : tb;
+    if (op == CY_OP_SUB && ta && !tb) out->time_kind = ta;
     return 0;
 }
 
-static int eval_compare(evalctx *c, cc_op op, const val *a, const val *b, val *out)
+static int eval_compare(evalctx *c, cy_op op, const val *a, const val *b, val *out)
 {
     if (a->k == V_NULL || b->k == V_NULL) return eval_fail(c, "NULL in a comparison");
     int text = is_textual(a) || is_textual(b);
-    if (text && (a->k == V_FAC || b->k == V_FAC) && op != CC_OP_EQ && op != CC_OP_NE) {
+    if (text && (a->k == V_FAC || b->k == V_FAC) && op != CY_OP_EQ && op != CY_OP_NE) {
         char o[8];
         return eval_fail(c, "'%s' is not meaningful for factors", op_name(op, o));
     }
@@ -782,16 +782,16 @@ static int eval_compare(evalctx *c, cc_op op, const val *a, const val *b, val *o
     for (int i = 0; i < n; i++) {
         int cmp;
         if (text) { /* R compares as strings when either side is one */
-            char ba[CC_NUMBUF], bb[CC_NUMBUF];
+            char ba[CY_NUMBUF], bb[CY_NUMBUF];
             const char *x = str_at(a, i, ba), *y = str_at(b, i, bb);
             if (!x || !y) {
                 out->num[i] = NAN;
                 continue;
             }
-            if (op == CC_OP_EQ || op == CC_OP_NE) {
+            if (op == CY_OP_EQ || op == CY_OP_NE) {
                 cmp = strcmp(x, y);
             } else {
-                cmp = cc_collate(x, y);
+                cmp = cy_collate(x, y);
                 if (cmp == 0) cmp = strcmp(x, y);
             }
         } else {
@@ -804,11 +804,11 @@ static int eval_compare(evalctx *c, cc_op op, const val *a, const val *b, val *o
         }
         int r;
         switch (op) {
-        case CC_OP_EQ: r = cmp == 0; break;
-        case CC_OP_NE: r = cmp != 0; break;
-        case CC_OP_LT: r = cmp < 0; break;
-        case CC_OP_GT: r = cmp > 0; break;
-        case CC_OP_LE: r = cmp <= 0; break;
+        case CY_OP_EQ: r = cmp == 0; break;
+        case CY_OP_NE: r = cmp != 0; break;
+        case CY_OP_LT: r = cmp < 0; break;
+        case CY_OP_GT: r = cmp > 0; break;
+        case CY_OP_LE: r = cmp <= 0; break;
         default: r = cmp >= 0; break;
         }
         out->num[i] = r;
@@ -817,7 +817,7 @@ static int eval_compare(evalctx *c, cc_op op, const val *a, const val *b, val *o
 }
 
 /* & and | (and && ||, element-wise) with R's three-valued logic */
-static int eval_logic(evalctx *c, cc_op op, const val *a, const val *b, val *out)
+static int eval_logic(evalctx *c, cy_op op, const val *a, const val *b, val *out)
 {
     const val *s[2] = { a, b };
     char o[8];
@@ -827,7 +827,7 @@ static int eval_logic(evalctx *c, cc_op op, const val *a, const val *b, val *out
                              kind_name(s[k]->k), op_name(op, o));
     int n = a->n > b->n ? a->n : b->n;
     if (val_num(out, V_LGL, n)) return oom(c);
-    int is_and = op == CC_OP_AND || op == CC_OP_AND2;
+    int is_and = op == CY_OP_AND || op == CY_OP_AND2;
     for (int i = 0; i < n; i++) {
         double x = num_at(a, i), y = num_at(b, i);
         int xn = x != x, yn = y != y, xt = !xn && x != 0, yt = !yn && y != 0;
@@ -837,62 +837,62 @@ static int eval_logic(evalctx *c, cc_op op, const val *a, const val *b, val *out
     return 0;
 }
 
-static int eval_unary(evalctx *c, const cc_expr *e, val *out)
+static int eval_unary(evalctx *c, const cy_expr *e, val *out)
 {
     val a;
     if (eval_node(c, e->args[0], &a)) return -1;
     int rc = 0;
     if (a.k != V_NUM && a.k != V_LGL) {
-        rc = e->op == CC_OP_NOT ? eval_fail(c, "invalid argument type (%s) to !", kind_name(a.k))
+        rc = e->op == CY_OP_NOT ? eval_fail(c, "invalid argument type (%s) to !", kind_name(a.k))
                                 : eval_fail(c, "invalid argument to unary operator (%s)", kind_name(a.k));
-    } else if (val_num(out, e->op == CC_OP_NOT ? V_LGL : V_NUM, a.n)) {
+    } else if (val_num(out, e->op == CY_OP_NOT ? V_LGL : V_NUM, a.n)) {
         rc = oom(c);
     } else {
         for (int i = 0; i < a.n; i++) {
             double x = a.num[i];
-            out->num[i] = e->op == CC_OP_NEG ? -x : e->op == CC_OP_POS ? x : (x != x ? NAN : x == 0);
+            out->num[i] = e->op == CY_OP_NEG ? -x : e->op == CY_OP_POS ? x : (x != x ? NAN : x == 0);
         }
-        if (e->op == CC_OP_POS && a.k == V_NUM) out->time_kind = a.time_kind;
+        if (e->op == CY_OP_POS && a.k == V_NUM) out->time_kind = a.time_kind;
     }
     val_free(&a);
     if (rc) val_free(out);
     return rc;
 }
 
-static int eval_call(evalctx *c, const cc_expr *e, val *out);
+static int eval_call(evalctx *c, const cy_expr *e, val *out);
 
-static int eval_node(evalctx *c, const cc_expr *e, val *out)
+static int eval_node(evalctx *c, const cy_expr *e, val *out)
 {
     memset(out, 0, sizeof *out);
     switch (e->kind) {
-    case CC_EX_NUM:
+    case CY_EX_NUM:
         if (val_num(out, V_NUM, 1)) return oom(c);
         out->num[0] = e->num;
         return 0;
-    case CC_EX_BOOL:
-    case CC_EX_NA:
+    case CY_EX_BOOL:
+    case CY_EX_NA:
         if (val_num(out, V_LGL, 1)) return oom(c);
-        out->num[0] = e->kind == CC_EX_NA ? NAN : e->num;
+        out->num[0] = e->kind == CY_EX_NA ? NAN : e->num;
         return 0;
-    case CC_EX_STR:
+    case CY_EX_STR:
         if (val_str(out, 1)) return oom(c);
         if (e->str && !(out->str[0] = dupstr(e->str))) {
             val_free(out);
             return oom(c);
         }
         return 0;
-    case CC_EX_NULL:
+    case CY_EX_NULL:
         out->k = V_NULL;
         return 0;
-    case CC_EX_PAREN: return eval_node(c, e->args[0], out);
-    case CC_EX_NAME: {
-        cc_vec v;
+    case CY_EX_PAREN: return eval_node(c, e->args[0], out);
+    case CY_EX_NAME: {
+        cy_vec v;
         memset(&v, 0, sizeof v);
         int rc = c->look ? c->look(c->ctx, e->str, &v) : 1;
         if (rc < 0) return oom(c);
         if (rc == 0) {
             int bad = v.n != c->n || val_from_vec(out, &v);
-            cc_vec_free(&v);
+            cy_vec_free(&v);
             if (bad) {
                 val_free(out);
                 return oom(c);
@@ -912,9 +912,9 @@ static int eval_node(evalctx *c, const cc_expr *e, val *out)
         }
         return eval_fail(c, "column \"%s\" not found in the data", e->str);
     }
-    case CC_EX_UNARY: return eval_unary(c, e, out);
-    case CC_EX_CALL: return eval_call(c, e, out);
-    case CC_EX_BINARY: {
+    case CY_EX_UNARY: return eval_unary(c, e, out);
+    case CY_EX_CALL: return eval_call(c, e, out);
+    case CY_EX_BINARY: {
         val a, b;
         if (eval_node(c, e->args[0], &a)) return -1;
         if (eval_node(c, e->args[1], &b)) {
@@ -930,10 +930,10 @@ static int eval_node(evalctx *c, const cc_expr *e, val *out)
             return -1;
         }
         switch (e->op) {
-        case CC_OP_EQ: case CC_OP_NE: case CC_OP_LT: case CC_OP_GT: case CC_OP_LE: case CC_OP_GE:
+        case CY_OP_EQ: case CY_OP_NE: case CY_OP_LT: case CY_OP_GT: case CY_OP_LE: case CY_OP_GE:
             rc = eval_compare(c, e->op, &a, &b, out);
             break;
-        case CC_OP_AND: case CC_OP_OR: case CC_OP_AND2: case CC_OP_OR2:
+        case CY_OP_AND: case CY_OP_OR: case CY_OP_AND2: case CY_OP_OR2:
             rc = eval_logic(c, e->op, &a, &b, out);
             break;
         default: rc = eval_arith(c, e->op, &a, &b, out); break;
@@ -958,13 +958,13 @@ static int eval_node(evalctx *c, const cc_expr *e, val *out)
  * the rest fill the unbound parameters in order; "..." takes every
  * remaining positional argument (and unknown names). */
 typedef struct {
-    const cc_expr *arg[MAX_PARAMS];
-    const cc_expr *dots[MAX_DOTS];
+    const cy_expr *arg[MAX_PARAMS];
+    const cy_expr *dots[MAX_DOTS];
     const char *dotname[MAX_DOTS];
     int ndots;
 } bound;
 
-static int bind_args(evalctx *c, const cc_expr *e, const char *const *params, bound *b)
+static int bind_args(evalctx *c, const cy_expr *e, const char *const *params, bound *b)
 {
     memset(b, 0, sizeof *b);
     int np = 0, has_dots = 0;
@@ -997,7 +997,7 @@ static int bind_args(evalctx *c, const cc_expr *e, const char *const *params, bo
             continue;
         }
         if (k >= np) {
-            cc_expr_deparse(e->args[i], dep_buf, sizeof dep_buf);
+            cy_expr_deparse(e->args[i], dep_buf, sizeof dep_buf);
             return eval_fail(c, "%s(): unused argument (%s)", e->str, dep_buf);
         }
         used[k] = 1;
@@ -1006,21 +1006,21 @@ static int bind_args(evalctx *c, const cc_expr *e, const char *const *params, bo
     return 0;
 }
 
-static int need(evalctx *c, const cc_expr *call, const cc_expr *a, const char *param)
+static int need(evalctx *c, const cy_expr *call, const cy_expr *a, const char *param)
 {
     if (a) return 0;
     return eval_fail(c, "%s(): argument \"%s\" is missing, with no default", call->str, param);
 }
 
 /* Numeric view of a value (logicals as 0 / 1); error for text. */
-static int want_numeric(evalctx *c, const cc_expr *call, const val *v)
+static int want_numeric(evalctx *c, const cy_expr *call, const val *v)
 {
     if (v->k == V_NUM || v->k == V_LGL) return 0;
     return eval_fail(c, "%s(): non-numeric argument (%s)", call->str, kind_name(v->k));
 }
 
 /* A numeric scalar argument (default when missing). */
-static int scalar_arg(evalctx *c, const cc_expr *call, const cc_expr *a, double dflt, double *out)
+static int scalar_arg(evalctx *c, const cy_expr *call, const cy_expr *a, double dflt, double *out)
 {
     *out = dflt;
     if (!a) return 0;
@@ -1035,7 +1035,7 @@ static int scalar_arg(evalctx *c, const cc_expr *call, const cc_expr *a, double 
     return rc;
 }
 
-static int string_arg(evalctx *c, const cc_expr *call, const cc_expr *a, const char *dflt, char *out,
+static int string_arg(evalctx *c, const cy_expr *call, const cy_expr *a, const char *dflt, char *out,
                       size_t sz)
 {
     snprintf(out, sz, "%s", dflt);
@@ -1072,7 +1072,7 @@ static double math_apply(int f, double x)
     }
 }
 
-static int fn_math(evalctx *c, const cc_expr *e, int f, val *out)
+static int fn_math(evalctx *c, const cy_expr *e, int f, val *out)
 {
     static const char *const params[] = { "x", NULL };
     bound b;
@@ -1087,7 +1087,7 @@ static int fn_math(evalctx *c, const cc_expr *e, int f, val *out)
 }
 
 /* log(x, base = exp(1)) */
-static int fn_log(evalctx *c, const cc_expr *e, val *out)
+static int fn_log(evalctx *c, const cy_expr *e, val *out)
 {
     static const char *const params[] = { "x", "base", NULL };
     bound b;
@@ -1125,7 +1125,7 @@ static double r_round(double x, double digits)
 }
 
 /* round(x, digits = 0): halves to even, as R does */
-static int fn_round(evalctx *c, const cc_expr *e, val *out)
+static int fn_round(evalctx *c, const cy_expr *e, val *out)
 {
     static const char *const params[] = { "x", "digits", NULL };
     bound b;
@@ -1149,7 +1149,7 @@ static int fn_round(evalctx *c, const cc_expr *e, val *out)
 static int to_str(evalctx *c, const val *v, val *out)
 {
     if (val_str(out, v->n)) return oom(c);
-    char buf[CC_NUMBUF];
+    char buf[CY_NUMBUF];
     for (int i = 0; i < v->n; i++) {
         const char *s = str_at(v, i, buf);
         if (s && !(out->str[i] = dupstr(s))) {
@@ -1160,12 +1160,12 @@ static int to_str(evalctx *c, const val *v, val *out)
     return 0;
 }
 
-/* Factor value from a cc_vec-producing helper */
-static int fac_from_vec(evalctx *c, cc_vec *v, val *out)
+/* Factor value from a cy_vec-producing helper */
+static int fac_from_vec(evalctx *c, cy_vec *v, val *out)
 {
     v->is_factor = 1;
     int rc = val_from_vec(out, v);
-    cc_vec_free(v);
+    cy_vec_free(v);
     if (rc) {
         val_free(out);
         return oom(c);
@@ -1177,10 +1177,10 @@ static int fac_from_vec(evalctx *c, cc_vec *v, val *out)
  * levels. */
 static int default_factor(evalctx *c, const val *x, val *out)
 {
-    cc_vec v;
+    cy_vec v;
     memset(&v, 0, sizeof v);
     if (x->k == V_NUM) {
-        if (cc_vec_factor_num(x->num, x->n, x->time_kind, &v)) return oom(c);
+        if (cy_vec_factor_num(x->num, x->n, x->time_kind, &v)) return oom(c);
         return fac_from_vec(c, &v, out);
     }
     if (x->k == V_FAC) {
@@ -1214,14 +1214,14 @@ static int default_factor(evalctx *c, const val *x, val *out)
     /* strings and logicals: sorted unique strings */
     val s;
     if (to_str(c, x, &s)) return -1;
-    int rc = cc_vec_from_strings((const char *const *)s.str, s.n, &v);
+    int rc = cy_vec_from_strings((const char *const *)s.str, s.n, &v);
     val_free(&s);
     if (rc) return oom(c);
     return fac_from_vec(c, &v, out);
 }
 
 /* factor(x, levels, labels) */
-static int fn_factor(evalctx *c, const cc_expr *e, val *out)
+static int fn_factor(evalctx *c, const cy_expr *e, val *out)
 {
     static const char *const params[] = { "x", "levels", "labels", NULL };
     bound b;
@@ -1279,7 +1279,7 @@ static int fn_factor(evalctx *c, const cc_expr *e, val *out)
         const val *names = b.arg[2] ? &lab : &lev;
         for (int k = 0; !rc && k < lev.n; k++)
             if (!(out->levels[k] = dupstr(names->str[k] ? names->str[k] : "NA"))) rc = oom(c);
-        char buf[CC_NUMBUF];
+        char buf[CY_NUMBUF];
         for (int i = 0; !rc && i < x.n; i++) {
             const char *s = str_at(&x, i, buf);
             out->code[i] = -1;
@@ -1306,16 +1306,16 @@ static void cut_labels(const double *br, int nb, int right, char (*lab)[64])
     for (; dig <= 12; dig++) {
         int ok = 1;
         for (int i = 0; i + 1 < nb && ok; i++) {
-            snprintf(s[0], sizeof s[0], "%.*g", dig, cc_tie_even(br[i], dig));
-            snprintf(s[1], sizeof s[1], "%.*g", dig, cc_tie_even(br[i + 1], dig));
+            snprintf(s[0], sizeof s[0], "%.*g", dig, cy_tie_even(br[i], dig));
+            snprintf(s[1], sizeof s[1], "%.*g", dig, cy_tie_even(br[i + 1], dig));
             ok = strcmp(s[0], s[1]) != 0;
         }
         if (ok) break;
     }
     if (dig > 12) dig = 12;
     for (int i = 0; i + 1 < nb; i++) {
-        snprintf(s[0], sizeof s[0], "%.*g", dig, cc_tie_even(br[i], dig));
-        snprintf(s[1], sizeof s[1], "%.*g", dig, cc_tie_even(br[i + 1], dig));
+        snprintf(s[0], sizeof s[0], "%.*g", dig, cy_tie_even(br[i], dig));
+        snprintf(s[1], sizeof s[1], "%.*g", dig, cy_tie_even(br[i + 1], dig));
         /* include.lowest: the first (right) or last (left) interval closed */
         int lo_closed = right ? i == 0 : 1, hi_closed = right ? 1 : i + 2 == nb;
         snprintf(lab[i], 64, "%c%s,%s%c", lo_closed ? '[' : '(', s[0], s[1], hi_closed ? ']' : ')');
@@ -1324,7 +1324,7 @@ static void cut_labels(const double *br, int nb, int right, char (*lab)[64])
 
 /* cut_width(x, width, center = NULL, boundary = NULL, closed = "right"),
  * as ggplot2 defines it */
-static int fn_cut_width(evalctx *c, const cc_expr *e, val *out)
+static int fn_cut_width(evalctx *c, const cy_expr *e, val *out)
 {
     static const char *const params[] = { "x", "width", "center", "boundary", "closed", NULL };
     bound b;
@@ -1406,7 +1406,7 @@ static int fn_cut_width(evalctx *c, const cc_expr *e, val *out)
 }
 
 /* as.numeric(x): factors give their codes, strings are parsed */
-static int fn_as_numeric(evalctx *c, const cc_expr *e, val *out)
+static int fn_as_numeric(evalctx *c, const cy_expr *e, val *out)
 {
     static const char *const params[] = { "x", NULL };
     bound b;
@@ -1431,7 +1431,7 @@ static int fn_as_numeric(evalctx *c, const cc_expr *e, val *out)
     return rc;
 }
 
-static int fn_as_character(evalctx *c, const cc_expr *e, val *out)
+static int fn_as_character(evalctx *c, const cy_expr *e, val *out)
 {
     static const char *const params[] = { "x", NULL };
     bound b;
@@ -1442,14 +1442,14 @@ static int fn_as_character(evalctx *c, const cc_expr *e, val *out)
     return rc;
 }
 
-static int fn_is_na(evalctx *c, const cc_expr *e, val *out)
+static int fn_is_na(evalctx *c, const cy_expr *e, val *out)
 {
     static const char *const params[] = { "x", NULL };
     bound b;
     val x;
     if (bind_args(c, e, params, &b) || need(c, e, b.arg[0], "x") || eval_node(c, b.arg[0], &x)) return -1;
     int rc = val_num(out, V_LGL, x.n) ? oom(c) : 0;
-    char buf[CC_NUMBUF];
+    char buf[CY_NUMBUF];
     for (int i = 0; !rc && i < x.n; i++) out->num[i] = str_at(&x, i, buf) == NULL;
     val_free(&x);
     return rc;
@@ -1463,7 +1463,7 @@ static int lengths_ok(evalctx *c, const char *what, int a, int b)
 
 /* ifelse(test, yes, no): numeric when both are, else strings (factors
  * give their codes, as in R) */
-static int fn_ifelse(evalctx *c, const cc_expr *e, val *out)
+static int fn_ifelse(evalctx *c, const cy_expr *e, val *out)
 {
     static const char *const params[] = { "test", "yes", "no", NULL };
     bound b;
@@ -1501,7 +1501,7 @@ static int fn_ifelse(evalctx *c, const cc_expr *e, val *out)
     if (!rc && (y.k == V_NULL || n.k == V_NULL)) rc = eval_fail(c, "ifelse(): NULL branch");
     if (!rc && text) {
         if (val_str(out, len)) rc = oom(c);
-        char buf[CC_NUMBUF];
+        char buf[CY_NUMBUF];
         for (int i = 0; !rc && i < len; i++) {
             double tv = num_at(&t, i);
             if (tv != tv) continue;
@@ -1524,7 +1524,7 @@ static int fn_ifelse(evalctx *c, const cc_expr *e, val *out)
 }
 
 /* paste(..., sep = " ") and paste0(...): element-wise, NA as "NA" */
-static int fn_paste(evalctx *c, const cc_expr *e, int zero, val *out)
+static int fn_paste(evalctx *c, const cy_expr *e, int zero, val *out)
 {
     static const char *const params[] = { "...", "sep", NULL };
     bound b;
@@ -1554,7 +1554,7 @@ static int fn_paste(evalctx *c, const cc_expr *e, int zero, val *out)
     if (!rc && val_str(out, np ? len : 0)) rc = oom(c);
     for (int i = 0; !rc && i < (np ? len : 0); i++) {
         size_t total = 1;
-        char buf[CC_NUMBUF];
+        char buf[CY_NUMBUF];
         for (int k = 0; k < np; k++) {
             const char *s = str_at(&parts[k], i, buf);
             total += strlen(s ? s : "NA") + strlen(sep);
@@ -1579,7 +1579,7 @@ static int fn_paste(evalctx *c, const cc_expr *e, int zero, val *out)
 
 /* c(...): numbers (and logicals) stay numeric; anything textual makes
  * strings */
-static int fn_c(evalctx *c, const cc_expr *e, val *out)
+static int fn_c(evalctx *c, const cy_expr *e, val *out)
 {
     static const char *const params[] = { "...", NULL };
     bound b;
@@ -1600,7 +1600,7 @@ static int fn_c(evalctx *c, const cc_expr *e, val *out)
     else if (!rc && text) {
         if (val_str(out, len)) rc = oom(c);
         int j = 0;
-        char buf[CC_NUMBUF];
+        char buf[CY_NUMBUF];
         for (int k = 0; k < np && !rc; k++)
             for (int i = 0; i < parts[k].n && !rc; i++, j++) {
                 const char *s = str_at(&parts[k], i, buf);
@@ -1618,7 +1618,7 @@ static int fn_c(evalctx *c, const cc_expr *e, val *out)
 }
 
 /* min, max, sum, mean (..., na.rm = FALSE): one number */
-static int fn_summary(evalctx *c, const cc_expr *e, int which, val *out)
+static int fn_summary(evalctx *c, const cy_expr *e, int which, val *out)
 {
     static const char *const params[] = { "...", "na.rm", NULL };
     bound b;
@@ -1653,7 +1653,7 @@ static int fn_summary(evalctx *c, const cc_expr *e, int which, val *out)
 }
 
 /* seq_along(x): 1, 2, ..., length(x) */
-static int fn_seq_along(evalctx *c, const cc_expr *e, val *out)
+static int fn_seq_along(evalctx *c, const cy_expr *e, val *out)
 {
     static const char *const params[] = { "along.with", NULL };
     bound b;
@@ -1667,7 +1667,7 @@ static int fn_seq_along(evalctx *c, const cc_expr *e, val *out)
     return 0;
 }
 
-static int eval_call(evalctx *c, const cc_expr *e, val *out)
+static int eval_call(evalctx *c, const cy_expr *e, val *out)
 {
     memset(out, 0, sizeof *out);
     const char *f = e->str;
@@ -1700,18 +1700,18 @@ static int eval_call(evalctx *c, const cc_expr *e, val *out)
 /* ------------------------------------------------------------------------ */
 
 /* The final value as an aesthetic vector of n rows. */
-static int to_vec(evalctx *c, const val *v, cc_vec *out)
+static int to_vec(evalctx *c, const val *v, cy_vec *out)
 {
     int n = c->n;
     memset(out, 0, sizeof *out);
     if (v->k == V_NUM) {
-        if (cc_vec_new_num(out, n)) return oom(c);
+        if (cy_vec_new_num(out, n)) return oom(c);
         for (int i = 0; i < n; i++) out->num[i] = num_at(v, i);
         out->time_kind = v->time_kind;
         return 0;
     }
     if (v->k == V_FAC) {
-        out->kind = CC_VEC_DISC;
+        out->kind = CY_VEC_DISC;
         out->n = n;
         out->is_factor = 1;
         out->nlevels = v->nlevels;
@@ -1726,9 +1726,9 @@ static int to_vec(evalctx *c, const val *v, cc_vec *out)
     if (v->k == V_STR || v->k == V_LGL) {
         const char **s = malloc((size_t)(n > 0 ? n : 1) * sizeof *s);
         if (!s) return oom(c);
-        char buf[CC_NUMBUF];
+        char buf[CY_NUMBUF];
         for (int i = 0; i < n; i++) s[i] = str_at(v, i, buf); /* strings or TRUE / FALSE */
-        int rc = cc_vec_from_strings(s, n, out);
+        int rc = cy_vec_from_strings(s, n, out);
         free(s);
         if (rc) return oom(c);
         out->is_factor = v->k == V_LGL; /* FALSE before TRUE */
@@ -1736,11 +1736,11 @@ static int to_vec(evalctx *c, const val *v, cc_vec *out)
     }
     return eval_fail(c, "the expression is NULL");
 fail:
-    cc_vec_free(out);
+    cy_vec_free(out);
     return oom(c);
 }
 
-int cc_expr_eval(const cc_expr *e, int n, cc_expr_lookup look, void *ctx, cc_vec *out, char *err,
+int cy_expr_eval(const cy_expr *e, int n, cy_expr_lookup look, void *ctx, cy_vec *out, char *err,
                  size_t errsz)
 {
     evalctx c = { n, look, ctx, err, errsz };

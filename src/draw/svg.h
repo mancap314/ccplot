@@ -2,8 +2,8 @@
  * SVG backend: writes a display list as an SVG 1.1 document.
  * SPDX-License-Identifier: MIT
  */
-#ifndef CC_DRAW_SVG_H
-#define CC_DRAW_SVG_H
+#ifndef CY_DRAW_SVG_H
+#define CY_DRAW_SVG_H
 
 #include <stddef.h>
 
@@ -12,7 +12,7 @@
 typedef struct {
     int text_as_paths; /* glyph outlines instead of <text> (exact, not selectable) */
     double width_pt, height_pt; /* document size; <= 0: the list's pixels as px */
-} cc_svg_opts;
+} cy_svg_opts;
 
 /*
  * The SVG of `dl`: paths in device coordinates (transforms applied, stroke
@@ -21,6 +21,6 @@ typedef struct {
  * rasters as embedded PNG images. Returns a NUL-terminated string to free(),
  * or NULL when out of memory; *len (if given) gets its length.
  */
-char *cc_svg_write(const cc_dlist *dl, cc_fontset *fs, const cc_svg_opts *o, size_t *len);
+char *cy_svg_write(const cy_dlist *dl, cy_fontset *fs, const cy_svg_opts *o, size_t *len);
 
-#endif /* CC_DRAW_SVG_H */
+#endif /* CY_DRAW_SVG_H */

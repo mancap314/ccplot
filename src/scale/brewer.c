@@ -14,7 +14,7 @@
 
 /* scales::pal_name(): a palette name, or a 1-based index within the type
  * ("seq", "div", "qual"). NULL if unknown. */
-const char *cc_brewer_name(const char *palette, const char *type)
+const char *cy_brewer_name(const char *palette, const char *type)
 {
     if (!type) type = "seq";
     if (!palette) palette = "1";
@@ -39,7 +39,7 @@ const char *cc_brewer_name(const char *palette, const char *type)
 /* The colours of brewer.pal(n, name)[seq_len(n)], reversed when direction
  * is -1: fewer than 3 take the first of the 3-colour palette, more than the
  * maximum are NA (alpha 0, returned as na). Returns n, or 0 if unknown. */
-int cc_brewer_colours(const char *name, int n, int direction, cc_rgba na, cc_rgba *out)
+int cy_brewer_colours(const char *name, int n, int direction, cy_rgba na, cy_rgba *out)
 {
     int best = -1, maxn = 0;
     for (int i = 0; i < NBREWER; i++) {
@@ -52,12 +52,12 @@ int cc_brewer_colours(const char *name, int n, int direction, cc_rgba na, cc_rgb
         for (int i = 0; i < NBREWER; i++)
             if (strcmp(BREWER[i].name, name) == 0 && BREWER[i].n == maxn) best = i;
     for (int k = 0; k < n; k++) {
-        cc_rgba c = na;
+        cy_rgba c = na;
         if (k < BREWER[best].n) {
             char hex[8];
             memcpy(hex, BREWER[best].hex + 7 * k, 7);
             hex[7] = '\0';
-            cc_color_parse(hex, &c);
+            cy_color_parse(hex, &c);
         }
         out[direction == -1 ? n - 1 - k : k] = c;
     }

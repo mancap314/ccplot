@@ -13,22 +13,22 @@
  * deparse(str2lang(src))). */
 static void check_deparse(const char *src, const char *expect)
 {
-    cc_expr *e;
+    cy_expr *e;
     char err[200], out[200];
-    if (cc_expr_parse(src, &e, err, sizeof err) != 0) {
+    if (cy_expr_parse(src, &e, err, sizeof err) != 0) {
         CHECK_STR_EQ(err, "");
         return;
     }
-    cc_expr_deparse(e, out, sizeof out);
+    cy_expr_deparse(e, out, sizeof out);
     CHECK_STR_EQ(out, expect);
-    cc_expr_free(e);
+    cy_expr_free(e);
 }
 
 static void check_error(const char *src, const char *expect)
 {
-    cc_expr *e = NULL;
+    cy_expr *e = NULL;
     char err[200] = "";
-    CHECK(cc_expr_parse(src, &e, err, sizeof err) == -1);
+    CHECK(cy_expr_parse(src, &e, err, sizeof err) == -1);
     CHECK(e == NULL);
     CHECK_STR_EQ(err, expect);
 }
@@ -71,83 +71,83 @@ static void test_deparse_like_r(void)
 /* The tree shape: R's precedence and associativity. */
 static void test_precedence(void)
 {
-    cc_expr *e;
+    cy_expr *e;
     char err[200];
     /* -2^2 is -(2^2) */
-    REQUIRE(cc_expr_parse("-2^2", &e, err, sizeof err) == 0);
-    CHECK_EQ_INT(e->kind, CC_EX_UNARY);
-    CHECK_EQ_INT(e->args[0]->kind, CC_EX_BINARY);
-    CHECK_EQ_INT(e->args[0]->op, CC_OP_POW);
-    cc_expr_free(e);
+    REQUIRE(cy_expr_parse("-2^2", &e, err, sizeof err) == 0);
+    CHECK_EQ_INT(e->kind, CY_EX_UNARY);
+    CHECK_EQ_INT(e->args[0]->kind, CY_EX_BINARY);
+    CHECK_EQ_INT(e->args[0]->op, CY_OP_POW);
+    cy_expr_free(e);
     /* 2^3^2 is 2^(3^2) */
-    REQUIRE(cc_expr_parse("2^3^2", &e, err, sizeof err) == 0);
-    CHECK_EQ_INT(e->op, CC_OP_POW);
-    CHECK_EQ_INT(e->args[0]->kind, CC_EX_NUM);
-    CHECK_EQ_INT(e->args[1]->op, CC_OP_POW);
-    cc_expr_free(e);
+    REQUIRE(cy_expr_parse("2^3^2", &e, err, sizeof err) == 0);
+    CHECK_EQ_INT(e->op, CY_OP_POW);
+    CHECK_EQ_INT(e->args[0]->kind, CY_EX_NUM);
+    CHECK_EQ_INT(e->args[1]->op, CY_OP_POW);
+    cy_expr_free(e);
     /* a - b - c is (a - b) - c */
-    REQUIRE(cc_expr_parse("a - b - c", &e, err, sizeof err) == 0);
-    CHECK_EQ_INT(e->op, CC_OP_SUB);
-    CHECK_EQ_INT(e->args[0]->op, CC_OP_SUB);
+    REQUIRE(cy_expr_parse("a - b - c", &e, err, sizeof err) == 0);
+    CHECK_EQ_INT(e->op, CY_OP_SUB);
+    CHECK_EQ_INT(e->args[0]->op, CY_OP_SUB);
     CHECK_STR_EQ(e->args[1]->str, "c");
-    cc_expr_free(e);
+    cy_expr_free(e);
     /* a + b * c %% d: %% binds tighter than * */
-    REQUIRE(cc_expr_parse("a + b * c %% d", &e, err, sizeof err) == 0);
-    CHECK_EQ_INT(e->op, CC_OP_ADD);
-    CHECK_EQ_INT(e->args[1]->op, CC_OP_MUL);
-    CHECK_EQ_INT(e->args[1]->args[1]->op, CC_OP_MOD);
-    cc_expr_free(e);
+    REQUIRE(cy_expr_parse("a + b * c %% d", &e, err, sizeof err) == 0);
+    CHECK_EQ_INT(e->op, CY_OP_ADD);
+    CHECK_EQ_INT(e->args[1]->op, CY_OP_MUL);
+    CHECK_EQ_INT(e->args[1]->args[1]->op, CY_OP_MOD);
+    cy_expr_free(e);
     /* !a == b is !(a == b); x > 1 & y < 2 | z */
-    REQUIRE(cc_expr_parse("!a == b", &e, err, sizeof err) == 0);
-    CHECK_EQ_INT(e->op, CC_OP_NOT);
-    CHECK_EQ_INT(e->args[0]->op, CC_OP_EQ);
-    cc_expr_free(e);
-    REQUIRE(cc_expr_parse("x > 1 & y < 2 | z", &e, err, sizeof err) == 0);
-    CHECK_EQ_INT(e->op, CC_OP_OR);
-    CHECK_EQ_INT(e->args[0]->op, CC_OP_AND);
-    CHECK_EQ_INT(e->args[0]->args[0]->op, CC_OP_GT);
-    cc_expr_free(e);
+    REQUIRE(cy_expr_parse("!a == b", &e, err, sizeof err) == 0);
+    CHECK_EQ_INT(e->op, CY_OP_NOT);
+    CHECK_EQ_INT(e->args[0]->op, CY_OP_EQ);
+    cy_expr_free(e);
+    REQUIRE(cy_expr_parse("x > 1 & y < 2 | z", &e, err, sizeof err) == 0);
+    CHECK_EQ_INT(e->op, CY_OP_OR);
+    CHECK_EQ_INT(e->args[0]->op, CY_OP_AND);
+    CHECK_EQ_INT(e->args[0]->args[0]->op, CY_OP_GT);
+    cy_expr_free(e);
     /* -a * b is (-a) * b */
-    REQUIRE(cc_expr_parse("-a * b", &e, err, sizeof err) == 0);
-    CHECK_EQ_INT(e->op, CC_OP_MUL);
-    CHECK_EQ_INT(e->args[0]->op, CC_OP_NEG);
-    cc_expr_free(e);
+    REQUIRE(cy_expr_parse("-a * b", &e, err, sizeof err) == 0);
+    CHECK_EQ_INT(e->op, CY_OP_MUL);
+    CHECK_EQ_INT(e->args[0]->op, CY_OP_NEG);
+    cy_expr_free(e);
 }
 
 static void test_literals_and_calls(void)
 {
-    cc_expr *e;
+    cy_expr *e;
     char err[200];
-    REQUIRE(cc_expr_parse("cut_width(displ, width = 0.5, boundary = 0)", &e, err, sizeof err) == 0);
-    CHECK_EQ_INT(e->kind, CC_EX_CALL);
+    REQUIRE(cy_expr_parse("cut_width(displ, width = 0.5, boundary = 0)", &e, err, sizeof err) == 0);
+    CHECK_EQ_INT(e->kind, CY_EX_CALL);
     CHECK_STR_EQ(e->str, "cut_width");
     CHECK_EQ_INT(e->nargs, 3);
     CHECK(e->argnames[0] == NULL);
     CHECK_STR_EQ(e->argnames[1], "width");
     CHECK_NEAR(e->args[1]->num, 0.5, 0);
     CHECK_STR_EQ(e->argnames[2], "boundary");
-    cc_expr_free(e);
-    REQUIRE(cc_expr_parse("f()", &e, err, sizeof err) == 0);
+    cy_expr_free(e);
+    REQUIRE(cy_expr_parse("f()", &e, err, sizeof err) == 0);
     CHECK_EQ_INT(e->nargs, 0);
-    cc_expr_free(e);
-    REQUIRE(cc_expr_parse("\"a\\tb\"", &e, err, sizeof err) == 0);
-    CHECK_EQ_INT(e->kind, CC_EX_STR);
+    cy_expr_free(e);
+    REQUIRE(cy_expr_parse("\"a\\tb\"", &e, err, sizeof err) == 0);
+    CHECK_EQ_INT(e->kind, CY_EX_STR);
     CHECK_STR_EQ(e->str, "a\tb");
-    cc_expr_free(e);
-    REQUIRE(cc_expr_parse(".5e1", &e, err, sizeof err) == 0);
+    cy_expr_free(e);
+    REQUIRE(cy_expr_parse(".5e1", &e, err, sizeof err) == 0);
     CHECK_NEAR(e->num, 5, 0);
-    cc_expr_free(e);
-    REQUIRE(cc_expr_parse("Sepal.Length", &e, err, sizeof err) == 0);
-    CHECK_EQ_INT(e->kind, CC_EX_NAME);
+    cy_expr_free(e);
+    REQUIRE(cy_expr_parse("Sepal.Length", &e, err, sizeof err) == 0);
+    CHECK_EQ_INT(e->kind, CY_EX_NAME);
     CHECK_STR_EQ(e->str, "Sepal.Length");
-    cc_expr_free(e);
-    REQUIRE(cc_expr_parse("NA_character_", &e, err, sizeof err) == 0);
-    CHECK_EQ_INT(e->kind, CC_EX_STR);
+    cy_expr_free(e);
+    REQUIRE(cy_expr_parse("NA_character_", &e, err, sizeof err) == 0);
+    CHECK_EQ_INT(e->kind, CY_EX_STR);
     CHECK(e->str == NULL);
-    cc_expr_free(e);
-    REQUIRE(cc_expr_parse("NULL", &e, err, sizeof err) == 0);
-    CHECK_EQ_INT(e->kind, CC_EX_NULL);
-    cc_expr_free(e);
+    cy_expr_free(e);
+    REQUIRE(cy_expr_parse("NULL", &e, err, sizeof err) == 0);
+    CHECK_EQ_INT(e->kind, CY_EX_NULL);
+    cy_expr_free(e);
 }
 
 static void test_parse_errors(void)
@@ -183,36 +183,36 @@ static DataFrame *frame(void)
  * (NaN = NA expected). */
 static void check_num(DataFrame *df, const char *src, const double *want)
 {
-    cc_vec v;
+    cy_vec v;
     char err[200] = "";
-    if (cc_eval_aes(df, src, &v, err, sizeof err) != 0) {
+    if (cy_eval_aes(df, src, &v, err, sizeof err) != 0) {
         CHECK_STR_EQ(err, "");
         return;
     }
-    CHECK_EQ_INT(v.kind, CC_VEC_NUM);
-    if (v.kind == CC_VEC_NUM)
+    CHECK_EQ_INT(v.kind, CY_VEC_NUM);
+    if (v.kind == CY_VEC_NUM)
         for (int i = 0; i < 5; i++) {
             if (want[i] != want[i]) CHECK(v.num[i] != v.num[i]);
             else if (isinf(want[i])) CHECK(v.num[i] == want[i]);
             else CHECK_NEAR(v.num[i], want[i], 1e-12 * fabs(want[i]));
         }
-    cc_vec_free(&v);
+    cy_vec_free(&v);
 }
 
 /* Discrete results: the label of each row ("NA" for NA), comma-separated,
  * then " | " and the levels. */
 static void check_disc(DataFrame *df, const char *src, const char *want)
 {
-    cc_vec v;
+    cy_vec v;
     char err[200] = "", got[400] = "";
-    if (cc_eval_aes(df, src, &v, err, sizeof err) != 0) {
+    if (cy_eval_aes(df, src, &v, err, sizeof err) != 0) {
         CHECK_STR_EQ(err, "");
         return;
     }
-    CHECK_EQ_INT(v.kind, CC_VEC_DISC);
-    if (v.kind == CC_VEC_DISC) {
+    CHECK_EQ_INT(v.kind, CY_VEC_DISC);
+    if (v.kind == CY_VEC_DISC) {
         for (int i = 0; i < v.n; i++) {
-            const char *l = cc_vec_label(&v, i);
+            const char *l = cy_vec_label(&v, i);
             strcat(got, i ? "," : "");
             strcat(got, l ? l : "NA");
         }
@@ -224,14 +224,14 @@ static void check_disc(DataFrame *df, const char *src, const char *want)
     }
     if (!strstr(want, " |")) got[strcspn(got, "|") - 1] = 0; /* rows only */
     CHECK_STR_EQ(got, want);
-    cc_vec_free(&v);
+    cy_vec_free(&v);
 }
 
 static void check_eval_error(DataFrame *df, const char *src, const char *want)
 {
-    cc_vec v;
+    cy_vec v;
     char err[200] = "";
-    CHECK(cc_eval_aes(df, src, &v, err, sizeof err) == -1);
+    CHECK(cy_eval_aes(df, src, &v, err, sizeof err) == -1);
     CHECK_STR_EQ(err, want);
 }
 
@@ -258,19 +258,19 @@ static void test_eval_arithmetic(void)
 static void test_eval_dates(void)
 {
     DataFrame *df = frame();
-    cc_vec v;
+    cy_vec v;
     char err[200];
     /* a date plus days stays a date; a difference of dates does not */
-    REQUIRE(cc_eval_aes(df, "d + 1", &v, err, sizeof err) == 0);
+    REQUIRE(cy_eval_aes(df, "d + 1", &v, err, sizeof err) == 0);
     CHECK_EQ_INT(v.time_kind, 1);
     CHECK_NEAR(v.num[4], 2, 0);
-    cc_vec_free(&v);
-    REQUIRE(cc_eval_aes(df, "d - d", &v, err, sizeof err) == 0);
+    cy_vec_free(&v);
+    REQUIRE(cy_eval_aes(df, "d - d", &v, err, sizeof err) == 0);
     CHECK_EQ_INT(v.time_kind, 0);
-    cc_vec_free(&v);
-    REQUIRE(cc_eval_aes(df, "d * 2", &v, err, sizeof err) == 0);
+    cy_vec_free(&v);
+    REQUIRE(cy_eval_aes(df, "d * 2", &v, err, sizeof err) == 0);
     CHECK_EQ_INT(v.time_kind, 0);
-    cc_vec_free(&v);
+    cy_vec_free(&v);
     df_free(df);
 }
 
@@ -384,7 +384,7 @@ static void test_functions_factor(void)
     df_free(g);
 }
 
-static void check_levels(const cc_vec *v, const char *const *want, int n)
+static void check_levels(const cy_vec *v, const char *const *want, int n)
 {
     CHECK_EQ_INT(v->nlevels, n);
     for (int k = 0; k < n && k < v->nlevels; k++) CHECK_STR_EQ(v->levels[k], want[k]);
@@ -393,29 +393,29 @@ static void check_levels(const cc_vec *v, const char *const *want, int n)
 static void test_functions_cut_width(void)
 {
     DataFrame *mpg_df = mpg;
-    cc_vec v;
+    cy_vec v;
     char err[200];
-    REQUIRE(cc_eval_aes(mpg_df, "cut_width(displ, 1)", &v, err, sizeof err) == 0);
-    CHECK_EQ_INT(v.kind, CC_VEC_DISC);
+    REQUIRE(cy_eval_aes(mpg_df, "cut_width(displ, 1)", &v, err, sizeof err) == 0);
+    CHECK_EQ_INT(v.kind, CY_VEC_DISC);
     check_levels(&v, (const char *[]){ "[1.5,2.5]", "(2.5,3.5]", "(3.5,4.5]", "(4.5,5.5]", "(5.5,6.5]", "(6.5,7.5]" }, 6);
     const char *first[] = { "[1.5,2.5]", "[1.5,2.5]", "[1.5,2.5]", "[1.5,2.5]",
                             "(2.5,3.5]", "(2.5,3.5]", "(2.5,3.5]", "[1.5,2.5]" };
-    for (int i = 0; i < 8; i++) CHECK_STR_EQ(cc_vec_label(&v, i), first[i]);
-    cc_vec_free(&v);
+    for (int i = 0; i < 8; i++) CHECK_STR_EQ(cy_vec_label(&v, i), first[i]);
+    cy_vec_free(&v);
 
-    REQUIRE(cc_eval_aes(mpg_df, "cut_width(displ, 0.5, boundary = 0)", &v, err, sizeof err) == 0);
+    REQUIRE(cy_eval_aes(mpg_df, "cut_width(displ, 0.5, boundary = 0)", &v, err, sizeof err) == 0);
     check_levels(&v, (const char *[]){ "[1.5,2]", "(2,2.5]", "(2.5,3]", "(3,3.5]", "(3.5,4]", "(4,4.5]",
                                        "(4.5,5]", "(5,5.5]", "(5.5,6]", "(6,6.5]", "(6.5,7]" }, 11);
-    cc_vec_free(&v);
+    cy_vec_free(&v);
 
-    REQUIRE(cc_eval_aes(mpg_df, "cut_width(displ, 1, center = 0, closed = 'left')", &v, err, sizeof err) == 0);
+    REQUIRE(cy_eval_aes(mpg_df, "cut_width(displ, 1, center = 0, closed = 'left')", &v, err, sizeof err) == 0);
     check_levels(&v, (const char *[]){ "[1.5,2.5)", "[2.5,3.5)", "[3.5,4.5)", "[4.5,5.5)", "[5.5,6.5)", "[6.5,7.5]" }, 6);
-    cc_vec_free(&v);
+    cy_vec_free(&v);
 
-    REQUIRE(cc_eval_aes(mpg_df, "cut_width(hwy, 5)", &v, err, sizeof err) == 0);
+    REQUIRE(cy_eval_aes(mpg_df, "cut_width(hwy, 5)", &v, err, sizeof err) == 0);
     check_levels(&v, (const char *[]){ "[7.5,12.5]", "(12.5,17.5]", "(17.5,22.5]", "(22.5,27.5]",
                                        "(27.5,32.5]", "(32.5,37.5]", "(37.5,42.5]", "(42.5,47.5]" }, 8);
-    cc_vec_free(&v);
+    cy_vec_free(&v);
     df_free(mpg_df);
 
     /* label digits grow until neighbours differ; %g notation */
@@ -423,14 +423,14 @@ static void test_functions_cut_width(void)
                         ->col_d("small", (double[]){ 0.001, 0.0123, 0.0456 }, 3)
                         ->col_d("big", (double[]){ 1000, 25000, 123456 }, 3)
                         ->$$;
-    REQUIRE(cc_eval_aes(df, "cut_width(small, 0.01)", &v, err, sizeof err) == 0);
+    REQUIRE(cy_eval_aes(df, "cut_width(small, 0.01)", &v, err, sizeof err) == 0);
     check_levels(&v, (const char *[]){ "[-0.005,0.005]", "(0.005,0.015]", "(0.015,0.025]",
                                        "(0.025,0.035]", "(0.035,0.045]", "(0.045,0.055]" }, 6);
-    cc_vec_free(&v);
-    REQUIRE(cc_eval_aes(df, "cut_width(big, 20000)", &v, err, sizeof err) == 0);
+    cy_vec_free(&v);
+    REQUIRE(cy_eval_aes(df, "cut_width(big, 20000)", &v, err, sizeof err) == 0);
     check_levels(&v, (const char *[]){ "[-1e+04,1e+04]", "(1e+04,3e+04]", "(3e+04,5e+04]", "(5e+04,7e+04]",
                                        "(7e+04,9e+04]", "(9e+04,1.1e+05]", "(1.1e+05,1.3e+05]" }, 7);
-    cc_vec_free(&v);
+    cy_vec_free(&v);
     df_free(df);
 }
 
@@ -504,8 +504,8 @@ static void test_r_reference(void)
     for (size_t t = 0; t < sizeof EXPR_REF / sizeof *EXPR_REF; t++) {
         const expr_ref *r = &EXPR_REF[t];
         DataFrame *df = !strcmp(r->data, "mtcars") ? mt : small;
-        cc_vec v;
-        if (cc_eval_aes(df, r->expr, &v, err, sizeof err) != 0) {
+        cy_vec v;
+        if (cy_eval_aes(df, r->expr, &v, err, sizeof err) != 0) {
             CHECK_STR_EQ(r->expr, err); /* shows the expression and the error */
             continue;
         }
@@ -521,7 +521,7 @@ static void test_r_reference(void)
         } else if (ok) {
             for (int i = 0; i < r->n && ok; i++) {
                 field(r->labels, i, want, sizeof want);
-                const char *got = cc_vec_label(&v, i);
+                const char *got = cy_vec_label(&v, i);
                 ok = !strcmp(want, "\036") ? got == NULL : got && !strcmp(got, want);
                 if (!ok) printf("  %s row %d: \"%s\", R \"%s\"\n", r->expr, i + 1, got ? got : "NA", want);
             }
@@ -535,7 +535,7 @@ static void test_r_reference(void)
         }
         if (!ok) printf("  mismatch: %s (kind %d/%d, n %d/%d)\n", r->expr, (int)v.kind, r->kind, v.n, r->n);
         CHECK(ok);
-        cc_vec_free(&v);
+        cy_vec_free(&v);
     }
     df_free(small);
     df_free(mt);
@@ -619,30 +619,30 @@ static void test_fuzz(void)
                 if (fuzz_next(&st) % 2) strcat(src, " ");
             }
         }
-        cc_expr *e;
+        cy_expr *e;
         char err[200] = "";
-        if (cc_expr_parse(src, &e, err, sizeof err) == 0) {
+        if (cy_expr_parse(src, &e, err, sizeof err) == 0) {
             parsed++;
             char dep[700];
-            cc_expr_deparse(e, dep, sizeof dep);
+            cy_expr_deparse(e, dep, sizeof dep);
             /* the deparsed text parses again to the same text */
-            cc_expr *e2;
+            cy_expr *e2;
             char dep2[700] = "";
-            if (cc_expr_parse(dep, &e2, err, sizeof err) == 0) {
-                cc_expr_deparse(e2, dep2, sizeof dep2);
-                cc_expr_free(e2);
+            if (cy_expr_parse(dep, &e2, err, sizeof err) == 0) {
+                cy_expr_deparse(e2, dep2, sizeof dep2);
+                cy_expr_free(e2);
             }
             CHECK_STR_EQ(dep2, dep);
-            cc_expr_free(e);
+            cy_expr_free(e);
         } else {
             CHECK(err[0] != 0);
         }
-        cc_vec v;
+        cy_vec v;
         err[0] = 0;
-        if (cc_eval_aes(df, src, &v, err, sizeof err) == 0) {
+        if (cy_eval_aes(df, src, &v, err, sizeof err) == 0) {
             evaluated++;
             CHECK_EQ_INT(v.n, 5);
-            cc_vec_free(&v);
+            cy_vec_free(&v);
         } else {
             CHECK(err[0] != 0); /* a failure always explains itself */
         }
@@ -656,21 +656,21 @@ static void test_fuzz(void)
 static void test_edge_cases(void)
 {
     char err[200];
-    cc_vec v;
+    cy_vec v;
     /* no rows: constants and columns give empty vectors */
     DataFrame *empty = df_new()->col_d("x", (double[]){ 0 }, 0)->$$;
-    REQUIRE(cc_eval_aes(empty, "x * 2 + 1", &v, err, sizeof err) == 0);
+    REQUIRE(cy_eval_aes(empty, "x * 2 + 1", &v, err, sizeof err) == 0);
     CHECK_EQ_INT(v.n, 0);
-    cc_vec_free(&v);
-    REQUIRE(cc_eval_aes(empty, "'a'", &v, err, sizeof err) == 0);
+    cy_vec_free(&v);
+    REQUIRE(cy_eval_aes(empty, "'a'", &v, err, sizeof err) == 0);
     CHECK_EQ_INT(v.n, 0);
-    CHECK_EQ_INT(v.kind, CC_VEC_DISC);
-    cc_vec_free(&v);
-    REQUIRE(cc_eval_aes(empty, "factor(x)", &v, err, sizeof err) == 0);
+    CHECK_EQ_INT(v.kind, CY_VEC_DISC);
+    cy_vec_free(&v);
+    REQUIRE(cy_eval_aes(empty, "factor(x)", &v, err, sizeof err) == 0);
     CHECK_EQ_INT(v.nlevels, 0);
-    cc_vec_free(&v);
-    CHECK(cc_eval_aes(empty, "max(x) + x", &v, err, sizeof err) == 0); /* -Inf recycled to nothing */
-    cc_vec_free(&v);
+    cy_vec_free(&v);
+    CHECK(cy_eval_aes(empty, "max(x) + x", &v, err, sizeof err) == 0); /* -Inf recycled to nothing */
+    cy_vec_free(&v);
     df_free(empty);
 
     DataFrame *df = frame();
@@ -679,33 +679,33 @@ static void test_edge_cases(void)
     for (int k = 0; k < 400; k++) strcat(deep, "(");
     strcat(deep, "x");
     for (int k = 0; k < 400; k++) strcat(deep, ")");
-    REQUIRE(cc_eval_aes(df, deep, &v, err, sizeof err) == 0);
+    REQUIRE(cy_eval_aes(df, deep, &v, err, sizeof err) == 0);
     CHECK_NEAR(v.num[0], -5, 0);
-    cc_vec_free(&v);
+    cy_vec_free(&v);
     char longsum[4000] = "x";
     for (int k = 0; k < 500; k++) strcat(longsum, " + 1");
-    REQUIRE(cc_eval_aes(df, longsum, &v, err, sizeof err) == 0);
+    REQUIRE(cy_eval_aes(df, longsum, &v, err, sizeof err) == 0);
     CHECK_NEAR(v.num[0], 495, 0);
-    cc_vec_free(&v);
+    cy_vec_free(&v);
     /* a column name that is not R syntax is still used as written */
     DataFrame *odd = df_new()->col_d("a-b", (double[]){ 7 }, 1)->col_d("a", (double[]){ 1 }, 1)->col_d("b", (double[]){ 2 }, 1)->$$;
-    REQUIRE(cc_eval_aes(odd, "a-b", &v, err, sizeof err) == 0);
+    REQUIRE(cy_eval_aes(odd, "a-b", &v, err, sizeof err) == 0);
     CHECK_NEAR(v.num[0], 7, 0);
-    cc_vec_free(&v);
-    REQUIRE(cc_eval_aes(odd, "`a-b` * (a - b)", &v, err, sizeof err) == 0);
+    cy_vec_free(&v);
+    REQUIRE(cy_eval_aes(odd, "`a-b` * (a - b)", &v, err, sizeof err) == 0);
     CHECK_NEAR(v.num[0], -7, 0);
-    cc_vec_free(&v);
+    cy_vec_free(&v);
     df_free(odd);
     /* a long string literal, unicode text */
     char lit[700] = "'";
     for (int k = 0; k < 600; k++) strcat(lit, "z");
     strcat(lit, "'");
-    REQUIRE(cc_eval_aes(df, lit, &v, err, sizeof err) == 0);
+    REQUIRE(cy_eval_aes(df, lit, &v, err, sizeof err) == 0);
     CHECK_EQ_INT((int)strlen(v.levels[0]), 600);
-    cc_vec_free(&v);
-    REQUIRE(cc_eval_aes(df, "paste('\xc3\xa9t\xc3\xa9', x > 0)", &v, err, sizeof err) == 0);
-    CHECK_STR_EQ(cc_vec_label(&v, 2), "\xc3\xa9t\xc3\xa9 TRUE");
-    cc_vec_free(&v);
+    cy_vec_free(&v);
+    REQUIRE(cy_eval_aes(df, "paste('\xc3\xa9t\xc3\xa9', x > 0)", &v, err, sizeof err) == 0);
+    CHECK_STR_EQ(cy_vec_label(&v, 2), "\xc3\xa9t\xc3\xa9 TRUE");
+    cy_vec_free(&v);
     df_free(df);
 }
 

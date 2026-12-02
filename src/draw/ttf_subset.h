@@ -4,8 +4,8 @@
  * the used glyphs (and the components of composite ones) keep outlines.
  * SPDX-License-Identifier: MIT
  */
-#ifndef CC_DRAW_TTF_SUBSET_H
-#define CC_DRAW_TTF_SUBSET_H
+#ifndef CY_DRAW_TTF_SUBSET_H
+#define CY_DRAW_TTF_SUBSET_H
 
 #include <stddef.h>
 
@@ -17,10 +17,10 @@ typedef struct {
     int ascent, descent; /* hhea */
     int cap_height;    /* OS/2 (version 2+), else the ascent */
     double italic_angle; /* post */
-} cc_ttf_info;
+} cy_ttf_info;
 
 /* Reads the metrics. 0, or -1 for data that is not a usable TrueType font. */
-int cc_ttf_info_read(const unsigned char *font, size_t len, cc_ttf_info *info);
+int cy_ttf_info_read(const unsigned char *font, size_t len, cy_ttf_info *info);
 
 /*
  * A TrueType file holding the glyph outlines of used[g] != 0 (glyph 0 and
@@ -29,6 +29,6 @@ int cc_ttf_info_read(const unsigned char *font, size_t len, cc_ttf_info *info);
  * maxp, name, OS/2, post (as format 3), prep. Returns a buffer to free(),
  * or NULL; *out_len gets its size.
  */
-unsigned char *cc_ttf_subset(const unsigned char *font, size_t len, unsigned char *used, size_t *out_len);
+unsigned char *cy_ttf_subset(const unsigned char *font, size_t len, unsigned char *used, size_t *out_len);
 
-#endif /* CC_DRAW_TTF_SUBSET_H */
+#endif /* CY_DRAW_TTF_SUBSET_H */

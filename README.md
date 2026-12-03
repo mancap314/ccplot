@@ -196,14 +196,14 @@ the layout of Cairo `ARGB32` and Windows DIBs. The formats `CY_FMT_ARGB` and
 | Facets | `facet_wrap`, `facet_grid`, with `scales = "free" / "free_x" / "free_y"`; labellers (`label_value`, `label_both`, `label_context`, `label_wrap_gen`, `as_labeller`, `labeller`) |
 | Coordinates | `coord_cartesian`, `coord_flip`, `coord_fixed`, `coord_trans`, `coord_polar`, `coord_radial` |
 | Themes | `theme_grey`, `theme_bw`, `theme_minimal`, `theme_classic`, `theme_light`, `theme_dark`, `theme_void`, with ggplot2 4.0's `ink`, `paper` and `accent`; `theme()` with ggplot2's element tree; `element_text/line/rect/blank`, `rel()` |
-| Labels | `labs`, `xlab`, `ylab`, `ggtitle` (title, subtitle, caption, axis and legend titles) |
+| Labels | `labs`, `xlab`, `ylab`, `ggtitle` (title, subtitle, caption, tag, axis and legend titles) |
 | Output | `render(w, h)` and `render_dpi(w, h, dpi)` to pixels; PNG (`save_png`, `ggsave` with units, dpi and compression level); SVG (`render_svg`, `save_svg`, text as text or as outlines); PDF (`save_pdf`, fonts embedded as subsets); `image_convert` for other pixel layouts |
 
 Statistics are checked against R: smooths, densities, bins, contours, breaks
 and labels match R's numbers within tight tolerances.
 
 Not implemented yet (see the [reference](docs/reference.md#16-differences-from-ggplot2)):
-secondary axes, `stage()`, arrows and plot tags. Fonts are Liberation Sans only, and date-times are UTC. 3D plots,
+secondary axes, `stage()` and arrows. Fonts are Liberation Sans only, and date-times are UTC. 3D plots,
 which ggplot2 does not have, are planned for a future version
 ([TASKS.md](TASKS.md), Phase 13).
 

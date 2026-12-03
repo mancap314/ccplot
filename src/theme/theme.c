@@ -50,6 +50,7 @@ static const struct {
     [CY_EL_PLOT_TITLE] = { "plot.title", CY_KIND_TEXT, CY_EL_TITLE },
     [CY_EL_PLOT_SUBTITLE] = { "plot.subtitle", CY_KIND_TEXT, CY_EL_TITLE },
     [CY_EL_PLOT_CAPTION] = { "plot.caption", CY_KIND_TEXT, CY_EL_TITLE },
+    [CY_EL_PLOT_TAG] = { "plot.tag", CY_KIND_TEXT, CY_EL_TITLE },
     [CY_EL_STRIP_BACKGROUND] = { "strip.background", CY_KIND_RECT, CY_EL_RECT },
     [CY_EL_STRIP_TEXT] = { "strip.text", CY_KIND_TEXT, CY_EL_TEXT },
     [CY_EL_STRIP_TEXT_X] = { "strip.text.x", CY_KIND_TEXT, CY_EL_STRIP_TEXT },
@@ -306,6 +307,7 @@ void cy_theme_grey(cy_theme *t, double base_size, double base_line_size, double 
     e = put(t, CY_EL_PLOT_TITLE); size_rel(e, 1.2); hjust(e, 0); vjust(e, 1); margin(e, 0, 0, h, 0);
     e = put(t, CY_EL_PLOT_SUBTITLE); hjust(e, 0); vjust(e, 1); margin(e, 0, 0, h, 0);
     e = put(t, CY_EL_PLOT_CAPTION); size_rel(e, 0.8); hjust(e, 1); vjust(e, 1); margin(e, h, 0, 0, 0);
+    e = put(t, CY_EL_PLOT_TAG); size_rel(e, 1.2); hjust(e, 0.5); vjust(e, 0.5);
 
     t->axis_ticks_length = h / 2;
     t->legend_key_size = 1.2 * 12 * 1.2; /* unit(1.2, "lines") at grid's fontsize 12 */
@@ -316,6 +318,9 @@ void cy_theme_grey(cy_theme *t, double base_size, double base_line_size, double 
     t->legend_position = CY_LEGEND_RIGHT;
     t->legend_inside[0] = t->legend_inside[1] = 0.5;
     t->panel_spacing = h;
+    t->tag_position = CY_TAG_TOPLEFT;
+    t->tag_xy[0] = t->tag_xy[1] = NAN;
+    t->tag_location = -1;
 }
 
 /* theme_bw: theme_grey with a white panel, grey20 border, grey92 grid. */
@@ -424,6 +429,7 @@ void cy_theme_void(cy_theme *t, double base_size, double base_line_size, double 
     e = put(t, CY_EL_PLOT_TITLE); size_rel(e, 1.2); hjust(e, 0); vjust(e, 1); margin(e, h, 0, 0, 0);
     e = put(t, CY_EL_PLOT_SUBTITLE); hjust(e, 0); vjust(e, 1); margin(e, h, 0, 0, 0);
     e = put(t, CY_EL_PLOT_CAPTION); size_rel(e, 0.8); hjust(e, 1); vjust(e, 1); margin(e, h, 0, 0, 0);
+    e = put(t, CY_EL_PLOT_TAG); size_rel(e, 1.2); hjust(e, 0.5); vjust(e, 0.5);
     blank(t, CY_EL_LEGEND_BACKGROUND);
     blank(t, CY_EL_STRIP_BACKGROUND);
     blank(t, CY_EL_PANEL_BACKGROUND);
@@ -438,6 +444,9 @@ void cy_theme_void(cy_theme *t, double base_size, double base_line_size, double 
     t->legend_position = CY_LEGEND_RIGHT;
     t->legend_inside[0] = t->legend_inside[1] = 0.5;
     t->panel_spacing = h;
+    t->tag_position = CY_TAG_TOPLEFT;
+    t->tag_xy[0] = t->tag_xy[1] = NAN;
+    t->tag_location = -1;
 }
 
 /* ------------------------------------------------------------------------ */
@@ -561,8 +570,44 @@ int cy_theme_apply(cy_theme *t, const CyThemeArgs *a, char *err, size_t errsz)
                      k ? "caption" : "title", pos_names[k]);
             return -1;
         }
+    static const char *const TAG_POS[8] = { "topleft", "top", "topright", "left", "right",
+                                            "bottomleft", "bottom", "bottomright" };
+    static const char *const TAG_LOC[3] = { "margin", "plot", "panel" };
+    int tag_pos = -1, tag_loc = -1;
+    if (a->plot_tag_position) {
+        for (int k = 0; k < 8; k++)
+            if (strcmp(a->plot_tag_position, TAG_POS[k]) == 0) tag_pos = k;
+        if (tag_pos < 0) {
+            snprintf(err, errsz,
+                     "theme(): plot_tag_position must be \"topleft\", \"top\", \"topright\", \"left\", "
+                     "\"right\", \"bottomleft\", \"bottom\" or \"bottomright\", not \"%s\"",
+                     a->plot_tag_position);
+            return -1;
+        }
+    }
+    if (a->plot_tag_location) {
+        for (int k = 0; k < 3; k++)
+            if (strcmp(a->plot_tag_location, TAG_LOC[k]) == 0) tag_loc = k;
+        if (tag_loc < 0) {
+            snprintf(err, errsz, "theme(): plot_tag_location must be \"margin\", \"plot\" or \"panel\", not \"%s\"",
+                     a->plot_tag_location);
+            return -1;
+        }
+    }
+    int tag_xy = given(a->plot_tag_position_xy[0]) || given(a->plot_tag_position_xy[1]);
+    if (tag_xy && !(given(a->plot_tag_position_xy[0]) && given(a->plot_tag_position_xy[1]))) {
+        snprintf(err, errsz, "theme(): plot_tag_position_xy needs both x and y");
+        return -1;
+    }
+    if (tag_xy && tag_loc == CY_TAG_LOC_MARGIN) {
+        snprintf(err, errsz, "theme(): plot_tag_position_xy cannot be used with plot_tag_location = \"margin\"");
+        return -1;
+    }
     for (int id = 0; id < CY_EL_COUNT; id++)
         if (els[id].kind_) merge_into(&t->el[id], &conv[id]);
+    if (tag_pos >= 0) t->tag_position = tag_pos, t->tag_xy[0] = t->tag_xy[1] = NAN;
+    if (tag_xy) t->tag_xy[0] = a->plot_tag_position_xy[0], t->tag_xy[1] = a->plot_tag_position_xy[1];
+    if (tag_loc >= 0) t->tag_location = tag_loc;
     if (pos >= 0) t->legend_position = (cy_legend_pos)pos;
     if (given(a->legend_position_inside[0]) && given(a->legend_position_inside[1])) {
         t->legend_inside[0] = a->legend_position_inside[0];

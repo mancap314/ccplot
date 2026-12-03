@@ -1374,6 +1374,47 @@ static void test_facet_labellers(void)
     cyplot_clear_error();
 }
 
+/* labs(.tag): the placements of ggplot2's table_add_tag(); tools/ref/tag.R
+ * draws the same plots with ggplot2. */
+static void test_plot_tags(void)
+{
+    cyplot_clear_error();
+    golden_plot("tag_default",
+                cyplot(mtcars, aes("wt", "mpg"))->geom_point()->labs(.tag = "A", .title = "Fuel economy")
+                    ->render(400, 300));
+    golden_plot("tag_bottomright",
+                cyplot(mtcars, aes("wt", "mpg"))->geom_point()->labs(.tag = "Fig. 1", .caption = "mtcars")
+                    ->theme(.plot_tag_position = "bottomright")->render(400, 300));
+    golden_plot("tag_top_styled",
+                cyplot(mtcars, aes("wt", "mpg", .colour = "factor(cyl)"))->geom_point()->labs(.tag = "b)")
+                    ->theme(.plot_tag_position = "top", .plot_tag = element_text(.face = "bold", .size = rel(2), .colour = "firebrick"))
+                    ->render(400, 300));
+    golden_plot("tag_left",
+                cyplot(mtcars, aes("wt", "mpg"))->geom_point()->labs(.tag = "C")
+                    ->theme(.plot_tag_position = "left")->render(400, 300));
+    golden_plot("tag_plot_location",
+                cyplot(mtcars, aes("wt", "mpg"))->geom_point()->labs(.tag = "D", .title = "Title")
+                    ->theme(.plot_tag_position = "topright", .plot_tag_location = "plot")->render(400, 300));
+    golden_plot("tag_panel_location",
+                cyplot(mtcars, aes("wt", "mpg"))->geom_point()->labs(.tag = "E")->facet_wrap("~ am")
+                    ->theme(.plot_tag_position = "bottomleft", .plot_tag_location = "panel")->render(400, 300));
+    golden_plot("tag_xy",
+                cyplot(mtcars, aes("wt", "mpg"))->geom_point()->labs(.tag = "F")
+                    ->theme(.plot_tag_position_xy = { 0.9, 0.9 })->render(400, 300));
+
+    /* errors name the argument */
+    Image *bad = cyplot(mtcars, aes("wt", "mpg"))->geom_point()->labs(.tag = "A")
+                     ->theme(.plot_tag_position = "middle")->render(100, 100);
+    CHECK(bad == NULL);
+    CHECK(strstr(cyplot_last_error(), "plot_tag_position") != NULL);
+    cyplot_clear_error();
+    bad = cyplot(mtcars, aes("wt", "mpg"))->geom_point()->labs(.tag = "A")
+              ->theme(.plot_tag_location = "margin", .plot_tag_position_xy = { 0.5, 0.5 })->render(100, 100);
+    CHECK(bad == NULL);
+    CHECK(strstr(cyplot_last_error(), "plot_tag_position_xy") != NULL);
+    cyplot_clear_error();
+}
+
 static void test_facet_free_scales(void)
 {
     cyplot_clear_error();
@@ -1786,6 +1827,7 @@ TEST_MAIN(TEST_CASE(test_geom_point),
           TEST_CASE(test_geom_bin_2d_hex),
           TEST_CASE(test_geom_polygon),
           TEST_CASE(test_facet_labellers),
+          TEST_CASE(test_plot_tags),
           TEST_CASE(test_orientation),
           TEST_CASE(test_after_stat_scale),
           TEST_CASE(test_scale_transforms),

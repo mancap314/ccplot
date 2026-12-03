@@ -424,10 +424,23 @@ default) stacks one strip per variable, `0` joins them on one strip with
 
 ## 13. Labels and guides
 
-**Labels.** `labs(.title, .subtitle, .caption, .x, .y, .colour, .fill,
-.size, .shape, .alpha, .linetype, .linewidth)`; `xlab("...")`,
+**Labels.** `labs(.title, .subtitle, .caption, .tag, .x, .y, .colour,
+.fill, .size, .shape, .alpha, .linetype, .linewidth)`; `xlab("...")`,
 `ylab("...")`, `ggtitle("title", "subtitle")`. An empty string removes a
 title.
+
+**Tags.** `labs(.tag = "A")` labels a plot for a figure with several
+panels, as ggplot2 does. The `plot_tag` theme element styles it (by default
+1.2 times the base size, centred). Where it goes:
+- `theme(.plot_tag_position = ...)`: `"topleft"` (the default), `"top"`,
+  `"topright"`, `"left"`, `"right"`, `"bottomleft"`, `"bottom"`,
+  `"bottomright"`;
+- `theme(.plot_tag_location = ...)`: `"margin"` (the default) gives the
+  tag its own row or column inside the plot margin; `"plot"` puts it over
+  the plot, and `"panel"` over the panel area, without moving anything;
+- `theme(.plot_tag_position_xy = { x, y })`: a point in npc (ggplot2's
+  numeric `plot.tag.position`), over the plot unless
+  `.plot_tag_location = "panel"`.
 
 **Axis guides.** `guides(.x = guide_axis(...), .y = ...)` with
 `guide_axis(.angle, .n_dodge, .check_overlap)`.
@@ -480,12 +493,14 @@ matching greys and geom defaults.
   `_y`), `legend_background`, `legend_key`, `legend_text`, `legend_title`,
   `panel_background`, `panel_border`, `panel_grid` (`_major`, `_minor`, and
   `_x` / `_y` of each), `plot_background`, `plot_title`, `plot_subtitle`,
-  `plot_caption`, `strip_background`, `strip_text` (`_x`, `_y`).
+  `plot_caption`, `plot_tag`, `strip_background`, `strip_text` (`_x`, `_y`).
 - **Settings:** `.legend_position` (`"right"`, `"left"`, `"top"`,
   `"bottom"`, `"none"`, `"inside"`), `.legend_position_inside = { x, y }`,
   `.legend_direction`, `.legend_byrow = 1` (legend keys fill rows first),
   `.plot_title_position` and
-  `.plot_caption_position` (`"panel"` or `"plot"`), `.legend_key_size`,
+  `.plot_caption_position` (`"panel"` or `"plot"`), `.plot_tag_position`,
+  `.plot_tag_location` and `.plot_tag_position_xy` (see
+  [Tags](#13-labels-and-guides)), `.legend_key_size`,
   `.legend_spacing`, `.legend_box_spacing`, `.axis_ticks_length` (points),
   `.plot_margin` and `.legend_margin` (`{ t, r, b, l }` in points).
 
@@ -539,5 +554,4 @@ differ:
 - **`coord_radial()`:** an outside r axis is drawn on the left only (never at
   the bottom); `rotate.angle` and secondary axes are not supported.
 - **Weighted violin quantiles** use the unweighted data.
-- **Not implemented yet:** secondary axes, `stage()`, arrows,
-  plot tags.
+- **Not implemented yet:** secondary axes, `stage()`, arrows.

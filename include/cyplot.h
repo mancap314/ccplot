@@ -570,6 +570,7 @@ CYPLOT_API const char *cy_position_(const char *name, CyPositionArgs a);
 typedef struct {
     int _cy;
     const char *title, *subtitle, *caption;
+    const char *tag;        /* a tag in the plot's corner ("A", "a)", ...) */
     const char *x, *y, *colour, *color, *fill, *size, *shape, *alpha, *linetype, *linewidth;
 } CyLabsArgs;
 typedef struct { int _cy; const char *label; } CyLabelArg;
@@ -977,7 +978,7 @@ typedef struct {
     CyElement panel_background, panel_border;
     CyElement panel_grid, panel_grid_major, panel_grid_minor;
     CyElement panel_grid_major_x, panel_grid_major_y, panel_grid_minor_x, panel_grid_minor_y;
-    CyElement plot_background, plot_title, plot_subtitle, plot_caption;
+    CyElement plot_background, plot_title, plot_subtitle, plot_caption, plot_tag;
     CyElement strip_background, strip_text, strip_text_x, strip_text_y;
     /* settings */
     const char *legend_position;      /* "right", "left", "top", "bottom", "none", "inside" */
@@ -987,11 +988,20 @@ typedef struct {
     const char *plot_title_position;  /* title and subtitle across "panel" (the
                                        * panels) or "plot" (the whole plot) */
     const char *plot_caption_position; /* the caption: "panel" or "plot" */
+    /* labs(.tag): where the tag goes. position: "topleft" (default), "top",
+     * "topright", "left", "right", "bottomleft", "bottom", "bottomright";
+     * or plot_tag_position_xy, a point in npc (location "plot" by default).
+     * location: "margin" (its own row or column; the default for a named
+     * position), "plot" (over the plot inside its margins) or "panel"
+     * (over the panel area) */
+    const char *plot_tag_position, *plot_tag_location;
+    double plot_tag_position_xy[2];
     double legend_key_size, legend_spacing, legend_box_spacing, axis_ticks_length; /* pt */
     double plot_margin[4], legend_margin[4];                                     /* pt */
 } CyThemeArgs;
 #define CY_THEME_ARGS(...)                                                     \
     ((CyThemeArgs){ .legend_position_inside = { CY_NA, CY_NA }, .legend_byrow = -1, \
+                    .plot_tag_position_xy = { CY_NA, CY_NA },                  \
                     .legend_key_size = CY_NA, .legend_spacing = CY_NA,         \
                     .legend_box_spacing = CY_NA, .axis_ticks_length = CY_NA,   \
                     .plot_margin = { CY_NA, CY_NA, CY_NA, CY_NA },             \

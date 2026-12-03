@@ -44,7 +44,7 @@ typedef struct cy_plot_impl {
     cy_layer *layers;
     int nlayers, cap;
     /* labels: NULL = default (from the mapping) */
-    char *title, *subtitle, *caption;
+    char *title, *subtitle, *caption, *tag;
     char *aes_label[CY_A_COUNT];
     /* coord_cartesian */
     double xlim[2], ylim[2]; /* CY_NA = data range */

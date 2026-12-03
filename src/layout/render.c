@@ -14,7 +14,7 @@
 
 /* Everything resolved from the theme for one render. */
 typedef struct {
-    cy_text_el title, subtitle, caption, axis_title_x, axis_title_y, axis_text_x, axis_text_y;
+    cy_text_el title, subtitle, caption, tag, axis_title_x, axis_title_y, axis_text_x, axis_text_y;
     cy_line_el ticks_x, ticks_y, axis_line_x, axis_line_y;
     cy_line_el grid_major_x, grid_major_y, grid_minor_x, grid_minor_y;
     cy_rect_el plot_bg, panel_bg, panel_border, strip_bg;
@@ -27,6 +27,7 @@ static void resolve(const cy_theme *t, resolved_theme *r)
     r->title = cy_theme_text(t, CY_EL_PLOT_TITLE);
     r->subtitle = cy_theme_text(t, CY_EL_PLOT_SUBTITLE);
     r->caption = cy_theme_text(t, CY_EL_PLOT_CAPTION);
+    r->tag = cy_theme_text(t, CY_EL_PLOT_TAG);
     r->axis_title_x = cy_theme_text(t, CY_EL_AXIS_TITLE_X);
     r->axis_title_y = cy_theme_text(t, CY_EL_AXIS_TITLE_Y);
     r->axis_text_x = cy_theme_text(t, CY_EL_AXIS_TEXT_X);
@@ -520,6 +521,7 @@ int cy_plot_record_pool(const cy_plot_impl *p, double dpi, cy_fontset *fs, cy_dl
     const char *title = p->title && *p->title ? p->title : NULL;
     const char *subtitle = p->subtitle && *p->subtitle ? p->subtitle : NULL;
     const char *caption = p->caption && *p->caption ? p->caption : NULL;
+    const char *tag = p->tag && *p->tag ? p->tag : NULL;
     /* a scale's name wins over labs(), which wins over the mapping */
     const char *xt = p->scale_name[0] ? p->scale_name[0] : p->aes_label[CY_A_X] ? p->aes_label[CY_A_X] : b.title[CY_A_X];
     const char *yt = p->scale_name[1] ? p->scale_name[1] : p->aes_label[CY_A_Y] ? p->aes_label[CY_A_Y] : b.title[CY_A_Y];
@@ -617,7 +619,23 @@ int cy_plot_record_pool(const cy_plot_impl *p, double dpi, cy_fontset *fs, cy_dl
     /* --- layout table ------------------------------------------------------ */
     cy_gtable g;
     cy_gt_init(&g);
+    /* labs(.tag) (ggplot2's table_add_tag()): a row and a column on every
+     * side, inside the plot margin, that only the "margin" location sizes */
+    cy_size tag_sz = tag ? cy_text_cell(fs, &r.tag, tag, pt) : (cy_size){ 0, 0 };
+    int tag_xy = !isnan(th->tag_xy[0]);
+    int tag_loc = th->tag_location >= 0 ? th->tag_location : tag_xy ? CY_TAG_LOC_PLOT : CY_TAG_LOC_MARGIN;
+    if (tag && tag_xy && tag_loc == CY_TAG_LOC_MARGIN) {
+        snprintf(err, errsz, "theme(): plot_tag_position_xy cannot be used with plot_tag_location = \"margin\"");
+        goto done;
+    }
+    int tp = th->tag_position;
+    int t_top = !tag_xy && (tp == CY_TAG_TOPLEFT || tp == CY_TAG_TOP || tp == CY_TAG_TOPRIGHT);
+    int t_left = !tag_xy && (tp == CY_TAG_TOPLEFT || tp == CY_TAG_LEFT || tp == CY_TAG_BOTTOMLEFT);
+    int t_right = !tag_xy && (tp == CY_TAG_TOPRIGHT || tp == CY_TAG_RIGHT || tp == CY_TAG_BOTTOMRIGHT);
+    int t_bottom = !tag_xy && (tp == CY_TAG_BOTTOMLEFT || tp == CY_TAG_BOTTOM || tp == CY_TAG_BOTTOMRIGHT);
+    int t_margin = tag && tag_loc == CY_TAG_LOC_MARGIN;
     cy_gt_add_col(&g, th->plot_margin[3] * pt);
+    int c_tagl = cy_gt_add_col(&g, t_margin && t_left ? tag_sz.w : 0);
     int c_legl = cy_gt_add_col(&g, have_leg && lpos == CY_LEGEND_LEFT ? block.w + lbox : 0);
     int c_ytitle = cy_gt_add_col(&g, cy_text_cell(fs, &r.axis_title_y, yt, pt).w);
     int c_yaxis[CY_FACET_MAX_PANELS], c_panel[CY_FACET_MAX_PANELS];
@@ -628,8 +646,10 @@ int cy_plot_record_pool(const cy_plot_impl *p, double dpi, cy_fontset *fs, cy_dl
     }
     int c_rstrip = cy_gt_add_col(&g, right_strip);
     int c_legr = cy_gt_add_col(&g, have_leg && lpos == CY_LEGEND_RIGHT ? block.w + lbox : 0);
+    int c_tagr = cy_gt_add_col(&g, t_margin && t_right ? tag_sz.w : 0);
     cy_gt_add_col(&g, th->plot_margin[1] * pt);
     cy_gt_add_row(&g, th->plot_margin[0] * pt);
+    int r_tagt = cy_gt_add_row(&g, t_margin && t_top ? tag_sz.h : 0);
     int r_title = cy_gt_add_row(&g, cy_text_cell(fs, &r.title, title, pt).h);
     int r_sub = cy_gt_add_row(&g, cy_text_cell(fs, &r.subtitle, subtitle, pt).h);
     int r_legt = cy_gt_add_row(&g, have_leg && lpos == CY_LEGEND_TOP ? block.h + lbox : 0);
@@ -644,6 +664,7 @@ int cy_plot_record_pool(const cy_plot_impl *p, double dpi, cy_fontset *fs, cy_dl
     int r_xtitle = cy_gt_add_row(&g, cy_text_cell(fs, &r.axis_title_x, xt, pt).h);
     int r_legb = cy_gt_add_row(&g, have_leg && lpos == CY_LEGEND_BOTTOM ? block.h + lbox : 0);
     int r_cap = cy_gt_add_row(&g, cy_text_cell(fs, &r.caption, caption, pt).h);
+    int r_tagb = cy_gt_add_row(&g, t_margin && t_bottom ? tag_sz.h : 0);
     cy_gt_add_row(&g, th->plot_margin[2] * pt);
     cy_box full = { 0, 0, width, height };
     if (p->ratio > 0) {
@@ -849,6 +870,35 @@ int cy_plot_record_pool(const cy_plot_impl *p, double dpi, cy_fontset *fs, cy_dl
     cy_text_in_cell(cv, fs, &r.title, title, pt, cy_gt_cell(&g, r_title, tl, r_title, tr));
     cy_text_in_cell(cv, fs, &r.subtitle, subtitle, pt, cy_gt_cell(&g, r_sub, tl, r_sub, tr));
     cy_text_in_cell(cv, fs, &r.caption, caption, pt, cy_gt_cell(&g, r_cap, cl, r_cap, cr));
+    if (tag) {
+        cy_box cell;
+        if (t_margin) {
+            /* the tag's own row and/or column, across the rest */
+            int t0 = r_tagt, b0 = r_tagb, l0 = c_tagl, r0 = c_tagr;
+            if (t_top) b0 = t0;
+            if (t_bottom) t0 = b0;
+            if (t_left) r0 = l0;
+            if (t_right) l0 = r0;
+            cell = cy_gt_cell(&g, t0, l0, b0, r0);
+        } else {
+            /* over the plot (inside its margins) or the panels: a box of
+             * the tag's size in a corner or along a side, or justified at a
+             * point */
+            cy_box a = tag_loc == CY_TAG_LOC_PANEL ? pa : cy_gt_cell(&g, r_tagt, c_tagl, r_tagb, c_tagr);
+            cell = a;
+            if (tag_xy) {
+                double x = a.x0 + th->tag_xy[0] * (a.x1 - a.x0), y = a.y1 - th->tag_xy[1] * (a.y1 - a.y0);
+                cell.x0 = x - r.tag.hjust * tag_sz.w, cell.x1 = cell.x0 + tag_sz.w;
+                cell.y0 = y - (1 - r.tag.vjust) * tag_sz.h, cell.y1 = cell.y0 + tag_sz.h;
+            } else {
+                if (t_left) cell.x1 = a.x0 + tag_sz.w;
+                if (t_right) cell.x0 = a.x1 - tag_sz.w;
+                if (t_top) cell.y1 = a.y0 + tag_sz.h;
+                if (t_bottom) cell.y0 = a.y1 - tag_sz.h;
+            }
+        }
+        cy_text_in_cell(cv, fs, &r.tag, tag, pt, cell);
+    }
 
     /* --- legends ------------------------------------------------------------ */
     if (nleg > 0) {

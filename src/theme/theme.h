@@ -22,7 +22,7 @@ typedef enum {
     CY_EL_PANEL_GRID, CY_EL_PANEL_GRID_MAJOR, CY_EL_PANEL_GRID_MINOR,
     CY_EL_PANEL_GRID_MAJOR_X, CY_EL_PANEL_GRID_MAJOR_Y,
     CY_EL_PANEL_GRID_MINOR_X, CY_EL_PANEL_GRID_MINOR_Y,
-    CY_EL_PLOT_BACKGROUND, CY_EL_PLOT_TITLE, CY_EL_PLOT_SUBTITLE, CY_EL_PLOT_CAPTION,
+    CY_EL_PLOT_BACKGROUND, CY_EL_PLOT_TITLE, CY_EL_PLOT_SUBTITLE, CY_EL_PLOT_CAPTION, CY_EL_PLOT_TAG,
     CY_EL_STRIP_BACKGROUND, CY_EL_STRIP_TEXT, CY_EL_STRIP_TEXT_X, CY_EL_STRIP_TEXT_Y,
     CY_EL_COUNT
 } cy_el_id;
@@ -83,6 +83,11 @@ typedef enum {
     CY_LEGEND_INSIDE
 } cy_legend_pos;
 
+/* plot.tag.position and plot.tag.location */
+enum { CY_TAG_TOPLEFT, CY_TAG_TOP, CY_TAG_TOPRIGHT, CY_TAG_LEFT, CY_TAG_RIGHT,
+       CY_TAG_BOTTOMLEFT, CY_TAG_BOTTOM, CY_TAG_BOTTOMRIGHT };
+enum { CY_TAG_LOC_MARGIN, CY_TAG_LOC_PLOT, CY_TAG_LOC_PANEL };
+
 typedef struct {
     cy_element el[CY_EL_COUNT];
     double base_size;
@@ -100,6 +105,9 @@ typedef struct {
     double plot_margin[4];
     int title_position_plot;      /* plot.title.position = "plot" */
     int caption_position_plot;    /* plot.caption.position = "plot" */
+    int tag_position;             /* plot.tag.position: CY_TAG_* */
+    double tag_xy[2];             /* ... or a point in npc (NaN: none) */
+    int tag_location;             /* plot.tag.location: CY_TAG_LOC_*, or -1 (default) */
     double panel_spacing;
     /* ggplot2 4.0: the colours the theme and the geom defaults derive from */
     cy_rgba ink, paper, accent;

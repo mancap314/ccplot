@@ -33,6 +33,9 @@ describes. Releases are made with the [release checklist](docs/releasing.md).
   `label_wrap_gen()`, `as_labeller()` lookups and `labeller()` per
   variable or margin, with `.multi_line`. Strips grow to fit labels of
   several lines.
+- **Plot tags:** `labs(.tag)`, styled by the `plot_tag` theme element and
+  placed with `theme(.plot_tag_position, .plot_tag_location,
+  .plot_tag_position_xy)`, as ggplot2's `table_add_tag()` does.
 - **Installing:**
   - `cmake --install` installs the header, the library and the licences;
   - a CMake package: `find_package(cyplot)` gives `cyplot::cyplot`;

@@ -104,6 +104,7 @@ static void plot_destroy(CyObj *o)
         free(d->title);
         free(d->subtitle);
         free(d->caption);
+        free(d->tag);
         for (int i = 0; i < CY_A_COUNT; i++) free(d->aes_label[i]);
         free(d->scale_name[0]);
         free(d->scale_name[1]);
@@ -560,6 +561,7 @@ static CyPlot *impl_labs_(CyLabsArgs a)
     set_label(&d->title, a.title);
     set_label(&d->subtitle, a.subtitle);
     set_label(&d->caption, a.caption);
+    set_label(&d->tag, a.tag);
     set_label(&d->aes_label[CY_A_X], a.x);
     set_label(&d->aes_label[CY_A_Y], a.y);
     set_label(&d->aes_label[CY_A_COLOUR], a.colour ? a.colour : a.color);

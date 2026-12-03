@@ -39,6 +39,9 @@ describes. Releases are made with the [release checklist](docs/releasing.md).
 - **Arrows:** `arrow(.angle, .length, .ends, .type, .units)` and
   `.arrow_fill` for `geom_segment()`, `geom_path()`, `geom_line()`,
   `geom_step()` and `annotate("segment")`, in the legend keys too.
+- **Secondary axes:** `.sec_axis = sec_axis("~ . * 1.8 + 32")` and
+  `dup_axis()` on continuous position scales, with ggplot2's breaks (checked
+  against R), titles, and facet placement.
 - **Installing:**
   - `cmake --install` installs the header, the library and the licences;
   - a CMake package: `find_package(cyplot)` gives `cyplot::cyplot`;

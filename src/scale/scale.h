@@ -18,6 +18,25 @@ int cy_trans_parse(const char *name);
 double cy_trans_apply(cy_trans t, double v);
 double cy_trans_inverse(cy_trans t, double v);
 
+/* A secondary axis (sec_axis(), dup_axis()), with owned copies. Counts:
+ * 0 = default, -1 = none. */
+struct cy_expr;
+typedef struct {
+    int kind;               /* 0 none, 1 sec_axis(), 2 dup_axis() */
+    struct cy_expr *expr;   /* the transformation of `.`; NULL: identity */
+    char *name;             /* title; NULL: none (dup_axis: the primary's) */
+    int nbreaks;            /* secondary units */
+    double *breaks;
+    int nlabels;
+    char **labels;
+    CyLabelFn label_fn;     /* its strings are owned copies */
+} cy_sec_axis;
+
+/* Copies a public secondary axis. 0, or -1 with `err` set (a transform
+ * that does not parse, breaks and labels of different lengths). */
+int cy_sec_axis_set(cy_sec_axis *out, const CySecAxis *in, char *err, size_t errsz);
+void cy_sec_axis_free(cy_sec_axis *a);
+
 /*
  * User settings of a position scale (scale_x_continuous(), scale_x_discrete()
  * & co). Counts: 0 = default, -1 = none (ggplot2's NULL).
@@ -59,6 +78,8 @@ typedef struct {
     CyLabelFn label_fn;
     /* date scales: "5 years"-style widths and a strftime label format */
     char *date_breaks, *date_minor_breaks, *date_labels;
+    /* continuous position scales: the secondary axis */
+    cy_sec_axis sec;
 } cy_scale_opts;
 
 typedef enum {
@@ -163,6 +184,17 @@ typedef struct {
  * formatted like R's format(); discrete: one per level at 1..n), and minor
  * breaks (continuous only) within `range`. */
 int cy_scale_breaks(const cy_scale *s, const double range[2], cy_breaks *b);
+
+/*
+ * The breaks of the secondary axis of continuous position scale `s` (which
+ * has a secondary axis in its opts) over its view range `range`, as
+ * ggplot2's AxisSecondary$break_info(): the range (1000 points) is mapped
+ * through the transformation, the breaks are computed there with the
+ * primary's transform, then mapped back by linear interpolation and
+ * rounded to 0.001 of the range. Positions are in the primary's transformed
+ * units, labels in secondary values. 0, or -1 with `err` set.
+ */
+int cy_sec_axis_breaks(const cy_scale *s, const double range[2], cy_breaks *out, char *err, size_t errsz);
 
 /*
  * Maps a non-position aesthetic of a layer to visual values, filling the

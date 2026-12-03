@@ -25,6 +25,7 @@ typedef struct {
     cy_scale xs[CY_FACET_MAX_PANELS], ys[CY_FACET_MAX_PANELS];
     double xr[CY_FACET_MAX_PANELS][2], yr[CY_FACET_MAX_PANELS][2]; /* view ranges per slot */
     cy_breaks *xb, *yb;           /* breaks per slot */
+    cy_breaks *xb2, *yb2;         /* secondary axes' breaks per slot (NULL: none) */
     cy_scale np[CY_NP_COUNT];     /* non-position scales (kind NONE if unused) */
     const char *title[CY_A_COUNT];/* default titles (borrowed strings) */
     int *flipped;                 /* per layer: data in the geom's frame (horizontal) */

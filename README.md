@@ -191,7 +191,7 @@ the layout of Cairo `ARGB32` and Windows DIBs. The formats `CY_FMT_ARGB` and
 | Geoms | `geom_point`, `geom_line`, `geom_path`, `geom_step`, `geom_col`, `geom_bar`, `geom_histogram`, `geom_freqpoly`, `geom_area`, `geom_ribbon`, `geom_density`, `geom_violin`, `geom_boxplot`, `geom_smooth`, `geom_text`, `geom_label`, `geom_hline`, `geom_vline`, `geom_abline`, `geom_segment`, `geom_rect`, `geom_tile`, `geom_raster`, `geom_errorbar`, `geom_linerange`, `geom_pointrange`, `geom_crossbar`, `geom_jitter`, `geom_rug`, `geom_contour`, `geom_density_2d`, `geom_bin_2d`, `geom_hex`, `geom_polygon`; `annotate()`; arrows (`arrow()`) on segments, paths, lines and steps |
 | Stats | identity, count, bin, align, density, ydensity (violins), boxplot, smooth (`lm`, `loess`, polynomial formulas, confidence bands), contour, density_2d, bin_2d, binhex; `after_stat()` |
 | Positions | `position_identity`, `position_stack`, `position_fill`, `position_dodge`, `position_jitter`, `position_nudge` |
-| Scales | continuous, discrete, log10, sqrt, reverse, date and date-time positions; hue, gradient, gradient2, gradientn, viridis (discrete, continuous, binned), brewer, distiller, fermenter, manual and identity scales for colour, fill, size, shape, linetype, alpha and linewidth; limits, breaks, labels, expansion |
+| Scales | continuous, discrete, log10, sqrt, reverse, date and date-time positions; secondary axes (`sec_axis`, `dup_axis`); hue, gradient, gradient2, gradientn, viridis (discrete, continuous, binned), brewer, distiller, fermenter, manual and identity scales for colour, fill, size, shape, linetype, alpha and linewidth; limits, breaks, labels, expansion |
 | Guides | legends (merged when possible), colour bars and colour steps, legend positions including inside the panel; `guide_axis(.angle, .n_dodge, .check_overlap)`, `guide_none()` |
 | Facets | `facet_wrap`, `facet_grid`, with `scales = "free" / "free_x" / "free_y"`; labellers (`label_value`, `label_both`, `label_context`, `label_wrap_gen`, `as_labeller`, `labeller`) |
 | Coordinates | `coord_cartesian`, `coord_flip`, `coord_fixed`, `coord_trans`, `coord_polar`, `coord_radial` |
@@ -203,9 +203,9 @@ Statistics are checked against R: smooths, densities, bins, contours, breaks
 and labels match R's numbers within tight tolerances.
 
 Not implemented yet (see the [reference](docs/reference.md#16-differences-from-ggplot2)):
-secondary axes and `stage()`. Fonts are Liberation Sans only, and date-times are UTC. 3D plots,
-which ggplot2 does not have, are planned for a future version
-([TASKS.md](TASKS.md), Phase 13).
+`stage()`, and secondary axes on discrete and date scales. Fonts are
+Liberation Sans only, and date-times are UTC. 3D plots, which ggplot2 does
+not have, are planned for a future version ([TASKS.md](TASKS.md), Phase 13).
 
 The design is described in [PLAN.md](PLAN.md).
 

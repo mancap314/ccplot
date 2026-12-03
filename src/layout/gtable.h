@@ -11,7 +11,7 @@
 
 typedef struct { double x0, y0, x1, y1; } cy_box;
 
-#define CY_GT_MAX 48
+#define CY_GT_MAX 96
 
 typedef struct {
     double size[CY_GT_MAX];   /* fixed size in px, or weight when null */

@@ -1482,6 +1482,83 @@ static void test_arrows(void)
     df_free(seg);
 }
 
+/* The secondary breaks of a plot: labels joined by " ", and their
+ * positions in npc of the view range, against ggplot2 4.0.4's
+ * panel_params (y.sec / x.sec break_positions()). */
+static void check_sec(Plot *p, int axis, const char *labels, const double *npc, int n)
+{
+    cy_built b;
+    char err[200], got[400] = "";
+    if (cy_build(p->impl_, &b, err, sizeof err)) {
+        CYT_FAIL_("build: %s", err);
+        cyplot_free(p);
+        return;
+    }
+    const cy_breaks *br = axis ? (b.yb2 ? &b.yb2[0] : NULL) : (b.xb2 ? &b.xb2[0] : NULL);
+    const double *rg = axis ? b.yr[0] : b.xr[0];
+    REQUIRE(br != NULL);
+    for (int i = 0; i < br->n; i++) {
+        if (i) strcat(got, " ");
+        strcat(got, br->label[i]);
+    }
+    CHECK_STR_EQ(got, labels);
+    CHECK_EQ_INT(br->n, n);
+    for (int i = 0; i < br->n && i < n; i++) CHECK_NEAR((br->pos[i] - rg[0]) / (rg[1] - rg[0]), npc[i], 1e-9);
+    cy_built_free(&b);
+    cyplot_free(p);
+}
+
+/* sec_axis() / dup_axis(): breaks against ggplot2, then goldens drawn by
+ * tools/ref/sec_axis.R with ggplot2 too. */
+static void test_sec_axis(void)
+{
+    cyplot_clear_error();
+    check_sec(cyplot(mtcars, aes("wt", "mpg"))->geom_point()
+                  ->scale_y_continuous(.sec_axis = sec_axis("~ . * 1.8 + 32"))->$$,
+              1, "50 60 70 80 90", (double[]){ 0.030, 0.245, 0.460, 0.675, 0.890 }, 5);
+    check_sec(cyplot(mtcars, aes("wt", "mpg"))->geom_point()
+                  ->scale_y_continuous(.sec_axis = sec_axis("~ 235.21 / .", .name = "L/100km"))->$$,
+              1, "10 15 20 25", (double[]){ 0.553, 0.250, 0.098, 0.007 }, 4);
+    check_sec(cyplot(mtcars, aes("wt", "mpg"))->geom_point()
+                  ->scale_x_continuous(.sec_axis = sec_axis("~ . * 453.6", .name = "grams", .breaks = cy_c(1000, 2000)))->$$,
+              0, "1000 2000", (double[]){ 0.206, 0.719 }, 2);
+    check_sec(cyplot(mtcars, aes("wt", "mpg"))->geom_point()->scale_y_log10(.sec_axis = sec_axis("~ . * 2"))->$$,
+              1, "20 30 50", (double[]){ 0.015, 0.327, 0.720 }, 3);
+    check_sec(cyplot(mtcars, aes("wt", "mpg"))->geom_point()->scale_y_continuous(.sec_axis = dup_axis())->$$,
+              1, "10 15 20 25 30 35", (double[]){ 0.030, 0.223, 0.417, 0.610, 0.804, 0.997 }, 6);
+
+    golden_plot("sec_axis_temperature",
+                cyplot(mtcars, aes("wt", "mpg"))->geom_point()
+                    ->scale_y_continuous(.sec_axis = sec_axis("~ . * 1.8 + 32", .name = "F"))->render(400, 300));
+    golden_plot("sec_axis_dup",
+                cyplot(mtcars, aes("wt", "mpg"))->geom_point()->labs(.y = "Miles per gallon")
+                    ->scale_x_continuous(.sec_axis = dup_axis(.name = "weight again"))
+                    ->scale_y_continuous(.sec_axis = dup_axis())->render(400, 300));
+    golden_plot("sec_axis_inverse",
+                cyplot(mtcars, aes("wt", "mpg"))->geom_point()
+                    ->scale_x_continuous(.sec_axis = sec_axis("~ . * 453.6", .name = "grams", .breaks = cy_c(1000, 2000)))
+                    ->scale_y_continuous(.sec_axis = sec_axis("~ 235.21 / .", .name = "L/100km"))->render(400, 300));
+    golden_plot("sec_axis_facet_wrap",
+                cyplot(mtcars, aes("wt", "mpg"))->geom_point()->facet_wrap("~ cyl")
+                    ->scale_y_continuous(.sec_axis = dup_axis())->render(480, 300));
+    golden_plot("sec_axis_facet_grid",
+                cyplot(mtcars, aes("wt", "mpg"))->geom_point()->facet_grid("am ~ cyl")
+                    ->scale_x_continuous(.sec_axis = sec_axis("~ . * 453.6", .name = "grams"))
+                    ->scale_y_continuous(.sec_axis = dup_axis())->render(480, 360));
+
+    /* errors name the call and the argument */
+    Image *bad = cyplot(mtcars, aes("wt", "mpg"))->geom_point()
+                     ->scale_y_continuous(.sec_axis = sec_axis("~ . *"))->render(100, 100);
+    CHECK(bad == NULL);
+    CHECK(strstr(cyplot_last_error(), "scale_y_continuous(.sec_axis)") != NULL);
+    cyplot_clear_error();
+    bad = cyplot(mtcars, aes("wt", "mpg"))->geom_point()
+              ->scale_y_continuous(.sec_axis = sec_axis("~ (. - 20)^2"))->render(100, 100);
+    CHECK(bad == NULL);
+    CHECK(strstr(cyplot_last_error(), "monotonic") != NULL);
+    cyplot_clear_error();
+}
+
 static void test_facet_free_scales(void)
 {
     cyplot_clear_error();
@@ -1896,6 +1973,7 @@ TEST_MAIN(TEST_CASE(test_geom_point),
           TEST_CASE(test_facet_labellers),
           TEST_CASE(test_plot_tags),
           TEST_CASE(test_arrows),
+          TEST_CASE(test_sec_axis),
           TEST_CASE(test_orientation),
           TEST_CASE(test_after_stat_scale),
           TEST_CASE(test_scale_transforms),

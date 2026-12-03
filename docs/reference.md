@@ -359,6 +359,34 @@ plus the shortcuts `scale_x_log10()`, `scale_y_log10()`, `scale_x_sqrt()`,
 | `.breaks = cy_c(...)`, `.labels = cy_s(...)` | Breaks in data units and their labels. |
 | `.label_fn` | A label formatter: `label_number()`, `label_comma()`, `label_percent()`, `label_dollar()`, `label_scientific()`, with `.accuracy`, `.scale`, `.prefix`, `.suffix`, `.big_mark`, `.decimal_mark` (`.digits` for scientific). |
 | `.expand` | `expansion(.mult = { lo, hi }, .add = { lo, hi })`; `expansion()` for none. |
+| `.sec_axis` | A secondary axis: `sec_axis()` or `dup_axis()` (below). |
+
+**Secondary axes.** `.sec_axis = sec_axis(transform, .name, .breaks,
+.labels, .label_fn)` adds an axis on the top (x) or the right (y) that shows
+the primary values through `transform`, R's one-sided formula of `.` as a
+string. `dup_axis()` copies the primary axis: its title, breaks and labels,
+unless given.
+
+```c
+->scale_y_continuous(.sec_axis = sec_axis("~ . * 1.8 + 32", .name = "Fahrenheit"))
+->scale_y_continuous(.sec_axis = sec_axis("~ 235.21 / .", .name = "L/100km"))
+->scale_x_continuous(.sec_axis = dup_axis())
+```
+
+- The transformation is any [expression](#6-expressions-in-aes) of `.`
+  (`.x` works too), and must be monotonic over the axis.
+- As in ggplot2, the breaks are computed on the secondary range with the
+  primary's transform (log breaks under `scale_y_log10()`), then placed by
+  interpolation. `.breaks` are in secondary units. `sec_axis()` has no
+  title unless `.name` is given.
+- With facets, the top axis goes on the top panels and the right axis on
+  the right ones (on every panel with free scales); `facet_grid`'s strips
+  sit between the panels and these axes.
+- The top and right axes use `axis_text_x`, `axis_text_y`, `axis_title_x`
+  and `axis_title_y` mirrored, as ggplot2's themes define
+  `axis.text.x.top` and the others; they cannot be styled on their own.
+- Not supported: discrete and date scales, `coord_trans()` and the polar
+  coordinates (the secondary axis is then not drawn).
 
 **Discrete positions.** `scale_x_discrete()`, `scale_y_discrete()`:
 `.limits` (levels shown, in order), `.breaks`, `.labels`, `.name`.
@@ -579,4 +607,5 @@ differ:
 - **`coord_radial()`:** an outside r axis is drawn on the left only (never at
   the bottom); `rotate.angle` and secondary axes are not supported.
 - **Weighted violin quantiles** use the unweighted data.
-- **Not implemented yet:** secondary axes, `stage()`.
+- **Not implemented yet:** `stage()`; secondary axes on discrete and date
+  scales.

@@ -652,6 +652,31 @@ typedef struct {
 } CyExpansion;
 #define cy_expansion(...) ((CyExpansion){ .set_ = 1, __VA_ARGS__ })
 
+/*
+ * Secondary axes (ggplot2's sec_axis() and dup_axis()), for the .sec_axis
+ * of continuous position scales: a second axis on the top (x) or the right
+ * (y), showing the primary values through a transformation.
+ *   ->scale_y_continuous(.sec_axis = sec_axis("~ . * 1.8 + 32", .name = "F"))
+ *   ->scale_x_continuous(.sec_axis = dup_axis())
+ * .transform is R's one-sided formula of `.`, written as a string (any
+ * aes() expression of `.`, such as "~ 235.21 / ." or "~ log(.)"); it must
+ * be monotonic over the axis. NULL: the identity. sec_axis() has no title
+ * unless .name is set; dup_axis() copies the primary's title, breaks and
+ * labels unless they are given. .breaks are in secondary units.
+ */
+typedef struct {
+    int _cy;
+    const char *transform;  /* "~ . * 2"; NULL: identity */
+    const char *name;       /* axis title */
+    CyDoubles breaks;       /* CY_NO_BREAKS for none */
+    CyStrings labels;       /* CY_NO_LABELS for none */
+    CyLabelFn label_fn;     /* label formatter */
+    int derive_;            /* dup_axis(): unset fields from the primary */
+    int set_;               /* set by sec_axis() / dup_axis() */
+} CySecAxis;
+#define cy_sec_axis(...) ((CySecAxis){ .set_ = 1, ._cy = 0, __VA_ARGS__ })
+#define cy_dup_axis(...) ((CySecAxis){ .set_ = 1, .derive_ = 1, ._cy = 0, __VA_ARGS__ })
+
 typedef struct {
     int _cy;
     const char *name;
@@ -661,6 +686,7 @@ typedef struct {
     CyStrings labels;       /* one per break; CY_NO_LABELS for none */
     CyExpansion expand;     /* default: expansion(mult = 0.05) */
     CyLabelFn label_fn;     /* label formatter (default: plain numbers) */
+    CySecAxis sec_axis;     /* a secondary axis (sec_axis(), dup_axis()) */
 } CyScaleContinuousArgs;
 
 #define CY_SCALE_CONTINUOUS_ARGS(...)                                          \
@@ -1313,6 +1339,8 @@ CYPLOT_API void cyplot_free(CyPlot *p);
 /* Short names (define CYPLOT_NO_SHORT_NAMES to disable)                     */
 /* ------------------------------------------------------------------------ */
 #ifndef CYPLOT_NO_SHORT_NAMES
+#define sec_axis(...) cy_sec_axis(__VA_ARGS__)
+#define dup_axis(...) cy_dup_axis(__VA_ARGS__)
 #define arrow(...) cy_arrow(__VA_ARGS__)
 #define label_value(...) cy_label_value(__VA_ARGS__)
 #define label_both(...) cy_label_both(__VA_ARGS__)

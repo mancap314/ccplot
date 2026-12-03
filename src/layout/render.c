@@ -15,6 +15,9 @@
 /* Everything resolved from the theme for one render. */
 typedef struct {
     cy_text_el title, subtitle, caption, tag, axis_title_x, axis_title_y, axis_text_x, axis_text_y;
+    /* secondary axes: axis.text.x.top, axis.text.y.right, axis.title.x.top,
+     * axis.title.y.right, derived from the bottom and left elements */
+    cy_text_el axis_text_x_top, axis_text_y_right, axis_title_x_top, axis_title_y_right;
     cy_line_el ticks_x, ticks_y, axis_line_x, axis_line_y;
     cy_line_el grid_major_x, grid_major_y, grid_minor_x, grid_minor_y;
     cy_rect_el plot_bg, panel_bg, panel_border, strip_bg;
@@ -47,6 +50,21 @@ static void resolve(const cy_theme *t, resolved_theme *r)
     r->strip_text_x = cy_theme_text(t, CY_EL_STRIP_TEXT_X);
     r->strip_text_y = cy_theme_text(t, CY_EL_STRIP_TEXT_Y);
     r->tick_len = t->axis_ticks_length;
+    /* the top and right elements of ggplot2's themes mirror the bottom and
+     * left ones: the justification towards the panel flipped, the margins
+     * swapped, the right title turned the other way */
+    r->axis_text_x_top = r->axis_text_x;
+    r->axis_text_x_top.vjust = 1 - r->axis_text_x.vjust;
+    r->axis_text_x_top.margin[0] = r->axis_text_x.margin[2], r->axis_text_x_top.margin[2] = r->axis_text_x.margin[0];
+    r->axis_title_x_top = r->axis_title_x;
+    r->axis_title_x_top.vjust = 1 - r->axis_title_x.vjust;
+    r->axis_title_x_top.margin[0] = r->axis_title_x.margin[2], r->axis_title_x_top.margin[2] = r->axis_title_x.margin[0];
+    r->axis_text_y_right = r->axis_text_y;
+    r->axis_text_y_right.hjust = 1 - r->axis_text_y.hjust;
+    r->axis_text_y_right.margin[1] = r->axis_text_y.margin[3], r->axis_text_y_right.margin[3] = r->axis_text_y.margin[1];
+    r->axis_title_y_right = r->axis_title_y;
+    r->axis_title_y_right.angle = -r->axis_title_y.angle;
+    r->axis_title_y_right.margin[1] = r->axis_title_y.margin[3], r->axis_title_y_right.margin[3] = r->axis_title_y.margin[1];
 }
 
 /* ggplot2's label_angle_heuristic(): justification so that rotated labels
@@ -103,6 +121,33 @@ static void check_overlap(const double *lo, const double *hi, int n, int nd, int
     }
 }
 
+/* Height of the bottom (top) axis: ticks + n_dodge rows of the tallest
+ * label. */
+static double x_axis_height_el(cy_fontset *fs, const resolved_theme *r, const cy_text_el *te, const cy_breaks *b,
+                               double pt, int nd)
+{
+    double lab = 0;
+    for (int i = 0; i < b->n; i++) {
+        cy_size s = cy_text_cell(fs, te, b->label[i], pt);
+        if (s.h > lab) lab = s.h;
+    }
+    double tick = r->ticks_x.blank ? 0 : r->tick_len * pt;
+    return tick + nd * lab;
+}
+
+/* Width of the right axis: ticks + n_dodge columns of the widest label. */
+static double y_axis_width_el(cy_fontset *fs, const resolved_theme *r, const cy_text_el *te, const cy_breaks *b,
+                              double pt, int nd)
+{
+    double lab = 0;
+    for (int i = 0; i < b->n; i++) {
+        cy_size s = cy_text_cell(fs, te, b->label[i], pt);
+        if (s.w > lab) lab = s.w;
+    }
+    double tick = r->ticks_y.blank ? 0 : r->tick_len * pt;
+    return tick + nd * lab;
+}
+
 /* Height of the bottom axis: ticks + n_dodge rows of the tallest label. */
 static double x_axis_height(cy_fontset *fs, const resolved_theme *r, const cy_breaks *b, double pt,
                             int nd)
@@ -129,18 +174,20 @@ static double y_axis_width(cy_fontset *fs, const resolved_theme *r, const cy_bre
     return tick + nd * lab;
 }
 
-/* Bottom axis: ticks down from the panel, labels in rows below them. */
-static void draw_x_axis(const cy_draw_ctx *c, const resolved_theme *r, const cy_breaks *b,
-                        cy_box area, double pt, double lw, int nd, int overlap)
+/* Bottom axis: ticks down from the panel, labels in rows below them; or,
+ * with `top`, ticks up from area.y1 and labels above them. */
+static void draw_x_axis_side(const cy_draw_ctx *c, const resolved_theme *r, const cy_breaks *b,
+                             cy_box area, double pt, double lw, int nd, int overlap, int top)
 {
+    const cy_text_el *te = top ? &r->axis_text_x_top : &r->axis_text_x;
     double tick = r->ticks_x.blank ? 0 : r->tick_len * pt;
     double row_h = (area.y1 - area.y0 - tick) / nd;
     double hn, vn, lo[CY_MAX_BREAKS], hi[CY_MAX_BREAKS];
     int keep[CY_MAX_BREAKS];
-    cy_rotate_just(r->axis_text_x.angle, r->axis_text_x.hjust, r->axis_text_x.vjust, &hn, &vn);
+    cy_rotate_just(te->angle, te->hjust, te->vjust, &hn, &vn);
     for (int i = 0; i < b->n; i++) {
         double x = cy_map_x(c, b->pos[i]);
-        cy_size s = cy_text_cell(c->fs, &r->axis_text_x, b->label[i], pt);
+        cy_size s = cy_text_cell(c->fs, te, b->label[i], pt);
         lo[i] = x - hn * s.w;
         hi[i] = lo[i] + s.w;
         keep[i] = 1;
@@ -148,12 +195,25 @@ static void draw_x_axis(const cy_draw_ctx *c, const resolved_theme *r, const cy_
     if (overlap) check_overlap(lo, hi, b->n, nd, keep);
     for (int i = 0; i < b->n; i++) {
         double x = cy_map_x(c, b->pos[i]);
-        cy_draw_line_el(c->cv, &r->ticks_x, lw, x, area.y0, x, area.y0 + tick);
+        if (top) cy_draw_line_el(c->cv, &r->ticks_x, lw, x, area.y1, x, area.y1 - tick);
+        else cy_draw_line_el(c->cv, &r->ticks_x, lw, x, area.y0, x, area.y0 + tick);
         if (!keep[i]) continue;
-        double top = area.y0 + tick + (i % nd) * row_h;
-        cy_box cell = { lo[i], top, hi[i], top + row_h };
-        cy_text_in_cell(c->cv, c->fs, &r->axis_text_x, b->label[i], pt, cell);
+        cy_box cell;
+        if (top) {
+            double bottom = area.y1 - tick - (i % nd) * row_h;
+            cell = (cy_box){ lo[i], bottom - row_h, hi[i], bottom };
+        } else {
+            double t0 = area.y0 + tick + (i % nd) * row_h;
+            cell = (cy_box){ lo[i], t0, hi[i], t0 + row_h };
+        }
+        cy_text_in_cell(c->cv, c->fs, te, b->label[i], pt, cell);
     }
+}
+
+static void draw_x_axis(const cy_draw_ctx *c, const resolved_theme *r, const cy_breaks *b,
+                        cy_box area, double pt, double lw, int nd, int overlap)
+{
+    draw_x_axis_side(c, r, b, area, pt, lw, nd, overlap, 0);
 }
 
 /* Left axis: ticks left of the panel, labels in columns before them; or,
@@ -538,6 +598,29 @@ int cy_plot_record_pool(const cy_plot_impl *p, double dpi, cy_fontset *fs, cy_dl
         hb[q] = flip ? &b.yb[sy] : &b.xb[sx], vb[q] = flip ? &b.xb[sx] : &b.yb[sy];
         hrange[q] = flip ? b.yr[sy] : b.xr[sx], vrange[q] = flip ? b.xr[sx] : b.yr[sy];
     }
+    /* secondary axes (sec_axis(), dup_axis()): the top axis shows the
+     * horizontal scale's, the right axis the vertical scale's */
+    const cy_breaks *hb2[CY_FACET_MAX_PANELS], *vb2[CY_FACET_MAX_PANELS];
+    for (int q = 0; q < b.npanels; q++) {
+        int sx = b.xslot[q], sy = b.yslot[q];
+        const cy_breaks *x2 = b.xb2 && b.xs[sx].kind != CY_SCALE_DISC ? &b.xb2[sx] : NULL;
+        const cy_breaks *y2 = b.yb2 && b.ys[sy].kind != CY_SCALE_DISC ? &b.yb2[sy] : NULL;
+        hb2[q] = flip ? y2 : x2, vb2[q] = flip ? x2 : y2;
+    }
+    /* their titles: sec_axis()'s name, or for dup_axis() the primary's */
+    const char *sec_title[2];
+    for (int k = 0; k < 2; k++) {
+        const cy_sec_axis *sa = &p->pos[k].sec;
+        cy_aes_id ae = k ? CY_A_Y : CY_A_X;
+        const char *prim = p->scale_name[k] ? p->scale_name[k] : p->aes_label[ae] ? p->aes_label[ae] : b.title[ae];
+        sec_title[k] = sa->name ? sa->name : sa->kind == 2 ? prim : NULL;
+        if (sec_title[k] && !*sec_title[k]) sec_title[k] = NULL;
+    }
+    const char *xt2 = flip ? sec_title[1] : sec_title[0], *yt2 = flip ? sec_title[0] : sec_title[1];
+    int any_h2 = 0, any_v2 = 0;
+    for (int q = 0; q < b.npanels; q++) any_h2 |= hb2[q] != NULL, any_v2 |= vb2[q] != NULL;
+    if (!any_h2) xt2 = NULL;
+    if (!any_v2) yt2 = NULL;
 
     /* --- legends ----------------------------------------------------------- */
     cy_legend legends[CY_LEGEND_MAX];
@@ -561,11 +644,34 @@ int cy_plot_record_pool(const cy_plot_impl *p, double dpi, cy_fontset *fs, cy_dl
     int have_leg = nleg > 0 && lpos != CY_LEGEND_INSIDE;
 
     /* --- axis and strip sizes ------------------------------------------------ */
-    int ax[CY_FACET_MAX_PANELS], ay[CY_FACET_MAX_PANELS];
+    int ax[CY_FACET_MAX_PANELS], ay[CY_FACET_MAX_PANELS], ax2[CY_FACET_MAX_PANELS], ay2[CY_FACET_MAX_PANELS];
     double col_yaxis[CY_FACET_MAX_PANELS] = { 0 }, row_xaxis[CY_FACET_MAX_PANELS] = { 0 };
+    double col_yaxis2[CY_FACET_MAX_PANELS] = { 0 }, row_xaxis2[CY_FACET_MAX_PANELS] = { 0 };
     for (int q = 0; q < np; q++) {
         panel_axes(p, &b, q, &ax[q], &ay[q]);
         int rr = fl->row[q], cc = fl->col[q];
+        /* secondary axes: on the top row and the right column (facet_grid),
+         * or with nothing above / to the right (facet_wrap; free scales:
+         * every panel) */
+        ax2[q] = ay2[q] = 0;
+        if (hb2[q]) {
+            if (p->facet.type == CY_FACET_GRID) ax2[q] = rr == 0;
+            else {
+                int above = 0;
+                for (int o = 0; o < np; o++) above |= fl->row[o] == rr - 1 && fl->col[o] == cc;
+                ax2[q] = p->facet.free_x || !above;
+            }
+            if (ax2[q]) row_xaxis2[rr] = fmax(row_xaxis2[rr], x_axis_height_el(fs, &r, &r.axis_text_x_top, hb2[q], pt, 1));
+        }
+        if (vb2[q]) {
+            if (p->facet.type == CY_FACET_GRID) ay2[q] = cc == nc - 1;
+            else {
+                int right = 0;
+                for (int o = 0; o < np; o++) right |= fl->row[o] == rr && fl->col[o] == cc + 1;
+                ay2[q] = p->facet.free_y || !right;
+            }
+            if (ay2[q]) col_yaxis2[cc] = fmax(col_yaxis2[cc], y_axis_width_el(fs, &r, &r.axis_text_y_right, vb2[q], pt, 1));
+        }
         if (polar && p->radial) {
             /* an r axis outside on the left, none below */
             const cy_breaks *rbq = polar == 1 ? &b.yb[b.yslot[q]] : &b.xb[b.xslot[q]];
@@ -638,13 +744,18 @@ int cy_plot_record_pool(const cy_plot_impl *p, double dpi, cy_fontset *fs, cy_dl
     int c_tagl = cy_gt_add_col(&g, t_margin && t_left ? tag_sz.w : 0);
     int c_legl = cy_gt_add_col(&g, have_leg && lpos == CY_LEGEND_LEFT ? block.w + lbox : 0);
     int c_ytitle = cy_gt_add_col(&g, cy_text_cell(fs, &r.axis_title_y, yt, pt).w);
-    int c_yaxis[CY_FACET_MAX_PANELS], c_panel[CY_FACET_MAX_PANELS];
+    int c_yaxis[CY_FACET_MAX_PANELS], c_panel[CY_FACET_MAX_PANELS], c_yaxis2[CY_FACET_MAX_PANELS];
     for (int c = 0; c < nc; c++) {
         if (c > 0) cy_gt_add_col(&g, spacing);
         c_yaxis[c] = cy_gt_add_col(&g, col_yaxis[c]);
         c_panel[c] = cy_gt_add_null_col(&g, 1);
+        /* the right axis: next to the panel, or outside the strips of
+         * facet_grid (strips sit inside the axes) */
+        if (!grid || c < nc - 1) c_yaxis2[c] = cy_gt_add_col(&g, grid ? 0 : col_yaxis2[c]);
     }
     int c_rstrip = cy_gt_add_col(&g, right_strip);
+    if (grid) c_yaxis2[nc - 1] = cy_gt_add_col(&g, col_yaxis2[nc - 1]);
+    int c_ytitle2 = cy_gt_add_col(&g, cy_text_cell(fs, &r.axis_title_y_right, yt2, pt).w);
     int c_legr = cy_gt_add_col(&g, have_leg && lpos == CY_LEGEND_RIGHT ? block.w + lbox : 0);
     int c_tagr = cy_gt_add_col(&g, t_margin && t_right ? tag_sz.w : 0);
     cy_gt_add_col(&g, th->plot_margin[1] * pt);
@@ -653,10 +764,14 @@ int cy_plot_record_pool(const cy_plot_impl *p, double dpi, cy_fontset *fs, cy_dl
     int r_title = cy_gt_add_row(&g, cy_text_cell(fs, &r.title, title, pt).h);
     int r_sub = cy_gt_add_row(&g, cy_text_cell(fs, &r.subtitle, subtitle, pt).h);
     int r_legt = cy_gt_add_row(&g, have_leg && lpos == CY_LEGEND_TOP ? block.h + lbox : 0);
+    int r_xtitle2 = cy_gt_add_row(&g, cy_text_cell(fs, &r.axis_title_x_top, xt2, pt).h);
+    int r_xaxis2[CY_FACET_MAX_PANELS];
+    if (grid) r_xaxis2[0] = cy_gt_add_row(&g, row_xaxis2[0]); /* above the column strips */
     int r_tstrip = cy_gt_add_row(&g, top_strip);
     int r_strip[CY_FACET_MAX_PANELS], r_panel[CY_FACET_MAX_PANELS], r_xaxis[CY_FACET_MAX_PANELS];
     for (int rr = 0; rr < nr; rr++) {
         if (rr > 0) cy_gt_add_row(&g, spacing);
+        if (!grid || rr > 0) r_xaxis2[rr] = cy_gt_add_row(&g, grid ? 0 : row_xaxis2[rr]);
         r_strip[rr] = cy_gt_add_row(&g, wrap_strip);
         r_panel[rr] = cy_gt_add_null_row(&g, 1);
         r_xaxis[rr] = cy_gt_add_row(&g, row_xaxis[rr]);
@@ -842,6 +957,18 @@ int cy_plot_record_pool(const cy_plot_impl *p, double dpi, cy_fontset *fs, cy_dl
             draw_y_axis(&ctx, &r, vb[q], cy_gt_cell(&g, r_panel[rr], c_yaxis[cc], r_panel[rr], c_yaxis[cc]),
                         pt, lw, ndy, gy->set_ && gy->check_overlap);
         }
+        if (ax2[q]) {
+            cy_draw_line_el(cv, &r.axis_line_x, lw, panel.x0, panel.y0, panel.x1, panel.y0);
+            draw_x_axis_side(&ctx, &r, hb2[q], cy_gt_cell(&g, r_xaxis2[rr], c_panel[cc], r_xaxis2[rr], c_panel[cc]),
+                             pt, lw, 1, 0, 1);
+        }
+        if (ay2[q]) {
+            cy_draw_line_el(cv, &r.axis_line_y, lw, panel.x1, panel.y0, panel.x1, panel.y1);
+            resolved_theme rr2 = r;
+            rr2.axis_text_y = r.axis_text_y_right;
+            draw_y_axis_side(&ctx, &rr2, vb2[q], cy_gt_cell(&g, r_panel[rr], c_yaxis2[cc], r_panel[rr], c_yaxis2[cc]),
+                             pt, lw, 1, 0, 1);
+        }
     strips:
         if (wrap && fl->nlabels > 0) {
             cy_box sb = cy_gt_cell(&g, r_strip[rr], c_panel[cc], r_strip[rr], c_panel[cc]);
@@ -867,6 +994,8 @@ int cy_plot_record_pool(const cy_plot_impl *p, double dpi, cy_fontset *fs, cy_dl
     }
     cy_text_in_cell(cv, fs, &r.axis_title_x, xt, pt, cy_gt_cell(&g, r_xtitle, pc0, r_xtitle, pc1));
     cy_text_in_cell(cv, fs, &r.axis_title_y, yt, pt, cy_gt_cell(&g, pr0, c_ytitle, pr1, c_ytitle));
+    cy_text_in_cell(cv, fs, &r.axis_title_x_top, xt2, pt, cy_gt_cell(&g, r_xtitle2, pc0, r_xtitle2, pc1));
+    cy_text_in_cell(cv, fs, &r.axis_title_y_right, yt2, pt, cy_gt_cell(&g, pr0, c_ytitle2, pr1, c_ytitle2));
     cy_text_in_cell(cv, fs, &r.title, title, pt, cy_gt_cell(&g, r_title, tl, r_title, tr));
     cy_text_in_cell(cv, fs, &r.subtitle, subtitle, pt, cy_gt_cell(&g, r_sub, tl, r_sub, tr));
     cy_text_in_cell(cv, fs, &r.caption, caption, pt, cy_gt_cell(&g, r_cap, cl, r_cap, cr));

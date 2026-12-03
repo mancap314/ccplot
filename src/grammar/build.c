@@ -24,6 +24,8 @@ void cy_built_free(cy_built *b)
     }
     free(b->xb);
     free(b->yb);
+    free(b->xb2);
+    free(b->yb2);
     for (int k = 0; k < CY_NP_COUNT; k++) cy_scale_free(&b->np[k]);
     cy_facet_layout_free(&b->facet);
     memset(b, 0, sizeof *b);
@@ -799,6 +801,18 @@ int cy_build_pool(const cy_plot_impl *p, struct cy_pool *pool, cy_built *b, char
             goto fail;
         }
     }
+    /* secondary axes: continuous scales in Cartesian coordinates */
+    if (p->pos[0].sec.kind && !p->polar && !p->ctrans[0]) {
+        if (!(b->xb2 = calloc((size_t)b->nxs, sizeof *b->xb2))) goto oom;
+        for (int s = 0; s < b->nxs; s++) {
+            if (b->xs[s].kind == CY_SCALE_DISC) continue;
+            char se[200];
+            if (cy_sec_axis_breaks(&b->xs[s], b->xr[s], &b->xb2[s], se, sizeof se)) {
+                snprintf(err, errsz, "scale_x(.sec_axis): %s", se);
+                goto fail;
+            }
+        }
+    }
     for (int s = 0; s < b->nys; s++) {
         if (p->polar && !p->radial) {
             cy_scale_view_range_polar(&b->ys[s], p->polar == 2 ? 0.5 : 0, b->yr[s]);
@@ -819,6 +833,17 @@ int cy_build_pool(const cy_plot_impl *p, struct cy_pool *pool, cy_built *b, char
         if (cy_scale_breaks(&b->ys[s], b->yr[s], &b->yb[s])) {
             snprintf(err, errsz, "scale_y: breaks and labels have different lengths");
             goto fail;
+        }
+    }
+    if (p->pos[1].sec.kind && !p->polar && !p->ctrans[1]) {
+        if (!(b->yb2 = calloc((size_t)b->nys, sizeof *b->yb2))) goto oom;
+        for (int s = 0; s < b->nys; s++) {
+            if (b->ys[s].kind == CY_SCALE_DISC) continue;
+            char se[200];
+            if (cy_sec_axis_breaks(&b->ys[s], b->yr[s], &b->yb2[s], se, sizeof se)) {
+                snprintf(err, errsz, "scale_y(.sec_axis): %s", se);
+                goto fail;
+            }
         }
     }
     return 0;

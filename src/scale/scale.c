@@ -125,6 +125,7 @@ void cy_scale_opts_free(cy_scale_opts *o)
     free(o->date_breaks), free(o->date_minor_breaks), free(o->date_labels);
     free((char *)o->label_fn.prefix), free((char *)o->label_fn.suffix);
     free((char *)o->label_fn.big_mark), free((char *)o->label_fn.decimal_mark);
+    cy_sec_axis_free(&o->sec);
     memset(o, 0, sizeof *o);
     o->limits[0] = o->limits[1] = NAN;
 }

@@ -736,6 +736,12 @@ static CyPlot *set_position_scale(int axis, CyScaleContinuousArgs a, const char 
     }
     if (dup_strings(a.labels, &o.labels, &o.nlabels) || own_label_fn(&o, a.label_fn)) goto oom;
     set_expansion(&o, a.expand);
+    char serr[200];
+    if (cy_sec_axis_set(&o.sec, &a.sec_axis, serr, sizeof serr)) {
+        cy_scale_opts_free(&o);
+        cy_obj_fail(&p->obj, "%s(.sec_axis): %s", fn, serr);
+        return p;
+    }
     if (set_scale_name(d, axis, a.name)) goto oom;
     cy_scale_opts_free(&d->pos[axis]);
     d->pos[axis] = o;

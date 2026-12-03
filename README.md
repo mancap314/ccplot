@@ -1,11 +1,18 @@
-# cyplot
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo/logo-dark.svg">
+    <img alt="cyplot" src="docs/logo/logo.svg" width="440">
+  </picture>
+</p>
 
-[![CI](https://github.com/mancap314/cyplot/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mancap314/cyplot/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/mancap314/cyplot)](https://github.com/mancap314/cyplot/releases/latest)
-[![License: MIT](https://img.shields.io/github/license/mancap314/cyplot)](LICENSE)
-[![C11](https://img.shields.io/badge/C-C11-blue?logo=c)](https://en.cppreference.com/w/c/11)
-[![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey)](.github/workflows/ci.yml)
-[![Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)](THIRD_PARTY_NOTICES.md)
+<p align="center">
+  <a href="https://github.com/mancap314/cyplot/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/mancap314/cyplot/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/mancap314/cyplot/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/mancap314/cyplot"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/mancap314/cyplot"></a>
+  <a href="https://en.cppreference.com/w/c/11"><img alt="C11" src="https://img.shields.io/badge/C-C11-blue?logo=c"></a>
+  <a href=".github/workflows/ci.yml"><img alt="Platforms" src="https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey"></a>
+  <a href="THIRD_PARTY_NOTICES.md"><img alt="Dependencies" src="https://img.shields.io/badge/dependencies-none-brightgreen"></a>
+</p>
 
 *cyplot was called ccplot up to version 0.2.0; it was renamed because another
 plotting library already uses that name.*

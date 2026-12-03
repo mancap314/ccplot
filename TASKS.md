@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 164 / 183 tasks done. Current phase: Phase 12, toward 1.0 (Phases 0–11 complete; v0.1.0 tagged after Phase 5, v0.2.0 after Phase 11); Phase 13 (3D) is planned for a future version.
+**Status:** 165 / 183 tasks done. Current phase: Phase 12, toward 1.0 (Phases 0–11 complete; v0.1.0 tagged after Phase 5, v0.2.0 after Phase 11); Phase 13 (3D) is planned for a future version.
 
 ---
 
@@ -200,7 +200,7 @@ and closes the gaps users meet first.
 - [x] `geom_polygon` (with `subgroup` holes), checked against R
 - [x] Facet labellers: `label_value`, `label_both`, `labeller()` per variable, lookup tables (`as_labeller`)
 - [x] Plot tags: `labs(.tag)`, `theme(.plot_tag, .plot_tag_position)`
-- [ ] Arrows: `arrow(.angle, .length, .ends, .type)` for `geom_segment`, `geom_path`, `geom_line` and `annotate("segment")`, checked against R
+- [x] Arrows: `arrow(.angle, .length, .ends, .type)` for `geom_segment`, `geom_path`, `geom_line` and `annotate("segment")`, checked against R
 - [ ] Secondary axes: `sec_axis(.transform, .name, .breaks, .labels)` and `dup_axis()` for continuous x and y
 - [ ] Error messages and examples: every error names the call and the argument; the reference's code examples compiled and run by a test
 - [ ] Early users: `CONTRIBUTING.md`, issue templates, and the reports from the first users triaged into fixes or later tasks

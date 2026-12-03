@@ -1415,6 +1415,73 @@ static void test_plot_tags(void)
     cyplot_clear_error();
 }
 
+/* arrow(): heads on segments, paths, lines and steps, in the legend keys,
+ * munched in coord_polar(); tools/ref/arrow.R draws the same with ggplot2. */
+static void test_arrows(void)
+{
+    cyplot_clear_error();
+    DataFrame *seg = df_new()
+                         ->col_d("x", (double[]){ 1, 1, 1, 1, 1 }, 5)
+                         ->col_d("y", (double[]){ 1, 2, 3, 4, 5 }, 5)
+                         ->col_d("xend", (double[]){ 3, 3, 3, 3, 3 }, 5)
+                         ->col_d("yend", (double[]){ 1.5, 2.5, 3.5, 4.5, 5.5 }, 5)->$$;
+    golden_plot("arrow_segment",
+                cyplot(seg, aes("x", "y", .xend = "xend", .yend = "yend"))
+                    ->geom_segment(.data = df_new()->col_d("x", (double[]){ 1 }, 1)->col_d("y", (double[]){ 1 }, 1)
+                                               ->col_d("xend", (double[]){ 3 }, 1)->col_d("yend", (double[]){ 1.5 }, 1),
+                                   .arrow = arrow())
+                    ->geom_segment(.data = df_new()->col_d("x", (double[]){ 1 }, 1)->col_d("y", (double[]){ 2 }, 1)
+                                               ->col_d("xend", (double[]){ 3 }, 1)->col_d("yend", (double[]){ 2.5 }, 1),
+                                   .arrow = arrow(.type = "closed"), .arrow_fill = "orange", .linewidth = 1)
+                    ->geom_segment(.data = df_new()->col_d("x", (double[]){ 1 }, 1)->col_d("y", (double[]){ 3 }, 1)
+                                               ->col_d("xend", (double[]){ 3 }, 1)->col_d("yend", (double[]){ 3.5 }, 1),
+                                   .arrow = arrow(.ends = "both", .angle = 15, .length = 0.5, .units = "cm"),
+                                   .colour = "steelblue")
+                    ->geom_segment(.data = df_new()->col_d("x", (double[]){ 1 }, 1)->col_d("y", (double[]){ 4 }, 1)
+                                               ->col_d("xend", (double[]){ 3 }, 1)->col_d("yend", (double[]){ 4.5 }, 1),
+                                   .arrow = arrow(.ends = "first", .type = "closed"), .colour = "firebrick",
+                                   .alpha = 0.5)
+                    ->geom_segment(.data = df_new()->col_d("x", (double[]){ 1 }, 1)->col_d("y", (double[]){ 5 }, 1)
+                                               ->col_d("xend", (double[]){ 3 }, 1)->col_d("yend", (double[]){ 5.5 }, 1),
+                                   .arrow = arrow(), .linetype = "dashed", .linewidth = 1.5)
+                    ->render(400, 300));
+    double tx[40], ty[40], tc[40];
+    const char *grp[40];
+    for (int i = 0; i < 40; i++) {
+        double t = i / 39.0;
+        tx[i] = t * cos(6 * t), ty[i] = t * sin(6 * t), tc[i] = t;
+        grp[i] = i < 20 ? "a" : "b";
+    }
+    DataFrame *spiral = df_new()->col_d("x", tx, 40)->col_d("y", ty, 40)->col_d("t", tc, 40)->col_s("g", grp, 40)->$$;
+    golden_plot("arrow_path_legend",
+                cyplot(spiral, aes("x", "y", .colour = "g"))
+                    ->geom_path(.arrow = arrow(.length = 0.15, .type = "closed"))->render(400, 300));
+    /* a colour gradient draws one segment per row: heads only at the ends */
+    golden_plot("arrow_path_varying",
+                cyplot(spiral, aes("x", "y", .colour = "t"))
+                    ->geom_path(.arrow = arrow(.ends = "both"), .linewidth = 1)->render(400, 300));
+    golden_plot("arrow_polar",
+                cyplot(seg, aes("x", "y", .xend = "xend", .yend = "yend"))
+                    ->geom_segment(.arrow = arrow(.length = 0.1))->coord_polar()->render(300, 300));
+    golden_plot("arrow_annotate_step",
+                cyplot(mtcars, aes("wt", "mpg"))->geom_point()
+                    ->geom_step(.data = df_new()->col_d("wt", (double[]){ 2, 3, 4, 5 }, 4)
+                                             ->col_d("mpg", (double[]){ 30, 25, 20, 15 }, 4),
+                                .arrow = arrow(.ends = "both", .type = "closed"), .colour = "grey40")
+                    ->annotate("segment", .x = 4, .y = 30, .xend = 3.5, .yend = 22, .colour = "red",
+                               .arrow = arrow(.length = 0.2))
+                    ->render(400, 300));
+
+    /* errors name the call and the argument */
+    Image *bad = cyplot(seg, aes("x", "y", .xend = "xend", .yend = "yend"))
+                     ->geom_segment(.arrow = arrow(.ends = "middle"))->render(100, 100);
+    CHECK(bad == NULL);
+    CHECK(strstr(cyplot_last_error(), "geom_segment(.arrow)") != NULL);
+    cyplot_clear_error();
+    df_free(spiral);
+    df_free(seg);
+}
+
 static void test_facet_free_scales(void)
 {
     cyplot_clear_error();
@@ -1828,6 +1895,7 @@ TEST_MAIN(TEST_CASE(test_geom_point),
           TEST_CASE(test_geom_polygon),
           TEST_CASE(test_facet_labellers),
           TEST_CASE(test_plot_tags),
+          TEST_CASE(test_arrows),
           TEST_CASE(test_orientation),
           TEST_CASE(test_after_stat_scale),
           TEST_CASE(test_scale_transforms),

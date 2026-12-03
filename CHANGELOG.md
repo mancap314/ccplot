@@ -36,6 +36,9 @@ describes. Releases are made with the [release checklist](docs/releasing.md).
 - **Plot tags:** `labs(.tag)`, styled by the `plot_tag` theme element and
   placed with `theme(.plot_tag_position, .plot_tag_location,
   .plot_tag_position_xy)`, as ggplot2's `table_add_tag()` does.
+- **Arrows:** `arrow(.angle, .length, .ends, .type, .units)` and
+  `.arrow_fill` for `geom_segment()`, `geom_path()`, `geom_line()`,
+  `geom_step()` and `annotate("segment")`, in the legend keys too.
 - **Installing:**
   - `cmake --install` installs the header, the library and the licences;
   - a CMake package: `find_package(cyplot)` gives `cyplot::cyplot`;

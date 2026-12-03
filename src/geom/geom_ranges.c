@@ -230,11 +230,24 @@ static void draw_segment(const cy_draw_ctx *c, const cy_ldata *d, const cy_layer
     const double *x = cy_ldata_num(d, CY_A_X), *y = cy_ldata_num(d, CY_A_Y);
     const double *xe = cy_ldata_num(d, CY_A_XEND), *ye = cy_ldata_num(d, CY_A_YEND);
     if (!x || !y || !xe || !ye) return;
+    int ends = cy_arrow_ends(l);
+    cy_dline dl = { 0 };
     for (int i = 0; i < d->n; i++) {
         cy_rgba col = cy_with_alpha(cy_geom_colour(d, l, i), cy_geom_alpha(d, l, i));
-        seg(c, x[i], y[i], xe[i], ye[i], col, cy_lwd_px(c, cy_geom_linewidth(d, l, i) * CY_PT),
-            cy_geom_linetype(d, l, i));
+        double lw = cy_lwd_px(c, cy_geom_linewidth(d, l, i) * CY_PT);
+        const char *lt = cy_geom_linetype(d, l, i);
+        if (!ends) {
+            seg(c, x[i], y[i], xe[i], ye[i], col, lw, lt);
+            continue;
+        }
+        if (x[i] != x[i] || y[i] != y[i] || xe[i] != xe[i] || ye[i] != ye[i]) continue;
+        cy_dline_reset(&dl);
+        cy_dline_add(c, &dl, x[i], y[i]);
+        cy_dline_add(c, &dl, xe[i], ye[i]);
+        if (col.a > 0 && lw > 0) cy_draw_polyline(c->cv, dl.x, dl.y, dl.n, col, lw, lt, 0);
+        cy_draw_arrows(c, &l->params.arrow, ends, dl.x, dl.y, dl.n, col, cy_arrow_fill(d, l, i), lw, lt);
     }
+    cy_dline_free(&dl);
 }
 
 const cy_geom CY_GEOM_SEGMENT = {

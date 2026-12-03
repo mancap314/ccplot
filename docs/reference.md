@@ -249,7 +249,7 @@ in the table.
 |---|---|---|---|
 | `geom_point` | identity | x, y | |
 | `geom_jitter` | identity (position jitter) | x, y | `.width`, `.height` |
-| `geom_line`, `geom_path`, `geom_step` | identity | x, y | `geom_step`: `.direction` (`"hv"`, `"vh"`, `"mid"`) |
+| `geom_line`, `geom_path`, `geom_step` | identity | x, y | `.arrow`, `.arrow_fill` ([arrows](#arrows)); `geom_step`: `.direction` (`"hv"`, `"vh"`, `"mid"`) |
 | `geom_col` | identity | x, y | `.width` |
 | `geom_bar` | count | x or y | `.width` |
 | `geom_histogram`, `geom_freqpoly` | bin | x or y | `.bins`, `.binwidth`, `.boundary`, `.center`, `.closed`, `.pad` |
@@ -261,7 +261,7 @@ in the table.
 | `geom_smooth` | smooth | x, y | `.method` (`"lm"`, `"loess"`), `.formula` (`"y ~ x"`, `"y ~ poly(x, k)"`), `.se`, `.level`, `.span`, `.fullrange`, `.n` |
 | `geom_errorbar`, `geom_linerange` | identity | x, ymin, ymax | `.width` (errorbar) |
 | `geom_pointrange`, `geom_crossbar` | identity | x, y, ymin, ymax | `.fatten` |
-| `geom_segment` | identity | x, y, xend, yend | |
+| `geom_segment` | identity | x, y, xend, yend | `.arrow`, `.arrow_fill` ([arrows](#arrows)) |
 | `geom_rect` | identity | xmin, xmax, ymin, ymax | |
 | `geom_polygon` | identity | x, y | `.rule` (`"evenodd"`, `"winding"`): how the rings of a `subgroup` path fill. One polygon per group, drawn in data order; with `subgroup`, the group's subgroups are the rings of one path, so an inner ring cuts a hole. An NA position splits a polygon; with `subgroup`, NA rows are left out (ggplot2 stops with an error) |
 | `geom_tile` | identity | x, y | `.width`, `.height` |
@@ -280,6 +280,31 @@ Default colours come from the theme's `ink`, `paper` and `accent`
 ([section 14](#14-themes)), as in ggplot2 4.0: points and lines in the ink,
 bars a 35% mix, boxplots and violins outlined in a 20% mix and filled with
 paper, smooths and contours in the accent.
+
+### Arrows
+
+`arrow(.angle, .length, .ends, .type, .units)` is grid's `arrow()`, for
+`geom_segment`, `geom_path`, `geom_line`, `geom_step` and
+`annotate("segment")`:
+
+| Field | Meaning |
+|---|---|
+| `.angle` | half the head's opening, in degrees (30) |
+| `.length` | the length of the head's sides (0.25) |
+| `.units` | of the length: `"inches"` (the default), `"cm"`, `"mm"`, `"pt"` |
+| `.ends` | `"last"` (the default), `"first"`, `"both"` |
+| `.type` | `"open"` (the default), or `"closed"`: a triangle filled with `.arrow_fill` (default: the line's colour) |
+
+```c
+->geom_segment(.arrow = arrow(.type = "closed"), .arrow_fill = "orange")
+->geom_path(.arrow = arrow(.length = 0.4, .units = "cm", .ends = "both"))
+```
+
+The fields can also be given in order, as `arrow(angle, length, ends,
+type)` in R: `arrow(20, 0.1)`. Heads are drawn with the line's colour,
+width and line type, and the legend keys show them. A path whose colour
+varies along it (one segment per row) gets heads only at its two ends, as
+in ggplot2.
 
 ## 8. Stats and positions
 
@@ -554,4 +579,4 @@ differ:
 - **`coord_radial()`:** an outside r axis is drawn on the left only (never at
   the bottom); `rotate.angle` and secondary axes are not supported.
 - **Weighted violin quantiles** use the unweighted data.
-- **Not implemented yet:** secondary axes, `stage()`, arrows.
+- **Not implemented yet:** secondary axes, `stage()`.

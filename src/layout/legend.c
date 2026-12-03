@@ -320,11 +320,12 @@ static int layer_in(const cy_plot_impl *p, const cy_built *b, const cy_legend *l
     return 0;
 }
 
-/* Key size in points: the theme's key size, grown for big glyphs. */
-static double key_size_pt(const cy_theme *t, const cy_plot_impl *p, const cy_built *b,
-                          const cy_legend *lg, int j)
+/* Key width and height in points: the theme's key size, grown for big
+ * glyphs and for arrows (draw_key_path's width and height attributes). */
+static void key_size_pt(const cy_theme *t, const cy_plot_impl *p, const cy_built *b, const cy_legend *lg,
+                        int j, double *w, double *h)
 {
-    double s = t->legend_key_size;
+    double s = t->legend_key_size, sw = s, sh = s;
     for (int i = 0; i < p->nlayers; i++) {
         if (!layer_in(p, b, lg, i)) continue;
         cy_key_data k = key_for(lg, &p->layers[i], j, &p->theme);
@@ -333,9 +334,14 @@ static double key_size_pt(const cy_theme *t, const cy_plot_impl *p, const cy_bui
             g = k.size * CY_PT + (k.stroke == k.stroke ? k.stroke : 0.5) * CY_STROKE / 2;
         else if (k.linewidth == k.linewidth)
             g = k.linewidth * CY_PT;
-        if (g > s) s = g;
+        sw = fmax(sw, g), sh = fmax(sh, g);
+        if (k.arrow) {
+            double an = k.arrow->angle * 3.14159265358979323846 / 180, len = k.arrow->length * 72;
+            sw = fmax(sw, cos(an) * len * 1.25);
+            sh = fmax(sh, sin(an) * len * 2);
+        }
     }
-    return s;
+    *w = sw, *h = sh;
 }
 
 /* ------------------------------------------------------------------------ */
@@ -346,7 +352,7 @@ typedef struct {
     cy_text_el title, text;
     double pt, gap, margin[4];
     double tw, th;             /* title cell */
-    double key[CY_LEGEND_MAX_KEYS];
+    double key[CY_LEGEND_MAX_KEYS], keyw[CY_LEGEND_MAX_KEYS]; /* height, width */
     double labw[CY_LEGEND_MAX_KEYS], labh;
     double barw, barh;         /* colour bar */
 } legend_geom;
@@ -367,7 +373,10 @@ static void measure(cy_fontset *fs, const cy_theme *t, const cy_plot_impl *p, co
         cy_size ls = cy_text_cell(fs, &g->text, lg->label[j], g->pt);
         g->labw[j] = ls.w;
         if (ls.h > g->labh) g->labh = ls.h;
-        g->key[j] = lg->colourbar ? 0 : key_size_pt(t, p, b, lg, j) * g->pt;
+        double kw = 0, kh = 0;
+        if (!lg->colourbar) key_size_pt(t, p, b, lg, j, &kw, &kh);
+        g->key[j] = kh * g->pt;
+        g->keyw[j] = kw * g->pt;
     }
     double ks = t->legend_key_size * g->pt;
     g->barw = horizontal ? 5 * ks : ks;
@@ -407,7 +416,7 @@ static void grid_layout(const cy_legend *lg, const legend_geom *g, int horizonta
         if (rr >= k->nr) rr = k->nr - 1;
         if (cc >= k->nc) cc = k->nc - 1;
         k->row[j] = rr, k->col[j] = cc;
-        k->kw[cc] = fmax(k->kw[cc], g->key[j]);
+        k->kw[cc] = fmax(k->kw[cc], g->keyw[j]);
         k->lw[cc] = fmax(k->lw[cc], g->labw[j]);
         k->rh[rr] = fmax(k->rh[rr], fmax(g->key[j], g->labh));
     }
@@ -577,7 +586,7 @@ void cy_legend_draw(const cy_draw_ctx *c, const cy_theme *t, const cy_plot_impl 
         double kx0 = colx[kg.col[j]], ky0 = rowy[kg.row[j]] + (row - kh) / 2, ky1 = ky0 + kh;
         /* vertical legends: the key background spans the column's widest
          * key; horizontal ones: the key's own size */
-        double kx1 = kx0 + (horizontal ? kh : kg.kw[kg.col[j]]);
+        double kx1 = kx0 + (horizontal ? g.keyw[j] : kg.kw[kg.col[j]]);
         cy_box kb = { kx0, ky0, kx1, ky1 };
         cy_draw_rect_el(c->cv, &keybg, lw, kb);
         for (int i = 0; i < p->nlayers; i++) {

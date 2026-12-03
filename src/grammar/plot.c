@@ -42,7 +42,8 @@ static char *dupstr(const char *s)
                          X(staple_colour) X(staple_color) X(staple_linetype)      \
                          X(median_colour) X(median_color) X(median_linetype)      \
                          X(box_colour) X(box_color) X(box_linetype)               \
-                         X(border_colour) X(border_color) X(text_colour) X(text_color)
+                         X(border_colour) X(border_color) X(text_colour) X(text_color) \
+                         X(arrow_fill)
 
 /* CyDoubles parameters, copied like the strings */
 #define LAYER_VECTORS(X) X(breaks) X(h) X(quantiles)
@@ -325,10 +326,53 @@ void cyplot_free(CyPlot *p)
 /* Adds a layer (used by the geom_* methods). Returns NULL on failure. */
 cy_layer *cy_plot_add_layer(CyPlot *p, const struct cy_geom *geom, const struct cy_stat *stat,
                             const struct cy_position *pos, const CyLayerArgs *args);
+/* Checks arrow() and rewrites it with static strings and the length in
+ * inches. 0, or -1 with `err` set. */
+static int arrow_check(CyArrow *a, char *err, size_t errsz)
+{
+    if (!a->set_) return 0;
+    static const char *const ENDS[3] = { "first", "last", "both" }, *const TYPES[2] = { "open", "closed" };
+    static const char *const UNITS[6] = { "inches", "in", "cm", "mm", "pt", "points" };
+    static const double PER_INCH[6] = { 1, 1, 2.54, 25.4, 72.27, 72.27 };
+    const char *e = NULL, *t = NULL;
+    for (int k = 0; k < 3; k++)
+        if (strcmp(a->ends ? a->ends : "last", ENDS[k]) == 0) e = ENDS[k];
+    for (int k = 0; k < 2; k++)
+        if (strcmp(a->type ? a->type : "open", TYPES[k]) == 0) t = TYPES[k];
+    int u = -1;
+    for (int k = 0; k < 6; k++)
+        if (strcmp(a->units ? a->units : "inches", UNITS[k]) == 0) u = k;
+    if (!e) {
+        snprintf(err, errsz, "ends must be \"last\", \"first\" or \"both\", not \"%s\"", a->ends);
+        return -1;
+    }
+    if (!t) {
+        snprintf(err, errsz, "type must be \"open\" or \"closed\", not \"%s\"", a->type);
+        return -1;
+    }
+    if (u < 0) {
+        snprintf(err, errsz, "units must be \"inches\", \"cm\", \"mm\" or \"pt\", not \"%s\"", a->units);
+        return -1;
+    }
+    if (!(a->length >= 0) || !(a->angle == a->angle)) {
+        snprintf(err, errsz, "length must be zero or more, and angle a number");
+        return -1;
+    }
+    a->ends = e, a->type = t, a->units = "inches";
+    a->length /= PER_INCH[u];
+    return 0;
+}
+
 cy_layer *cy_plot_add_layer(CyPlot *p, const struct cy_geom *geom, const struct cy_stat *stat,
                             const struct cy_position *pos, const CyLayerArgs *args)
 {
     cy_plot_impl *d = p->impl_;
+    CyArrow arw = args->arrow;
+    char aerr[160];
+    if (arrow_check(&arw, aerr, sizeof aerr)) {
+        cy_obj_fail(&p->obj, "geom_%s(.arrow): %s", geom->name, aerr);
+        return NULL;
+    }
     if (d->nlayers == d->cap) {
         int ncap = d->cap ? d->cap * 2 : 4;
         cy_layer *nl = realloc(d->layers, (size_t)ncap * sizeof *nl);
@@ -346,6 +390,7 @@ cy_layer *cy_plot_add_layer(CyPlot *p, const struct cy_geom *geom, const struct 
     l->position = pos;
     l->pos = cy_pos_params_default();
     l->params = *args;
+    l->params.arrow = arw;
     layer_params_own(&l->params);
     l->mapping = cy_aes_copy(&args->mapping);
     if (args->data) {
@@ -460,6 +505,7 @@ static CyPlot *impl_annotate_(CyAnnotateArgs a)
     l.label_padding = a.label_padding, l.label_r = a.label_r, l.label_size = a.label_size;
     l.colour = a.colour, l.color = a.color, l.fill = a.fill, l.linetype = a.linetype;
     l.fontface = a.fontface, l.na_rm = a.na_rm;
+    l.arrow = a.arrow, l.arrow_fill = a.arrow_fill;
     l.data = df;
     l.inherit_aes = 0;
     l.show_legend = 0;

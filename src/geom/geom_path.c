@@ -33,6 +33,7 @@ static void draw_path(const cy_draw_ctx *c, const cy_ldata *d, const cy_layer *l
     int *rows = malloc((size_t)d->n * sizeof *rows);
     cy_dline dl = { 0 };
     if (!rows) goto done;
+    int ends = cy_arrow_ends(l);
     for (int g = 0; g < d->ngroups; g++) {
         int m = 0;
         for (int i = 0; i < d->n; i++)
@@ -43,19 +44,25 @@ static void draw_path(const cy_draw_ctx *c, const cy_ldata *d, const cy_layer *l
             cy_dline_reset(&dl);
             for (int k = 0; k < m; k++) cy_dline_add(c, &dl, x[rows[k]], y[rows[k]]);
             cy_rgba col = cy_with_alpha(cy_geom_colour(d, l, r), cy_geom_alpha(d, l, r));
-            cy_draw_polyline(c->cv, dl.x, dl.y, dl.n, col, cy_lwd_px(c, cy_geom_linewidth(d, l, r) * CY_PT),
-                             cy_geom_linetype(d, l, r), 0);
+            double lw = cy_lwd_px(c, cy_geom_linewidth(d, l, r) * CY_PT);
+            cy_draw_polyline(c->cv, dl.x, dl.y, dl.n, col, lw, cy_geom_linetype(d, l, r), 0);
+            cy_draw_arrows(c, &l->params.arrow, ends, dl.x, dl.y, dl.n, col, cy_arrow_fill(d, l, r), lw,
+                           cy_geom_linetype(d, l, r));
         } else {
-            /* varying aesthetics: one segment per row, styled by its start */
+            /* varying aesthetics: one segment per row, styled by its start;
+             * only the group's first and last segments get arrow heads
+             * (ggplot2's repair_segment_arrow()) */
             for (int k = 0; k + 1 < m; k++) {
                 int r = rows[k];
                 cy_dline_reset(&dl);
                 cy_dline_add(c, &dl, x[r], y[r]);
                 cy_dline_add(c, &dl, x[rows[k + 1]], y[rows[k + 1]]);
                 cy_rgba col = cy_with_alpha(cy_geom_colour(d, l, r), cy_geom_alpha(d, l, r));
-                cy_draw_polyline(c->cv, dl.x, dl.y, dl.n, col,
-                                 cy_lwd_px(c, cy_geom_linewidth(d, l, r) * CY_PT),
-                                 cy_geom_linetype(d, l, r), 0);
+                double lw = cy_lwd_px(c, cy_geom_linewidth(d, l, r) * CY_PT);
+                cy_draw_polyline(c->cv, dl.x, dl.y, dl.n, col, lw, cy_geom_linetype(d, l, r), 0);
+                int e = (k == 0 ? ends & 1 : 0) | (k + 2 == m ? ends & 2 : 0);
+                cy_draw_arrows(c, &l->params.arrow, e, dl.x, dl.y, dl.n, col, cy_arrow_fill(d, l, r), lw,
+                               cy_geom_linetype(d, l, r));
             }
         }
     }
@@ -221,8 +228,10 @@ static void draw_step(const cy_draw_ctx *c, const cy_ldata *d, const cy_layer *l
         cy_dline_reset(&dl);
         for (int k = 0; k < m; k++) cy_dline_add(c, &dl, px[k], py[k]);
         cy_rgba col = cy_with_alpha(cy_geom_colour(d, l, r0), cy_geom_alpha(d, l, r0));
-        cy_draw_polyline(c->cv, dl.x, dl.y, dl.n, col, cy_lwd_px(c, cy_geom_linewidth(d, l, r0) * CY_PT),
-                         cy_geom_linetype(d, l, r0), 0);
+        double lw = cy_lwd_px(c, cy_geom_linewidth(d, l, r0) * CY_PT);
+        cy_draw_polyline(c->cv, dl.x, dl.y, dl.n, col, lw, cy_geom_linetype(d, l, r0), 0);
+        cy_draw_arrows(c, &l->params.arrow, cy_arrow_ends(l), dl.x, dl.y, dl.n, col, cy_arrow_fill(d, l, r0), lw,
+                       cy_geom_linetype(d, l, r0));
     }
 done:
     free(r);

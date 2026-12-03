@@ -165,6 +165,9 @@ typedef struct {
     cy_font_face face;
     int se;                     /* draw_key_smooth: the band is shown */
     double label_padding, label_r, label_size; /* draw_key_label (NaN: default) */
+    const CyArrow *arrow;       /* draw_key_path: the layer's arrow, or NULL */
+    cy_rgba arrow_fill;
+    int arrow_fill_set;         /* arrow_fill given (else the key's colour) */
 } cy_key_data;
 
 typedef struct cy_geom {
@@ -229,6 +232,17 @@ cy_rgba cy_with_alpha(cy_rgba c, double alpha);
  * `lwd_px` is the width in pixels; NULL/"solid" linetype is solid. */
 void cy_draw_polyline(CyCanvas *cv, const double *x, const double *y, int n, cy_rgba col,
                       double lwd_px, const char *linetype, int round_ends);
+
+/* Arrow heads (grid's arrows) on a device polyline: `ends` 1 = first, 2 =
+ * last, 3 = both. Heads are stroked like the line (butt ends, round
+ * joins); closed heads are filled with `fill`. The direction is the last
+ * (first) piece of the line; NA points are skipped. */
+void cy_draw_arrows(const cy_draw_ctx *c, const CyArrow *a, int ends, const double *x, const double *y, int n,
+                    cy_rgba col, cy_rgba fill, double lwd_px, const char *linetype);
+/* The layer's arrow ends (1 first, 2 last, 3 both), 0 without arrow(). */
+int cy_arrow_ends(const cy_layer *l);
+/* Closed heads' fill: arrow_fill, else the colour; alpha applied. */
+cy_rgba cy_arrow_fill(const cy_ldata *d, const cy_layer *l, int i);
 
 /* Key data from the layer's constants and the geom's defaults (colours
  * resolved with theme t). */

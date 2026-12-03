@@ -329,6 +329,74 @@ void cy_draw_polyline(CyCanvas *cv, const double *x, const double *y, int n, cy_
 }
 
 /* ------------------------------------------------------------------------ */
+/* Arrows (grid's arrow())                                                    */
+/* ------------------------------------------------------------------------ */
+
+int cy_arrow_ends(const cy_layer *l)
+{
+    const CyArrow *a = &l->params.arrow;
+    if (!a->set_ || !(a->length > 0)) return 0;
+    return strcmp(a->ends, "first") == 0 ? 1 : strcmp(a->ends, "both") == 0 ? 3 : 2;
+}
+
+cy_rgba cy_arrow_fill(const cy_ldata *d, const cy_layer *l, int i)
+{
+    cy_rgba f = cy_geom_colour(d, l, i);
+    if (l->params.arrow_fill) {
+        cy_rgba v;
+        if (cy_color_parse(l->params.arrow_fill, &v) == 0) f = v;
+    }
+    return cy_with_alpha(f, cy_geom_alpha(d, l, i));
+}
+
+/* One head with its tip at (tx, ty), pointing away from (px, py). */
+static void arrow_head(const cy_draw_ctx *c, const CyArrow *a, double tx, double ty, double px, double py,
+                       cy_rgba col, cy_rgba fill, const cy_stroke_style *st, int stroke)
+{
+    double th = atan2(py - ty, px - tx), an = a->angle * 3.14159265358979323846 / 180;
+    double len = a->length * c->dpi;
+    CyPath p;
+    cy_path_init(&p);
+    cy_path_move_to(&p, tx + len * cos(th + an), ty + len * sin(th + an));
+    cy_path_line_to(&p, tx, ty);
+    cy_path_line_to(&p, tx + len * cos(th - an), ty + len * sin(th - an));
+    if (strcmp(a->type, "closed") == 0) {
+        cy_path_close(&p);
+        if (fill.a > 0) cy_canvas_fill_path(c->cv, &p, CY_FILL_NONZERO, fill);
+    }
+    if (stroke) cy_canvas_stroke_path(c->cv, &p, st, col);
+    cy_path_free(&p);
+}
+
+void cy_draw_arrows(const cy_draw_ctx *c, const CyArrow *a, int ends, const double *x, const double *y, int n,
+                    cy_rgba col, cy_rgba fill, double lwd_px, const char *linetype)
+{
+    if (!ends || !a || !a->set_ || n < 2) return;
+    cy_stroke_style st = cy_stroke_style_default(lwd_px > 0 ? lwd_px : 0);
+    st.cap = CY_CAP_BUTT;
+    st.join = CY_JOIN_ROUND;
+    int stroke = col.a > 0 && lwd_px > 0 && !(linetype && cy_stroke_set_linetype(&st, linetype) == 1);
+    /* the finite points at each end, and their neighbours */
+    int first = -1, last = -1;
+    for (int i = 0; i < n; i++)
+        if (isfinite(x[i]) && isfinite(y[i])) {
+            if (first < 0) first = i;
+            last = i;
+        }
+    if (first < 0 || first == last) return;
+    if (ends & 2) {
+        int j = last - 1;
+        while (j >= first && (!isfinite(x[j]) || !isfinite(y[j]) || (x[j] == x[last] && y[j] == y[last]))) j--;
+        if (j >= first) arrow_head(c, a, x[last], y[last], x[j], y[j], col, fill, &st, stroke);
+    }
+    if (ends & 1) {
+        int j = first + 1;
+        while (j <= last && (!isfinite(x[j]) || !isfinite(y[j]) || (x[j] == x[first] && y[j] == y[first]))) j++;
+        if (j <= last) arrow_head(c, a, x[first], y[first], x[j], y[j], col, fill, &st, stroke);
+    }
+}
+
+/* ------------------------------------------------------------------------ */
 /* Legend keys (ggplot2's draw_key_*)                                        */
 /* ------------------------------------------------------------------------ */
 
@@ -357,6 +425,11 @@ cy_key_data cy_geom_key_defaults(const cy_layer *l, const cy_theme *t)
     k.label_padding = l->params.label_padding;
     k.label_r = l->params.label_r;
     k.label_size = l->params.linewidth == l->params.linewidth ? l->params.linewidth : l->params.label_size;
+    if (l->params.arrow.set_ && l->params.arrow.length > 0 && l->geom->draw_key == cy_draw_key_path) {
+        k.arrow = &l->params.arrow;
+        k.arrow_fill = cy_arrow_fill(&none, l, 0);
+        k.arrow_fill_set = l->params.arrow_fill != NULL;
+    }
     return k;
 }
 
@@ -374,8 +447,14 @@ void cy_draw_key_path(const cy_draw_ctx *c, const cy_key_data *k, double x0, dou
     double y = 0.5 * (y0 + y1), w = x1 - x0;
     double xs[2] = { x0 + 0.1 * w, x0 + 0.9 * w }, ys[2] = { y, y };
     double lwv = k->linewidth == k->linewidth ? k->linewidth : 0.5;
-    cy_draw_polyline(c->cv, xs, ys, 2, cy_with_alpha(k->colour, k->alpha), cy_lwd_px(c, lwv * CY_PT),
-                     k->linetype, 0);
+    cy_rgba col = cy_with_alpha(k->colour, k->alpha);
+    cy_draw_polyline(c->cv, xs, ys, 2, col, cy_lwd_px(c, lwv * CY_PT), k->linetype, 0);
+    if (k->arrow) { /* draw_key_path: the layer's arrow, at its own size */
+        const CyArrow *a = k->arrow;
+        int ends = strcmp(a->ends, "first") == 0 ? 1 : strcmp(a->ends, "both") == 0 ? 3 : 2;
+        cy_rgba fill = k->arrow_fill_set ? cy_with_alpha(k->arrow_fill, k->alpha) : col;
+        cy_draw_arrows(c, a, ends, xs, ys, 2, col, fill, cy_lwd_px(c, lwv * CY_PT), k->linetype);
+    }
 }
 
 void cy_draw_key_vline(const cy_draw_ctx *c, const cy_key_data *k, double x0, double y0, double x1, double y1)

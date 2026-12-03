@@ -381,6 +381,25 @@ typedef struct {
 } CyPlotArgs;
 
 /*
+ * Arrow heads (ggplot2's arrow(), from grid) for geom_segment(),
+ * geom_path(), geom_line(), geom_step() and annotate("segment"):
+ *   geom_segment(..., .arrow = arrow())
+ *   geom_path(..., .arrow = arrow(.length = 0.15, .ends = "both", .type = "closed"),
+ *             .arrow_fill = "white")
+ * Like arrow(angle, length, ends, type), the fields may be positional.
+ */
+typedef struct {
+    int _cy;
+    double angle;       /* half the head's opening, in degrees (30)        */
+    double length;      /* length of the head's sides (0.25)               */
+    const char *ends;   /* "last" (default), "first" or "both"             */
+    const char *type;   /* "open" (default) or "closed" (a filled triangle) */
+    const char *units;  /* of length: "inches" (default), "cm", "mm", "pt" */
+    int set_;           /* set by arrow(): the layer draws arrows          */
+} CyArrow;
+#define cy_arrow(...) ((CyArrow){ .angle = 30, .length = 0.25, .set_ = 1, ._cy = 0, __VA_ARGS__ })
+
+/*
  * Arguments shared by all geom_*() layer functions, like ggplot2's layer
  * arguments. Numeric fields left out are CY_NA (ggplot's default applies).
  * mapping and data may be given positionally:
@@ -466,6 +485,8 @@ typedef struct {
     int inherit_aes;        /* default 1 */
     int na_rm;
     int show_legend;        /* -1 = default (NA) */
+    CyArrow arrow;          /* segment, path, line, step: arrow heads  */
+    const char *arrow_fill; /* closed heads' fill (default: the colour) */
 } CyLayerArgs;
 
 #define CY_LAYER_ARGS(...)                                                     \
@@ -514,6 +535,8 @@ typedef struct {
     CyDoubles xs, ys, xmins, xmaxs, ymins, ymaxs, xends, yends;
     CyStrings labels;
     int na_rm;
+    CyArrow arrow;          /* annotate("segment"): arrow heads (see arrow()) */
+    const char *arrow_fill;
 } CyAnnotateArgs;
 #define CY_ANNOTATE_ARGS(...)                                                  \
     ((CyAnnotateArgs){ .x = CY_NA, .y = CY_NA, .xmin = CY_NA, .xmax = CY_NA,   \
@@ -1046,12 +1069,12 @@ struct CyLabeller {
     int per_variable_;   /* set by labeller() */
 };
 #define CY_LABELLER_(f, ...) ((CyLabeller){ .fn = f, .multi_line = -1, ._cy = 0, __VA_ARGS__ })
-#define label_value(...) CY_LABELLER_("label_value", __VA_ARGS__)
-#define label_both(...) CY_LABELLER_("label_both", __VA_ARGS__)
-#define label_context(...) CY_LABELLER_("label_context", __VA_ARGS__)
-#define label_wrap_gen(...) CY_LABELLER_("label_wrap_gen", .width = __VA_ARGS__)
-#define as_labeller(...) CY_LABELLER_(NULL, .lookup = __VA_ARGS__)
-#define labeller(...) ((CyLabeller){ .multi_line = -1, .per_variable_ = 1, ._cy = 0, __VA_ARGS__ })
+#define cy_label_value(...) CY_LABELLER_("label_value", __VA_ARGS__)
+#define cy_label_both(...) CY_LABELLER_("label_both", __VA_ARGS__)
+#define cy_label_context(...) CY_LABELLER_("label_context", __VA_ARGS__)
+#define cy_label_wrap_gen(...) CY_LABELLER_("label_wrap_gen", .width = __VA_ARGS__)
+#define cy_as_labeller(...) CY_LABELLER_(NULL, .lookup = __VA_ARGS__)
+#define cy_labeller(...) ((CyLabeller){ .multi_line = -1, .per_variable_ = 1, ._cy = 0, __VA_ARGS__ })
 
 /*
  * Facets (ggplot2's facet_wrap(), facet_grid()). The formula is positional:
@@ -1290,6 +1313,13 @@ CYPLOT_API void cyplot_free(CyPlot *p);
 /* Short names (define CYPLOT_NO_SHORT_NAMES to disable)                     */
 /* ------------------------------------------------------------------------ */
 #ifndef CYPLOT_NO_SHORT_NAMES
+#define arrow(...) cy_arrow(__VA_ARGS__)
+#define label_value(...) cy_label_value(__VA_ARGS__)
+#define label_both(...) cy_label_both(__VA_ARGS__)
+#define label_context(...) cy_label_context(__VA_ARGS__)
+#define label_wrap_gen(...) cy_label_wrap_gen(__VA_ARGS__)
+#define as_labeller(...) cy_as_labeller(__VA_ARGS__)
+#define labeller(...) cy_labeller(__VA_ARGS__)
 typedef CyImage Image;
 #define image_new      cy_image_new
 #define image_free     cy_image_free

@@ -5,6 +5,7 @@
 #ifndef CY_GRAMMAR_PLOT_H
 #define CY_GRAMMAR_PLOT_H
 
+#include "coord/view3d.h"
 #include "cyplot.h"
 #include "grammar/aes.h"
 #include "runtime/chain.h"
@@ -55,6 +56,8 @@ typedef struct cy_plot_impl {
     int polar;               /* coord_polar/radial(): 0 no, 1 theta = x, 2 theta = y */
     double polar_start, polar_dir;
     int radial;              /* coord_radial() */
+    int c3d;                 /* coord_3d() */
+    cy_view3d_params view3d;
     double rarc[2];          /* theta range in radians (reversed for reverse theta) */
     double rinner[2];        /* radius range, fraction of the panel (0.4 outer) */
     int r_inside;            /* the r axis is drawn inside the panel */

@@ -227,6 +227,7 @@ static CyPlot *impl_coord_flip_(CyCoordArgs a);
 static CyPlot *impl_coord_fixed_(CyCoordArgs a);
 static CyPlot *impl_coord_transform_(CyCoordArgs a);
 static CyPlot *impl_coord_polar_(CyCoordArgs a);
+static CyPlot *impl_coord_3d_(CyCoord3dArgs a);
 #define CY_PI_ 3.14159265358979323846
 static CyPlot *impl_coord_radial_(CyCoordArgs a);
 static CyPlot *impl_guides_(CyGuidesArgs a);
@@ -1223,6 +1224,38 @@ static CyPlot *impl_coord_cartesian_(CyCoordArgs a)
     d->ctrans[0] = d->ctrans[1] = CY_TRANS_IDENTITY;
     d->polar = 0;
     d->radial = 0;
+    d->c3d = 0;
+    return p;
+}
+
+/* coord_3d(): persp()'s view; the box spans the data, unexpanded */
+static CyPlot *impl_coord_3d_(CyCoord3dArgs a)
+{
+    CyPlot *p = cy_plot_self();
+    if (p == &plot_sink || cy_obj_failed(&p->obj)) return p;
+    double nums[7] = { a.theta, a.phi, a.r, a.d, a.expand, a.ltheta, a.lphi };
+    static const char *const names[7] = { "theta", "phi", "r", "d", "expand", "ltheta", "lphi" };
+    for (int k = 0; k < 7; k++)
+        if (!isfinite(nums[k])) {
+            cy_obj_fail(&p->obj, "coord_3d(.%s): %s must be a finite number", names[k], names[k]);
+            return p;
+        }
+    if (!(a.r > 0) || !(a.d > 0)) {
+        cy_obj_fail(&p->obj, "coord_3d(.%s): %s must be positive", a.r > 0 ? "d" : "r", a.r > 0 ? "d" : "r");
+        return p;
+    }
+    if (a.shade == a.shade && !(a.shade >= 0)) {
+        cy_obj_fail(&p->obj, "coord_3d(.shade): shade must be zero or more (NA: no shading)");
+        return p;
+    }
+    CyCoordArgs none = CY_COORD_ARGS();
+    none.expand = 0;
+    impl_coord_cartesian_(none);
+    cy_plot_impl *d = p->impl_;
+    d->c3d = 1;
+    d->view3d = (cy_view3d_params){ .theta = a.theta, .phi = a.phi, .r = a.r, .d = a.d, .scale = a.scale != 0,
+                                    .expand = a.expand, .ltheta = a.ltheta, .lphi = a.lphi, .shade = a.shade,
+                                    .box = a.box != 0, .axes = a.axes != 0 };
     return p;
 }
 

@@ -11,6 +11,8 @@ describes. Releases are made with the [release checklist](docs/releasing.md).
 
 - **3D plots (in progress):** `z` as a position aesthetic with its own
   scale: `scale_z_continuous()`, `zlim()` and `labs(.z)`.
+- **`coord_3d()`** with `persp()`'s viewing parameters; its projection
+  matches R's `persp()` and `trans3d()` (the drawing is in progress).
 
 ## [1.0.0] - 2026-12-03
 

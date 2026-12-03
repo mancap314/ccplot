@@ -6,10 +6,13 @@
 #include "cyplot.h"
 #include "grammar/build.h"
 #include "grammar/plot.h"
+#include "coord/view3d.h"
 #include "test.h"
 
 #include <math.h>
 #include <string.h>
+
+#include "persp_reference.inc"
 
 /* The z scale of `pz` must match the y scale of `py` (same data, same
  * settings): range, view range, breaks and labels. */
@@ -97,4 +100,68 @@ static void test_z_scale(void)
     cyplot_clear_error();
 }
 
-TEST_MAIN(TEST_CASE(test_z_scale))
+/* coord_3d()'s transform against R's persp() matrices and trans3d()
+ * projections (tools/ref/persp.R), for six views. */
+static void test_persp_transform(void)
+{
+    for (int c = 0; c < (int)(sizeof persp_cases / sizeof *persp_cases); c++) {
+        const persp_case *pc = &persp_cases[c];
+        cy_view3d_params vp = { .theta = pc->theta, .phi = pc->phi, .r = pc->r, .d = pc->d,
+                                .scale = pc->scale, .expand = pc->expand };
+        cy_view3d v;
+        cy_view3d_init(&v, &vp, persp_x, persp_y, persp_z);
+        for (int i = 0; i < 4; i++)
+            for (int j = 0; j < 4; j++) CHECK_NEAR(v.m[i][j], pc->m[i][j], 1e-12);
+        for (int k = 0; k < 4; k++) {
+            double px, py, depth;
+            cy_view3d_project(&v, persp_pts[k][0], persp_pts[k][1], persp_pts[k][2], &px, &py, &depth);
+            CHECK_NEAR(px, pc->proj[k][0], 1e-12);
+            CHECK_NEAR(py, pc->proj[k][1], 1e-12);
+            CHECK(depth > 0);
+        }
+    }
+}
+
+/* coord_3d(): its settings, persp()'s defaults, an unexpanded box */
+static void test_coord_3d(void)
+{
+    cyplot_clear_error();
+    Plot *p = cyplot(mtcars, aes("wt", "mpg", .z = "qsec"))->geom_point()->coord_3d()->$$;
+    REQUIRE(!cyplot_failed(p));
+    const cy_view3d_params *v = &p->impl_->view3d;
+    CHECK_EQ_INT(p->impl_->c3d, 1);
+    CHECK_NEAR(v->theta, 0, 0);
+    CHECK_NEAR(v->phi, 15, 0);
+    CHECK_NEAR(v->r, sqrt(3), 1e-15);
+    CHECK_NEAR(v->d, 1, 0);
+    CHECK_EQ_INT(v->scale, 1);
+    CHECK(v->shade != v->shade);
+    cy_built b;
+    char err[200];
+    REQUIRE(cy_build(p->impl_, &b, err, sizeof err) == 0);
+    CHECK_NEAR(b.xr[0][0], 1.513, 1e-12); /* wt's range, unexpanded */
+    CHECK_NEAR(b.xr[0][1], 5.424, 1e-12);
+    CHECK_NEAR(b.zr[0], 14.5, 1e-12);
+    CHECK_NEAR(b.zr[1], 22.9, 1e-12);
+    cy_built_free(&b);
+    /* another coordinate system replaces it */
+    $(p)->coord_cartesian();
+    CHECK_EQ_INT(p->impl_->c3d, 0);
+    $(p)->coord_3d(.theta = 30, .phi = 20, .scale = 0, .shade = 0.5);
+    CHECK_NEAR(p->impl_->view3d.theta, 30, 0);
+    CHECK_EQ_INT(p->impl_->view3d.scale, 0);
+    CHECK_NEAR(p->impl_->view3d.shade, 0.5, 0);
+    cyplot_free(p);
+
+    /* errors name the argument */
+    p = cyplot(mtcars, aes("wt", "mpg", .z = "qsec"))->coord_3d(.r = -1)->$$;
+    CHECK(strstr(cyplot_last_error(), "coord_3d(.r)") != NULL);
+    cyplot_free(p);
+    cyplot_clear_error();
+    p = cyplot(mtcars, aes("wt", "mpg", .z = "qsec"))->coord_3d(.theta = INFINITY)->$$;
+    CHECK(strstr(cyplot_last_error(), "coord_3d(.theta)") != NULL);
+    cyplot_free(p);
+    cyplot_clear_error();
+}
+
+TEST_MAIN(TEST_CASE(test_z_scale), TEST_CASE(test_persp_transform), TEST_CASE(test_coord_3d))

@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 171 / 183 tasks done. Current phase: Phase 13, 3D plots (Phases 0–12 complete; v0.1.0 tagged after Phase 5, v0.2.0 after Phase 11, v1.0.0 after Phase 12).
+**Status:** 172 / 183 tasks done. Current phase: Phase 13, 3D plots (Phases 0–12 complete; v0.1.0 tagged after Phase 5, v0.2.0 after Phase 11, v1.0.0 after Phase 12).
 
 ---
 
@@ -214,7 +214,7 @@ As everywhere, implemented from R's documentation and observed behaviour,
 never by translating R's (GPL) source. Every 2D plot stays unchanged.
 - [x] Design in PLAN.md: API (`aes(x, y, z)`, `coord_3d()`, `geom_surface()`), the viewing transform, the box, axes and depth-ordering rules, what is out of scope (interactive rotation, transparency sorting across intersecting surfaces)
 - [x] z as a position aesthetic: a trained z scale (continuous, with transforms, breaks, labels, limits), `scale_z_continuous()`, `zlim()`, `labs(.z = ...)`
-- [ ] `coord_3d(.theta, .phi, .r, .d, .expand, .scale)`: data → unit box → perspective projection into the panel, as `persp()`/`trans3d()`; projected points checked against R for several views
+- [x] `coord_3d(.theta, .phi, .r, .d, .expand, .scale)`: data → unit box → perspective projection into the panel, as `persp()`/`trans3d()`; projected points checked against R for several views
 - [ ] The 3D panel: the box with its back faces filled and gridded (`panel.background`, `panel.grid`), front edges optional; drawn under the data
 - [ ] 3D axes: x, y and z along the visible box edges chosen from the view, with ticks, tick labels and titles placed and justified in projected space; theme elements reused (`axis.text`, `axis.ticks`, `axis.title`)
 - [ ] Depth-sorted drawing: the layers' primitives (points, segments, polygons) collected with their depth and drawn far to near (painter's algorithm), deterministic for ties, the same in PNG, SVG and PDF

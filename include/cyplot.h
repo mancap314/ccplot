@@ -885,6 +885,30 @@ typedef struct {
     double thetalim[2], rlim[2];
     int deprecated_; /* private: set by deprecated names (CY_COORD_ARGS_DEPRECATED_) */
 } CyCoordArgs;
+
+/*
+ * coord_3d(): a 3D view of x, y and z (aes(.z = ...)), projected as R's
+ * persp() does, with its parameters and defaults:
+ *   ->coord_3d(.theta = 30, .phi = 30)
+ * .theta, .phi: azimuth and colatitude of the view, in degrees (0, 15);
+ * .r: the eye's distance from the box centre (sqrt(3)); .d: the strength
+ * of the perspective, larger values weaker (1); .scale: 1 (each axis fills
+ * the box) or 0 (the data keep their proportions); .expand: z expansion
+ * (1). Surfaces are shaded with .shade (NA: no shading) from the light
+ * direction .ltheta, .lphi (-135, 0). .box, .axes: draw the box and the
+ * axes (1). The box spans the data (or the scales' limits), unexpanded.
+ */
+typedef struct {
+    int _cy;
+    double theta, phi, r, d;
+    int scale;
+    double expand, ltheta, lphi, shade;
+    int box, axes;
+} CyCoord3dArgs;
+#define CY_COORD3D_ARGS(...)                                                   \
+    ((CyCoord3dArgs){ .theta = 0, .phi = 15, .r = 1.7320508075688772, .d = 1,  \
+                      .scale = 1, .expand = 1, .ltheta = -135, .lphi = 0,      \
+                      .shade = CY_NA, .box = 1, .axes = 1, ._cy = 0, __VA_ARGS__ })
 #define CY_COORD_ARGS(...)                                                     \
     ((CyCoordArgs){ .xlim = { CY_NA, CY_NA }, .ylim = { CY_NA, CY_NA },        \
                     .thetalim = { CY_NA, CY_NA }, .rlim = { CY_NA, CY_NA },     \
@@ -1294,6 +1318,7 @@ CYPLOT_API void cy_string_free(char *s);
     M(CyPlot *, coord_fixed_, (CyCoordArgs a), CY_PLOT_SINK)                   \
     M(CyPlot *, coord_transform_, (CyCoordArgs a), CY_PLOT_SINK)               \
     M(CyPlot *, coord_polar_, (CyCoordArgs a), CY_PLOT_SINK)                   \
+    M(CyPlot *, coord_3d_, (CyCoord3dArgs a), CY_PLOT_SINK)                    \
     M(CyPlot *, coord_radial_, (CyCoordArgs a), CY_PLOT_SINK)                  \
     M(CyPlot *, guides_, (CyGuidesArgs a), CY_PLOT_SINK)                       \
     M(CyPlot *, theme_grey_, (CyThemeBaseArgs a), CY_PLOT_SINK)                \
@@ -1490,6 +1515,7 @@ typedef CyPlot Plot;
 #define coord_transform(...) coord_transform_(CY_COORD_ARGS(__VA_ARGS__))
 #define coord_trans(...) coord_transform_(CY_COORD_ARGS_DEPRECATED_(cy_deprecated_coord_trans_, __VA_ARGS__))
 #define coord_polar(...) coord_polar_(CY_COORD_ARGS(.direction = 1, __VA_ARGS__))
+#define coord_3d(...) coord_3d_(CY_COORD3D_ARGS(__VA_ARGS__))
 #define coord_radial(...) \
     coord_radial_(CY_COORD_ARGS(.end = CY_NA, .r_axis_inside = CY_NA, __VA_ARGS__))
 #define position_dodge(...) cy_position_dodge(__VA_ARGS__)

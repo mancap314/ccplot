@@ -794,6 +794,10 @@ int cy_plot_record_pool(const cy_plot_impl *p, double dpi, cy_fontset *fs, cy_dl
     double bbx[2] = { 0, 1 }, bby[2] = { 0, 1 };
     if (polar && p->radial) polar_bbox(p->rarc, p->rinner, bbx, bby);
     if (polar) g.respect = (bby[1] - bby[0]) / (bbx[1] - bbx[0]); /* Coord$aspect() */
+    if (p->c3d) { /* Phase 13: the 3D panel is drawn from the next task on */
+        snprintf(err, errsz, "coord_3d(): 3D drawing is not available yet");
+        goto done;
+    }
     if (p->ctrans[0] || p->ctrans[1] || polar)
         for (int i = 0; i < p->nlayers; i++)
             if (p->layers[i].geom == &CY_GEOM_RASTER) {

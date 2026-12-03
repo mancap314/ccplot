@@ -269,6 +269,11 @@ and fix iterations. Each phase ends with passing tests and a short demo image.
 **Everyday-ggplot coverage (about 80%) is reached after Phase 9: roughly
 20–25 sessions in total.**
 
+### Phase 13: 3D plots (beyond ggplot2)
+
+ggplot2 has no 3D. cyplot adds static 3D views projected onto the 2D
+canvas, as R's `persp()` draws them. The design below is section 8.
+
 ---
 
 ## 5. Testing strategy
@@ -311,3 +316,107 @@ and fix iterations. Each phase ends with passing tests and a short demo image.
 - **Loess and the stats numerics.** These are validated against R output.
 - **Text quality.** `stb_truetype` has no hinting, so small fonts may look
   soft. The fallback is rendering glyphs with 3× horizontal oversampling.
+
+---
+
+## 8. 3D plots (Phase 13)
+
+### Scope
+
+- **In:** static perspective views of points, lines and surfaces inside a
+  box, with axes, legends, facets and themes; PNG, SVG and PDF alike.
+- **Out:** interactive rotation; lighting beyond Lambert shading; correct
+  ordering of surfaces that intersect each other, or of translucent
+  surfaces (the painter's algorithm draws whole primitives, so
+  intersecting polygons can be wrong where they cross; `persp()` has the
+  same limit); 3D text, arrows and other geoms (they fail with an error
+  under `coord_3d`); polar and transformed coordinates in 3D.
+- **R's licence:** `persp()` and `trans3d()` are GPL. Everything here is
+  derived from R's documentation and from the matrices and colours R
+  returns, checked numerically against R, never translated from its source.
+
+### API
+
+```c
+cyplot(df, aes("x", "y", .z = "z", .colour = "g"))
+    ->geom_point()
+    ->coord_3d(.theta = 30, .phi = 30)           /* persp()'s view */
+    ->labs(.z = "height")
+    ->render(600, 500);
+
+cyplot(volcano_df, aes("x", "y", .z = "z", .fill = "z"))
+    ->geom_surface(.colour = "grey30", .linewidth = 0.2)
+    ->coord_3d(.theta = 135, .phi = 30, .ltheta = -120, .shade = 0.75);
+```
+
+- **`z` is a position aesthetic** under `coord_3d`, with its own trained
+  scale: `scale_z_continuous(.name, .limits, .breaks, .labels, .transform,
+  .expand)`, `zlim()`, `labs(.z)`. Without `coord_3d`, `z` keeps its 2D
+  meaning (the height of `geom_contour`) and is not a position.
+- **`coord_3d(.theta, .phi, .r, .d, .scale, .expand)`**: persp()'s viewing
+  parameters with its defaults (`theta = 0`, `phi = 15`, `r = sqrt(3)`,
+  `d = 1`, `scale = 1`, `expand = 1`), plus shading for surfaces:
+  `.ltheta`, `.lphi` (light direction, default -135 and 0) and `.shade`
+  (NA: no shading). `.box = 1`, `.axes = 1` toggle the box and the axes.
+- **`geom_surface()`**: gridded x, y, z (one row per grid point, like
+  `geom_raster`) drawn as quads. Fill from the fill scale (mapped, e.g. to
+  z) or a constant; edges as a wireframe from `.colour` and `.linewidth`;
+  `.fill = "NA"` gives a wireframe alone.
+- **Points and lines**: `geom_point`, `geom_path`, `geom_line` (and
+  `geom_segment` with `zend`, later) accept z under `coord_3d`.
+
+### The viewing transform
+
+As `persp()` documents and returns it (the 4x4 matrix used by
+`trans3d()`), a data point goes through:
+
+1. **Scaling into the unit box:** each axis to [-1, 1] over its view range
+   (`scale = 1`), or all axes by the largest range so the data keep their
+   proportions (`scale = 0`); z is then multiplied by `expand`.
+2. **Rotation:** about the z axis by `-theta` (azimuth) and about the x
+   axis by `phi` (colatitude), the viewer looking down from above.
+3. **Translation** of the eye to distance `r` from the box centre, and
+   **perspective**: the homogeneous w grows with depth, `d` > 1 weakening
+   and `d` < 1 strengthening the perspective.
+
+The projected (x, y) are then fitted into the panel, keeping their aspect
+ratio, as `persp()` fits them into the plot region. The matrix is checked
+against `persp()`'s return value for several views, and projected points
+against `trans3d()`.
+
+### Drawing
+
+- **The box:** of its 6 faces, the 3 facing away from the viewer are drawn
+  first, filled with `panel.background` and gridded with `panel.grid` at
+  the breaks; the front edges are drawn on top when `.box = 1`.
+- **Axes:** each of x, y and z is drawn along one visible box edge chosen
+  from the view (the edge on the outline nearest the viewer for x and y,
+  a vertical outline edge for z), with ticks pointing out of the box, tick
+  labels and the title placed and justified in projected space. They use
+  `axis.text`, `axis.ticks` and `axis.title`.
+- **Depth-sorted primitives:** under `coord_3d`, geoms do not draw. They
+  emit primitives (a point, a segment, a polygon) with their projected
+  coordinates, style and depth (the eye-space distance of their centre).
+  After all layers, the primitives are sorted far to near and drawn: the
+  painter's algorithm. Ties keep layer order, then row order, so the
+  output is deterministic and the same in PNG, SVG and PDF.
+- **Lines** are emitted as one segment per data step so they interleave
+  correctly with points and surfaces.
+- **Shading:** a facet's colour is multiplied by `((1 + c) / 2)^shade`,
+  `c` the cosine between the facet's normal and the light, as `persp()`
+  documents.
+
+### Layout
+
+The 3D panel replaces the panel area; its axes live inside the panel
+(there are no axis rows and columns around it). Titles, legends, facets
+and themes work as in 2D: each facet panel gets its own view of the same
+box. The z scale feeds legends like any other scale when z is also mapped
+to fill or colour.
+
+### Performance
+
+A 200 x 200 surface is 40,000 quads (80,000 triangles): projection and
+sorting are O(n log n), and the drawing reuses the raster engine's
+polygon fill. Target: within the time of the equivalent 2D plot
+(`geom_raster` of the same grid, a 2D scatter of the same points).

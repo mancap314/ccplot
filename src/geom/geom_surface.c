@@ -108,8 +108,8 @@ static cy_rgba cell_fill(const cy_ldata *d, const cy_layer *l, const int r[4])
 
 static void draw_surface3d(const cy_draw_ctx *c, const cy_ldata *d, const cy_layer *l)
 {
-    const double *z = cy_ldata_num(d, CY_A_Z);
-    if (!z) return;
+    const double *x = cy_ldata_num(d, CY_A_X), *y = cy_ldata_num(d, CY_A_Y), *z = cy_ldata_num(d, CY_A_Z);
+    if (!x || !y || !z) return;
     grid_t g;
     if (grid_build(&g, d)) {
         c->prims->oom = 1;
@@ -127,9 +127,15 @@ static void draw_surface3d(const cy_draw_ctx *c, const cy_ldata *d, const cy_lay
                 depth += w / 4;
             }
             if (!ok) continue; /* an NA z: a hole */
+            cy_rgba fill = cell_fill(d, l, r);
+            /* coord_3d(.shade): Lambert shading of the fill (persp()'s) */
+            double cx[4] = { x[r[0]], x[r[1]], x[r[2]], x[r[3]] }, cyy[4] = { y[r[0]], y[r[1]], y[r[2]], y[r[3]] };
+            double cz[4] = { z[r[0]], z[r[1]], z[r[2]], z[r[3]] };
+            double sh = cy_frame3d_shade(c->f3, cx, cyy, cz, 4);
+            fill.r *= (float)sh, fill.g *= (float)sh, fill.b *= (float)sh;
             cy_rgba col = cy_geom_colour(d, l, r[0]);
             double lw = cy_lwd_px(c, cy_geom_linewidth(d, l, r[0]) * CY_PT);
-            cy_prims_polygon(c->prims, xy, 4, depth, cell_fill(d, l, r), col, lw, cy_geom_linetype(d, l, r[0]));
+            cy_prims_polygon(c->prims, xy, 4, depth, fill, col, lw, cy_geom_linetype(d, l, r[0]));
         }
     grid_free(&g);
 }
@@ -157,6 +163,10 @@ static void draw_surface(const cy_draw_ctx *c, const cy_ldata *d, const cy_layer
             if (fill.a > 0) cy_canvas_fill_path(c->cv, &p, CY_FILL_NONZERO, fill);
             cy_rgba col = cy_geom_colour(d, l, r[0]);
             double lw = cy_lwd_px(c, cy_geom_linewidth(d, l, r[0]) * CY_PT);
+            if (col.a <= 0 && fill.a >= 1) { /* no edges: close the seams between cells */
+                col = fill;
+                lw = 0.75;
+            }
             if (col.a > 0 && lw > 0) {
                 cy_stroke_style st = cy_stroke_style_default(lw);
                 st.join = CY_JOIN_ROUND;

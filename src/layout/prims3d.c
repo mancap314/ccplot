@@ -127,7 +127,10 @@ void cy_prims_draw(const cy_prims *s, CyCanvas *cv)
             for (int k = 1; k < p->npt; k++) cy_path_line_to(&path, v[2 * k], v[2 * k + 1]);
             cy_path_close(&path);
             if (p->fill.a > 0) cy_canvas_fill_path(cv, &path, CY_FILL_NONZERO, p->fill);
-            stroke(cv, &path, p->colour, p->lwd, p->linetype, 1, 0);
+            if (p->colour.a <= 0 && p->fill.a >= 1)
+                stroke(cv, &path, p->fill, 0.75, NULL, 1, 0); /* closes the seams between neighbours */
+            else
+                stroke(cv, &path, p->colour, p->lwd, p->linetype, 1, 0);
             break;
         }
     }

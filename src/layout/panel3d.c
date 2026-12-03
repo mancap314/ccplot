@@ -14,6 +14,23 @@ static const int FACE[6][4] = {
     { 0, 4, 6, 2 }, { 1, 3, 7, 5 }, { 0, 1, 5, 4 }, { 2, 6, 7, 3 }, { 0, 2, 3, 1 }, { 4, 5, 7, 6 },
 };
 
+double cy_frame3d_shade(const cy_frame3d *f, const double *x, const double *y, const double *z, int n)
+{
+    if (!(f->shade == f->shade) || n < 3) return 1;
+    /* the normal from the diagonals (a quad) or two edges (a triangle), in
+     * the scaled box */
+    double a[3], b[3];
+    int i2 = n >= 4 ? 2 : 1, j0 = n >= 4 ? 1 : 0, j1 = n >= 4 ? 3 : 2;
+    a[0] = (x[i2] - x[0]) * f->s[0], a[1] = (y[i2] - y[0]) * f->s[1], a[2] = (z[i2] - z[0]) * f->s[2];
+    b[0] = (x[j1] - x[j0]) * f->s[0], b[1] = (y[j1] - y[j0]) * f->s[1], b[2] = (z[j1] - z[j0]) * f->s[2];
+    double nx = a[1] * b[2] - a[2] * b[1], ny = a[2] * b[0] - a[0] * b[2], nz = a[0] * b[1] - a[1] * b[0];
+    double len = sqrt(nx * nx + ny * ny + nz * nz);
+    if (!(len > 0)) return 1;
+    if (nz < 0) nx = -nx, ny = -ny, nz = -nz; /* upward */
+    double d = (nx * f->light[0] + ny * f->light[1] + nz * f->light[2]) / len;
+    return pow((1 + d) / 2, f->shade);
+}
+
 void cy_frame3d_corner(const cy_frame3d *f, int k, double *x, double *y, double *z)
 {
     *x = f->xr[k & 1];
@@ -32,6 +49,25 @@ void cy_frame3d_init(cy_frame3d *f, const cy_view3d_params *p, const double xr[2
     memset(f, 0, sizeof *f);
     for (int k = 0; k < 2; k++) f->xr[k] = xr[k], f->yr[k] = yr[k], f->zr[k] = zr[k];
     cy_view3d_init(&f->v, p, xr, yr, zr);
+    /* the box scaling, as cy_view3d_init() applies it */
+    const double *r[3] = { xr, yr, zr };
+    double big = 0;
+    for (int k = 0; k < 3; k++) {
+        double w = fabs(r[k][1] - r[k][0]);
+        if (!(w > 0)) w = 1;
+        f->s[k] = 2 / w;
+        if (w > big) big = w;
+    }
+    if (!p->scale)
+        for (int k = 0; k < 3; k++) f->s[k] = 2 / big;
+    f->s[2] *= p->expand;
+    /* the light: from azimuth ltheta and colatitude lphi, as the eye's
+     * direction from theta and phi */
+    const double deg = 3.14159265358979323846 / 180;
+    f->light[0] = sin(p->ltheta * deg) * cos(p->lphi * deg);
+    f->light[1] = -cos(p->ltheta * deg) * cos(p->lphi * deg);
+    f->light[2] = sin(p->lphi * deg);
+    f->shade = p->shade;
     double x0 = INFINITY, x1 = -INFINITY, y0 = INFINITY, y1 = -INFINITY;
     for (int k = 0; k < 8; k++) {
         double x, y, z, X, Y, W;

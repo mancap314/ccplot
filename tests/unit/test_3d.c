@@ -18,6 +18,7 @@
 #include <string.h>
 
 #include "persp_reference.inc"
+#include "shade_reference.inc"
 
 /* The z scale of `pz` must match the y scale of `py` (same data, same
  * settings): range, view range, breaks and labels. */
@@ -501,6 +502,47 @@ static void test_surface(void)
     df_free(s);
 }
 
+/* Shading against the colours R's persp() drew 104 facets with
+ * (tools/ref/shade.R): within one level in 255 (R's rounding) */
+static void test_shading(void)
+{
+    for (int k = 0; k < (int)(sizeof shade_cases / sizeof *shade_cases); k++) {
+        const shade_case *sc = &shade_cases[k];
+        cy_view3d_params vp = { .theta = sc->theta, .phi = sc->phi, .r = sqrt(3), .d = 1, .scale = sc->scale,
+                                .expand = sc->expand, .ltheta = sc->ltheta, .lphi = sc->lphi, .shade = sc->shade };
+        const double xr[2] = { 0, sc->xmax }, yr[2] = { 0, 1 }, zr[2] = { -sc->zl, sc->zl };
+        cy_frame3d f;
+        cy_frame3d_init(&f, &vp, xr, yr, zr, (cy_box){ 0, 0, 100, 100 }, 0);
+        double x[4] = { 0, sc->xmax, sc->xmax, 0 }, y[4] = { 0, 0, 1, 1 }, z[4];
+        for (int i = 0; i < 4; i++) z[i] = sc->a * x[i] + sc->b * y[i];
+        double sh = cy_frame3d_shade(&f, x, y, z, 4);
+        for (int c = 0; c < 3; c++) CHECK_NEAR(sc->base[c] * sh, sc->drawn[c], 1.0);
+    }
+    /* no shade: 1 */
+    cy_view3d_params vp = { .theta = 30, .phi = 30, .r = sqrt(3), .d = 1, .scale = 1, .expand = 1, .shade = NAN };
+    cy_frame3d f;
+    const double r01[2] = { 0, 1 };
+    cy_frame3d_init(&f, &vp, r01, r01, r01, (cy_box){ 0, 0, 100, 100 }, 0);
+    double x[4] = { 0, 1, 1, 0 }, y[4] = { 0, 0, 1, 1 }, z[4] = { 0, 1, 0, 1 };
+    CHECK_NEAR(cy_frame3d_shade(&f, x, y, z, 4), 1, 0);
+
+    cyplot_clear_error();
+    DataFrame *s = surface_df(41, 41, 0);
+    golden_plot("surface3d_shaded",
+                cyplot(s, aes("x", "y", .z = "z"))
+                    ->geom_surface(.fill = "lightblue", .colour = "NA")
+                    ->coord_3d(.theta = 30, .phi = 30, .shade = 0.75, .ltheta = -120)
+                    ->render(460, 400));
+    golden_plot("surface3d_shaded_fill",
+                cyplot(s, aes("x", "y", .z = "z", .fill = "z"))
+                    ->geom_surface(.colour = "grey40", .linewidth = 0.05)
+                    ->scale_fill_distiller(.palette = "Spectral")
+                    ->coord_3d(.theta = 135, .phi = 40, .shade = 0.5)
+                    ->theme_minimal()
+                    ->render(520, 420));
+    df_free(s);
+}
+
 TEST_MAIN(TEST_CASE(test_z_scale), TEST_CASE(test_persp_transform), TEST_CASE(test_coord_3d),
           TEST_CASE(test_panel_3d), TEST_CASE(test_axes_3d), TEST_CASE(test_prims_sort),
-          TEST_CASE(test_scatter_3d), TEST_CASE(test_lines_3d), TEST_CASE(test_surface))
+          TEST_CASE(test_scatter_3d), TEST_CASE(test_lines_3d), TEST_CASE(test_surface), TEST_CASE(test_shading))

@@ -19,6 +19,9 @@ typedef struct {
     double xr[2], yr[2], zr[2]; /* the box, transformed data units */
     double scale, cx, cy;       /* projected units to px, about the centre */
     double mx, my;              /* projected centre of the box */
+    /* shading (persp()'s shade, ltheta, lphi): the box scaling of each
+     * axis, the light direction in the box, the exponent (NaN: none) */
+    double s[3], light[3], shade;
 } cy_frame3d;
 
 /* Fits the projected box into `area` (keeping its aspect), inset by `inset`
@@ -29,6 +32,12 @@ void cy_frame3d_init(cy_frame3d *f, const cy_view3d_params *p, const double xr[2
 /* Device position and depth (larger: farther) of a data point. */
 void cy_frame3d_map(const cy_frame3d *f, double x, double y, double z, double *dx, double *dy,
                     double *depth);
+
+/* The shade of a planar facet through 3 or 4 data points, as persp()
+ * documents it: ((1 + d) / 2)^shade, d the cosine between the facet's
+ * upward normal (in the scaled box, scale and expand included) and the
+ * light; 1 without shading. */
+double cy_frame3d_shade(const cy_frame3d *f, const double *x, const double *y, const double *z, int n);
 
 /* Corner k of the box: bit 0 x high, bit 1 y high, bit 2 z high. */
 void cy_frame3d_corner(const cy_frame3d *f, int k, double *x, double *y, double *z);

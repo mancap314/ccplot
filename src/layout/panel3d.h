@@ -1,0 +1,53 @@
+/*
+ * The 3D panel of coord_3d(): the view fitted into the panel, the box with
+ * its back faces filled and gridded, and its front edges.
+ * SPDX-License-Identifier: MIT
+ */
+#ifndef CY_LAYOUT_PANEL3D_H
+#define CY_LAYOUT_PANEL3D_H
+
+#include "coord/view3d.h"
+#include "layout/gtable.h"
+#include "raster/canvas.h"
+#include "scale/scale.h"
+#include "theme/theme.h"
+
+/* A view fitted into a device rectangle. */
+typedef struct {
+    cy_view3d v;
+    double xr[2], yr[2], zr[2]; /* the box, transformed data units */
+    double scale, cx, cy;       /* projected units to px, about the centre */
+    double mx, my;              /* projected centre of the box */
+} cy_frame3d;
+
+/* Fits the projected box into `area` (keeping its aspect), inset by `inset`
+ * px on every side. */
+void cy_frame3d_init(cy_frame3d *f, const cy_view3d_params *p, const double xr[2], const double yr[2],
+                     const double zr[2], cy_box area, double inset);
+
+/* Device position and depth (larger: farther) of a data point. */
+void cy_frame3d_map(const cy_frame3d *f, double x, double y, double z, double *dx, double *dy,
+                    double *depth);
+
+/* Corner k of the box: bit 0 x high, bit 1 y high, bit 2 z high. */
+void cy_frame3d_corner(const cy_frame3d *f, int k, double *x, double *y, double *z);
+
+/* The 3 walls behind the data: of each pair of opposite faces (x low,
+ * x high, y low, y high, z low, z high), the one farther from the eye. */
+void cy_frame3d_back_faces(const cy_frame3d *f, int back[6]);
+
+typedef struct {
+    cy_rect_el panel_bg;
+    cy_rect_el border;                 /* panel.border: outlines the back faces */
+    cy_line_el grid_x, grid_y, grid_z; /* lines at the x, y and z breaks */
+    cy_line_el edge;                   /* the front edges */
+} cy_theme3d;
+
+/* The back faces, filled and gridded at the breaks (drawn first). */
+void cy_draw_box3d_back(CyCanvas *cv, const cy_frame3d *f, const cy_theme3d *t, const cy_breaks *xb,
+                        const cy_breaks *yb, const cy_breaks *zb, double lw);
+
+/* The edges between two front faces (drawn last, over the data). */
+void cy_draw_box3d_front(CyCanvas *cv, const cy_frame3d *f, const cy_theme3d *t, double lw);
+
+#endif /* CY_LAYOUT_PANEL3D_H */

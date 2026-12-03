@@ -449,7 +449,7 @@ Every `colour` scale has a `color` spelling: `scale_color_manual`,
 | `coord_transform()` | `.x`, `.y`: `"log10"`, `"sqrt"`, `"reverse"`; positions transformed after stats, straight lines bend. `coord_trans()` is its deprecated name |
 | `coord_polar()` | `.theta` (`"x"` or `"y"`), `.start` (radians from 12 o'clock), `.direction` (1 clockwise, -1) |
 | `coord_radial()` | `.theta`, `.start`, `.end` (partial arcs), `.inner_radius` (0-1, a donut), `.expand`, `.reverse` (`"none"`, `"theta"`, `"r"`, `"thetar"`), `.r_axis_inside`, `.thetalim`, `.rlim` |
-| `coord_3d()` | A 3D view of x, y and z (`aes(.z = ...)`), projected as R's `persp()` does: `.theta`, `.phi` (degrees; 0, 15), `.r` (eye distance, sqrt(3)), `.d` (perspective strength, 1), `.scale` (1: each axis fills the box; 0: proportions kept), `.expand` (z, 1); `.shade`, `.ltheta`, `.lphi` shade surfaces; `.box`, `.axes`. The box spans the data, unexpanded. *In progress: the drawing comes in the next Phase 13 steps.* |
+| `coord_3d()` | A 3D view of x, y and z (`aes(.z = ...)`), projected as R's `persp()` does: `.theta`, `.phi` (degrees; 0, 15), `.r` (eye distance, sqrt(3)), `.d` (perspective strength, 1), `.scale` (1: each axis fills the box; 0: proportions kept), `.expand` (z, 1); `.shade`, `.ltheta`, `.lphi` shade surfaces; `.box`, `.axes`. The box spans the data, unexpanded. The three walls behind the data are filled with `panel.background` (outlined with `panel.border`) and gridded at the breaks; the front edges are dotted. *In progress: the data and the axes come in the next Phase 13 steps.* |
 
 ## 12. Facets
 

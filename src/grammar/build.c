@@ -821,8 +821,8 @@ int cy_build_pool(const cy_plot_impl *p, struct cy_pool *pool, cy_built *b, char
             goto fail;
         }
     }
-    /* the z axis (coord_3d()) */
-    if (b->has_z) {
+    /* the z axis (coord_3d(); without z data, [0, 1] as x and y) */
+    if (b->has_z || p->c3d) {
         double nolim[2] = { NAN, NAN };
         cy_scale_view_range(&b->zs, nolim, p->expand, b->zr);
         if (cy_scale_breaks(&b->zs, b->zr, &b->zb)) {

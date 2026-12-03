@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+#include "layout/panel3d.h"
 #include "layout/render.h"
 #include "runtime/thread.h"
 #include "draw/dlist.h"
@@ -590,6 +591,7 @@ int cy_plot_record_pool(const cy_plot_impl *p, double dpi, cy_fontset *fs, cy_dl
         const char *t = xt;
         xt = yt, yt = t;
     }
+    if (p->c3d) xt = yt = NULL; /* coord_3d(): the axes are inside the panel */
     /* per panel: breaks and range of the bottom (h) and left (v) axes */
     const cy_breaks *hb[CY_FACET_MAX_PANELS], *vb[CY_FACET_MAX_PANELS];
     const double *hrange[CY_FACET_MAX_PANELS], *vrange[CY_FACET_MAX_PANELS];
@@ -650,6 +652,10 @@ int cy_plot_record_pool(const cy_plot_impl *p, double dpi, cy_fontset *fs, cy_dl
     for (int q = 0; q < np; q++) {
         panel_axes(p, &b, q, &ax[q], &ay[q]);
         int rr = fl->row[q], cc = fl->col[q];
+        if (p->c3d) { /* no axes around a 3D panel */
+            ax[q] = ay[q] = ax2[q] = ay2[q] = 0;
+            continue;
+        }
         /* secondary axes: on the top row and the right column (facet_grid),
          * or with nothing above / to the right (facet_wrap; free scales:
          * every panel) */
@@ -794,10 +800,6 @@ int cy_plot_record_pool(const cy_plot_impl *p, double dpi, cy_fontset *fs, cy_dl
     double bbx[2] = { 0, 1 }, bby[2] = { 0, 1 };
     if (polar && p->radial) polar_bbox(p->rarc, p->rinner, bbx, bby);
     if (polar) g.respect = (bby[1] - bby[0]) / (bbx[1] - bbx[0]); /* Coord$aspect() */
-    if (p->c3d) { /* Phase 13: the 3D panel is drawn from the next task on */
-        snprintf(err, errsz, "coord_3d(): 3D drawing is not available yet");
-        goto done;
-    }
     if (p->ctrans[0] || p->ctrans[1] || polar)
         for (int i = 0; i < p->nlayers; i++)
             if (p->layers[i].geom == &CY_GEOM_RASTER) {
@@ -834,6 +836,17 @@ int cy_plot_record_pool(const cy_plot_impl *p, double dpi, cy_fontset *fs, cy_dl
         ctx.px0 = panel.x0, ctx.py0 = panel.y0, ctx.px1 = panel.x1, ctx.py1 = panel.y1;
         ctx.xr[0] = hrange[q][0], ctx.xr[1] = hrange[q][1];
         ctx.yr[0] = vrange[q][0], ctx.yr[1] = vrange[q][1];
+        if (p->c3d) {
+            /* coord_3d(): the box's back faces, the data, the front edges */
+            cy_frame3d f3;
+            cy_frame3d_init(&f3, &p->view3d, b.xr[sx], b.yr[sy], b.zr, panel, 0);
+            cy_theme3d t3 = { .panel_bg = r.panel_bg, .border = r.panel_border, .grid_x = r.grid_major_x, .grid_y = r.grid_major_y,
+                              .grid_z = cy_theme_line(th, CY_EL_PANEL_GRID_MAJOR), .edge = r.ticks_x };
+            snprintf(t3.edge.linetype, sizeof t3.edge.linetype, "dotted");
+            if (p->view3d.box) cy_draw_box3d_back(cv, &f3, &t3, &b.xb[sx], &b.yb[sy], b.has_z ? &b.zb : NULL, lw);
+            if (p->view3d.box) cy_draw_box3d_front(cv, &f3, &t3, lw);
+            goto strips;
+        }
         /* coord_trans() of the plot's x and y (continuous scales only) */
         int tpx = b.xs[sx].kind != CY_SCALE_DISC ? p->ctrans[0] : 0;
         int tpy = b.ys[sy].kind != CY_SCALE_DISC ? p->ctrans[1] : 0;

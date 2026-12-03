@@ -7,6 +7,8 @@
 #include "grammar/build.h"
 #include "grammar/plot.h"
 #include "coord/view3d.h"
+#include "layout/panel3d.h"
+#include "golden.h"
 #include "test.h"
 
 #include <math.h>
@@ -164,4 +166,69 @@ static void test_coord_3d(void)
     cyplot_clear_error();
 }
 
-TEST_MAIN(TEST_CASE(test_z_scale), TEST_CASE(test_persp_transform), TEST_CASE(test_coord_3d))
+static void golden_plot(const char *name, Image *img)
+{
+    if (!img) {
+        CYT_FAIL_("render failed: %s", cyplot_last_error());
+        cyplot_clear_error();
+        return;
+    }
+    CHECK_GOLDEN(name, img->pixels, img->width, img->height, img->stride);
+    image_free(img);
+}
+
+/* The 3D panel: the fitted view, the back faces, the box */
+static void test_panel_3d(void)
+{
+    const double xr[2] = { 0, 1 }, yr[2] = { 10, 20 }, zr[2] = { -1, 1 };
+    const double views[][2] = { { 0, 15 }, { 30, 30 }, { -60, 20 }, { 135, 45 }, { 200, -20 }, { 90, 80 } };
+    cy_box area = { 10, 20, 410, 320 };
+    for (int k = 0; k < (int)(sizeof views / sizeof *views); k++) {
+        cy_view3d_params vp = { .theta = views[k][0], .phi = views[k][1], .r = sqrt(3), .d = 1, .scale = 1,
+                                .expand = 1 };
+        cy_frame3d f;
+        cy_frame3d_init(&f, &vp, xr, yr, zr, area, 5);
+        /* the box fits in the area, inset, touching it on two sides */
+        double x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+        for (int c = 0; c < 8; c++) {
+            double x, y, z, dx, dy, w;
+            cy_frame3d_corner(&f, c, &x, &y, &z);
+            cy_frame3d_map(&f, x, y, z, &dx, &dy, &w);
+            x0 = fmin(x0, dx), x1 = fmax(x1, dx), y0 = fmin(y0, dy), y1 = fmax(y1, dy);
+        }
+        CHECK(x0 >= 15 - 1e-9 && x1 <= 405 + 1e-9 && y0 >= 25 - 1e-9 && y1 <= 315 + 1e-9);
+        CHECK(fabs(x0 - 15) < 1e-9 || fabs(y0 - 25) < 1e-9);
+        CHECK_NEAR((x0 + x1) / 2, 210, 1e-9);
+        CHECK_NEAR((y0 + y1) / 2, 170, 1e-9);
+        /* three back faces, never two opposite ones; the farthest corner
+         * lies on all three */
+        int back[6], n = 0;
+        cy_frame3d_back_faces(&f, back);
+        for (int j = 0; j < 6; j++) n += back[j];
+        CHECK_EQ_INT(n, 3);
+        for (int a = 0; a < 3; a++) CHECK(!(back[2 * a] && back[2 * a + 1]));
+        int far = 0;
+        double fd = -1;
+        for (int c = 0; c < 8; c++) {
+            double x, y, z, dx, dy, w;
+            cy_frame3d_corner(&f, c, &x, &y, &z);
+            cy_frame3d_map(&f, x, y, z, &dx, &dy, &w);
+            if (w > fd) fd = w, far = c;
+        }
+        for (int a = 0; a < 3; a++) CHECK(back[2 * a + ((far >> a) & 1)]);
+    }
+
+    cyplot_clear_error();
+    golden_plot("panel3d_default", cyplot(mtcars, aes("wt", "mpg", .z = "qsec"))->geom_point()->coord_3d()->render(400, 340));
+    golden_plot("panel3d_theta30",
+                cyplot(mtcars, aes("wt", "mpg", .z = "qsec"))->geom_point()->coord_3d(.theta = 30, .phi = 30)->render(400, 340));
+    golden_plot("panel3d_bw_below",
+                cyplot(mtcars, aes("wt", "mpg", .z = "qsec"))->geom_point()->coord_3d(.theta = -60, .phi = -20)->theme_bw()
+                    ->render(400, 340));
+    golden_plot("panel3d_noscale",
+                cyplot(mtcars, aes("wt", "mpg", .z = "qsec"))->geom_point()->coord_3d(.theta = 135, .phi = 40, .scale = 0)
+                    ->theme_minimal()->render(400, 340));
+}
+
+TEST_MAIN(TEST_CASE(test_z_scale), TEST_CASE(test_persp_transform), TEST_CASE(test_coord_3d),
+          TEST_CASE(test_panel_3d))

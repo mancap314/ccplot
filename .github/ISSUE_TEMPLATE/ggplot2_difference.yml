@@ -1,0 +1,34 @@
+name: Differs from ggplot2
+description: A plot that does not look like ggplot2's.
+labels: [ggplot2-difference]
+body:
+  - type: textarea
+    id: c
+    attributes:
+      label: C code
+      render: c
+    validations:
+      required: true
+  - type: textarea
+    id: r
+    attributes:
+      label: R code
+      description: The same plot in R.
+      render: r
+    validations:
+      required: true
+  - type: textarea
+    id: difference
+    attributes:
+      label: The difference
+      description: What differs. Attach both images if you can.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: cyplot, and ggplot2 (cyplot follows ggplot2 4.0).
+      placeholder: cyplot 1.0.0, ggplot2 4.0.1
+    validations:
+      required: true

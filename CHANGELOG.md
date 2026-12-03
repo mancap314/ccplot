@@ -47,6 +47,9 @@ describes. Releases are made with the [release checklist](docs/releasing.md).
   against R), titles, and facet placement.
 - **Tested documentation:** the code examples of the README and the
   reference are compiled and run by a test (`test_doc_examples`).
+- **For contributors:** [CONTRIBUTING.md](CONTRIBUTING.md), issue forms
+  (bug, difference from ggplot2, feature request), a pull request template
+  and [SECURITY.md](SECURITY.md).
 - **Installing:**
   - `cmake --install` installs the header, the library and the licences;
   - a CMake package: `find_package(cyplot)` gives `cyplot::cyplot`;

@@ -1,0 +1,33 @@
+name: Bug
+description: A crash, a wrong result, or an error that should not happen.
+labels: [bug]
+body:
+  - type: textarea
+    id: code
+    attributes:
+      label: Code
+      description: A small, complete C program that shows the problem.
+      render: c
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what you expected
+      description: Paste the output of cyplot_last_error() if there is one.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: cyplot version
+      description: cyplot_version(), or the commit you built.
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform and compiler
+      placeholder: Ubuntu 24.04, gcc 13.2
+    validations:
+      required: true

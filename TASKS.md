@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 167 / 183 tasks done. Current phase: Phase 12, toward 1.0 (Phases 0–11 complete; v0.1.0 tagged after Phase 5, v0.2.0 after Phase 11); Phase 13 (3D) is planned for a future version.
+**Status:** 168 / 183 tasks done. Current phase: Phase 12, toward 1.0 (Phases 0–11 complete; v0.1.0 tagged after Phase 5, v0.2.0 after Phase 11); Phase 13 (3D) is planned for a future version.
 
 ---
 
@@ -203,7 +203,7 @@ and closes the gaps users meet first.
 - [x] Arrows: `arrow(.angle, .length, .ends, .type)` for `geom_segment`, `geom_path`, `geom_line` and `annotate("segment")`, checked against R
 - [x] Secondary axes: `sec_axis(.transform, .name, .breaks, .labels)` and `dup_axis()` for continuous x and y
 - [x] Error messages and examples: every error names the call and the argument; the reference's code examples compiled and run by a test
-- [ ] Early users: `CONTRIBUTING.md`, issue templates, and the reports from the first users triaged into fixes or later tasks
+- [x] Early users: `CONTRIBUTING.md`, issue templates, and the reports from the first users triaged into fixes or later tasks
 - [ ] Release 1.0.0: final API check against the compatibility policy, version bump, changelog, tag and release notes
 
 ## Phase 13 — 3D plots (beyond ggplot2; planned for a future version)

@@ -26,6 +26,9 @@ python tools/api_check.py include/cyplot.h formals.tsv aes.txt > report.md
 
 - [ ] Every new deprecated name is in `tests/unit/test_deprecated.c`, in the
       reference and in [compatibility.md](compatibility.md#deprecated-now).
+- [ ] Every open issue is triaged (see
+      [CONTRIBUTING.md](../CONTRIBUTING.md#how-issues-are-triaged)), and the
+      bugs meant for this release are fixed.
 
 ## 2. Version and changelog
 

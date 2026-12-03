@@ -211,6 +211,13 @@ not have, are planned for a future version ([TASKS.md](TASKS.md), Phase 13).
 
 The design is described in [PLAN.md](PLAN.md).
 
+## Contributing
+
+Bug reports, plots that differ from ggplot2, and feature requests are
+welcome as [issues](https://github.com/mancap314/cyplot/issues/new/choose).
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to build, test and send a
+change; [SECURITY.md](SECURITY.md) how to report a vulnerability.
+
 ## License
 
 MIT. See [LICENSE](LICENSE). Third-party components are listed in

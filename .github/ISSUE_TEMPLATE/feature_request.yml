@@ -1,0 +1,19 @@
+name: Feature request
+description: Something ggplot2 has that cyplot does not, or something new.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What you would like
+    validations:
+      required: true
+  - type: textarea
+    id: r
+    attributes:
+      label: In R, if it exists there
+      render: r
+  - type: textarea
+    id: why
+    attributes:
+      label: What you would use it for

@@ -199,6 +199,7 @@ the layout of Cairo `ARGB32` and Windows DIBs. The formats `CY_FMT_ARGB` and
 | Coordinates | `coord_cartesian`, `coord_flip`, `coord_fixed`, `coord_trans`, `coord_polar`, `coord_radial` |
 | Themes | `theme_grey`, `theme_bw`, `theme_minimal`, `theme_classic`, `theme_light`, `theme_dark`, `theme_void`, with ggplot2 4.0's `ink`, `paper` and `accent`; `theme()` with ggplot2's element tree; `element_text/line/rect/blank`, `rel()` |
 | Labels | `labs`, `xlab`, `ylab`, `ggtitle` (title, subtitle, caption, tag, axis and legend titles) |
+| 3D (beyond ggplot2) | `coord_3d()` with `persp()`'s view, `aes(.z)`, `geom_surface()` (filled, shaded, wireframe), 3D scatter and lines, facets and legends |
 | Output | `render(w, h)` and `render_dpi(w, h, dpi)` to pixels; PNG (`save_png`, `ggsave` with units, dpi and compression level); SVG (`render_svg`, `save_svg`, text as text or as outlines); PDF (`save_pdf`, fonts embedded as subsets); `image_convert` for other pixel layouts |
 
 Statistics are checked against R: smooths, densities, bins, contours, breaks
@@ -206,8 +207,7 @@ and labels match R's numbers within tight tolerances.
 
 Not implemented yet (see the [reference](docs/reference.md#16-differences-from-ggplot2)):
 `stage()`, and secondary axes on discrete and date scales. Fonts are
-Liberation Sans only, and date-times are UTC. 3D plots, which ggplot2 does
-not have, are planned for a future version ([TASKS.md](TASKS.md), Phase 13).
+Liberation Sans only, and date-times are UTC.
 
 The design is described in [PLAN.md](PLAN.md).
 

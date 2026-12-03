@@ -452,6 +452,39 @@ Every `colour` scale has a `color` spelling: `scale_color_manual`,
 | `coord_radial()` | `.theta`, `.start`, `.end` (partial arcs), `.inner_radius` (0-1, a donut), `.expand`, `.reverse` (`"none"`, `"theta"`, `"r"`, `"thetar"`), `.r_axis_inside`, `.thetalim`, `.rlim` |
 | `coord_3d()` | A 3D view of x, y and z (`aes(.z = ...)`), projected as R's `persp()` does: `.theta`, `.phi` (degrees; 0, 15), `.r` (eye distance, sqrt(3)), `.d` (perspective strength, 1), `.scale` (1: each axis fills the box; 0: proportions kept), `.expand` (z, 1); `.shade`, `.ltheta`, `.lphi` shade surfaces; `.box`, `.axes`. The box spans the data, unexpanded. The three walls behind the data are filled with `panel.background` (outlined with `panel.border`) and gridded at the breaks; the front edges are dotted. The x and y axes run along the front edges of the floor, z up a side edge (the one where its labels clear the others); they use `axis.text`, `axis.title`, `axis.ticks` and `axis.line`, and tick labels that would overlap are left out. Layers are drawn far to near (the painter's algorithm), the same in PNG, SVG and PDF; geoms without a 3D form are an error. `geom_point` draws a 3D scatter (marks keep their size; colour, size, shape and alpha legends as in 2D). `geom_path` and `geom_line` draw one segment per step at its own depth, with round ends (a dash pattern restarts at each step; arrows are not drawn in 3D). `geom_surface` draws surfaces as depth-sorted quads. With `.shade`, surfaces are lit as `persp()` lights them: a cell's fill is multiplied by `((1 + d) / 2)^shade`, `d` the cosine between its normal and the light from `.ltheta`, `.lphi` (checked against the colours R draws). Facets give each panel its own view (with free scales, its own box); legends, titles, tags and themes work as in 2D. |
 
+### 3D plots
+
+ggplot2 has no 3D. `coord_3d()` adds static 3D views, projected as R's
+`persp()` projects them (its matrices and `trans3d()` projections are
+checked against R). Map z with `aes(.z = ...)`:
+
+```c
+->geom_point()->coord_3d(.theta = 30, .phi = 20)
+->coord_3d(.theta = -40, .phi = 25, .scale = 0, .expand = 0.5)
+```
+
+- **Geoms:** `geom_point` (a 3D scatter), `geom_path` and `geom_line`, and
+  `geom_surface` (gridded x, y, z as quads: filled, e.g. `.fill = "z"`,
+  shaded with `.shade`, or a wireframe with `.fill = "NA"`). Other geoms
+  under `coord_3d()` are an error.
+- **Drawing:** every point, line segment and surface cell is drawn far to
+  near (the painter's algorithm), the same in PNG, SVG and PDF.
+  Intersecting surfaces can overlap wrongly where they cross, as in
+  `persp()`.
+- **The box:** the three walls behind the data use `panel.background`,
+  `panel.border` and `panel.grid.major`; the front edges are dotted. The
+  box spans the data, unexpanded.
+- **Axes** follow the visible edges and use `axis.text`, `axis.title`,
+  `axis.ticks` and `axis.line`; the z axis is set with
+  `scale_z_continuous()`, `zlim()` and `labs(.z)`.
+- **Shading** (`.shade`, `.ltheta`, `.lphi`) multiplies a surface cell's
+  fill by `((1 + d) / 2)^shade`, as `persp()` does; its colours are
+  checked against R's.
+- **Facets, legends, titles and themes** work as in 2D; each facet panel
+  gets its own view.
+
+See the [gallery](gallery/README.md#3d-plots-beyond-ggplot2) for examples.
+
 ## 12. Facets
 
 - `facet_wrap("~ class", .nrow, .ncol, .scales)`: one panel per value,

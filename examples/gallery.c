@@ -458,6 +458,62 @@ static Image *minimal_titles(void)
     return img;
 }
 
+/* A sombrero z = sin(2r) / r on a 41 x 41 grid, one row per grid point. */
+static DataFrame *sombrero(void)
+{
+    enum { N = 41 };
+    static double x[N * N], y[N * N], z[N * N];
+    for (int j = 0, k = 0; j < N; j++)
+        for (int i = 0; i < N; i++, k++) {
+            x[k] = -3 + 6.0 * i / (N - 1);
+            y[k] = -3 + 6.0 * j / (N - 1);
+            double r = sqrt(x[k] * x[k] + y[k] * y[k]);
+            z[k] = r > 0 ? sin(2 * r) / r : 2;
+        }
+    return df_new()->col_d("x", x, N * N)->col_d("y", y, N * N)->col_d("z", z, N * N);
+}
+
+static Image *scatter3d(void)
+{
+    Image *img = cyplot(mtcars, aes("wt", "mpg", .z = "qsec", .colour = "factor(cyl)", .size = "hp"))
+                     ->geom_point(.alpha = 0.8)
+                     ->coord_3d(.theta = 35, .phi = 20)
+                     ->labs(.colour = "cylinders")
+                     ->render(640, 480);
+    return img;
+}
+
+static Image *surface3d(void)
+{
+    Image *img = cyplot(sombrero(), aes("x", "y", .z = "z", .fill = "z"))
+                     ->geom_surface(.colour = "NA")
+                     ->scale_fill_viridis_c()
+                     ->coord_3d(.theta = 30, .phi = 30, .shade = 0.5)
+                     ->render(640, 480);
+    return img;
+}
+
+static Image *wireframe3d(void)
+{
+    Image *img = cyplot(sombrero(), aes("x", "y", .z = "z"))
+                     ->geom_surface(.fill = "NA", .colour = "steelblue", .linewidth = 0.3)
+                     ->coord_3d(.theta = -40, .phi = 25)
+                     ->theme_minimal()
+                     ->render(640, 480);
+    return img;
+}
+
+static Image *facets3d(void)
+{
+    Image *img = cyplot(mpg, aes("displ", "cty", .z = "hwy", .colour = "class"))
+                     ->geom_point()
+                     ->facet_wrap("~ drv")
+                     ->coord_3d(.theta = 30, .phi = 20)
+                     ->theme(.legend_position = "bottom")
+                     ->render(900, 440);
+    return img;
+}
+
 typedef struct {
     const char *name, *title, *ggplot2;
     Image *(*fn)(void);
@@ -549,6 +605,12 @@ static const Entry entries[] = {
       "ggplot(economics, aes(date, unemploy)) + annotate(\"rect\", ...) + geom_line() + annotate(\"text\", ...) + annotate(\"segment\", ...) + annotate(\"label\", ...)"),
     E(legend_layout, "A legend in two rows at the bottom",
       "ggplot(mpg, aes(displ, hwy, colour = class)) + geom_point() + guides(colour = guide_legend(nrow = 2, title = \"Vehicle class\")) + theme(legend.position = \"bottom\")"),
+    S("3D plots (beyond ggplot2)", scatter3d, "A 3D scatter: coord_3d with colour and size legends",
+      "no ggplot2 equivalent (coord_3d follows persp(theta = 35, phi = 20))"),
+    E(surface3d, "A shaded surface filled by height",
+      "persp(x, y, z, theta = 30, phi = 30, shade = 0.5, col = ...)"),
+    E(wireframe3d, "A wireframe", "persp(x, y, z, theta = -40, phi = 25, border = \"steelblue\")"),
+    E(facets3d, "One 3D view per facet", "no ggplot2 equivalent"),
 };
 #define NENTRIES ((int)(sizeof entries / sizeof entries[0]))
 

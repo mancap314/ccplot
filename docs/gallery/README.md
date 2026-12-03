@@ -70,6 +70,13 @@ which copies the code from its own source, so code and images always match.
 - [annotate(): bands, text, segments, labels](#40-annotations)
 - [A legend in two rows at the bottom](#41-legend_layout)
 
+**3D plots (beyond ggplot2)**
+
+- [A 3D scatter: coord_3d with colour and size legends](#42-scatter3d)
+- [A shaded surface filled by height](#43-surface3d)
+- [A wireframe](#44-wireframe3d)
+- [One 3D view per facet](#45-facets3d)
+
 [Saving as SVG, PDF or at a physical size](#output)
 
 # Basics
@@ -896,6 +903,85 @@ ggplot2:
 
 ```r
 ggplot(mpg, aes(displ, hwy, colour = class)) + geom_point() + guides(colour = guide_legend(nrow = 2, title = "Vehicle class")) + theme(legend.position = "bottom")
+```
+
+# 3D plots (beyond ggplot2)
+
+<a id="42-scatter3d"></a>
+## 42. A 3D scatter: coord_3d with colour and size legends
+
+![A 3D scatter: coord_3d with colour and size legends](scatter3d.png)
+
+```c
+Image *img = cyplot(mtcars, aes("wt", "mpg", .z = "qsec", .colour = "factor(cyl)", .size = "hp"))
+                 ->geom_point(.alpha = 0.8)
+                 ->coord_3d(.theta = 35, .phi = 20)
+                 ->labs(.colour = "cylinders")
+                 ->render(640, 480);
+```
+
+ggplot2:
+
+```r
+no ggplot2 equivalent (coord_3d follows persp(theta = 35, phi = 20))
+```
+
+<a id="43-surface3d"></a>
+## 43. A shaded surface filled by height
+
+![A shaded surface filled by height](surface3d.png)
+
+```c
+Image *img = cyplot(sombrero(), aes("x", "y", .z = "z", .fill = "z"))
+                 ->geom_surface(.colour = "NA")
+                 ->scale_fill_viridis_c()
+                 ->coord_3d(.theta = 30, .phi = 30, .shade = 0.5)
+                 ->render(640, 480);
+```
+
+ggplot2:
+
+```r
+persp(x, y, z, theta = 30, phi = 30, shade = 0.5, col = ...)
+```
+
+<a id="44-wireframe3d"></a>
+## 44. A wireframe
+
+![A wireframe](wireframe3d.png)
+
+```c
+Image *img = cyplot(sombrero(), aes("x", "y", .z = "z"))
+                 ->geom_surface(.fill = "NA", .colour = "steelblue", .linewidth = 0.3)
+                 ->coord_3d(.theta = -40, .phi = 25)
+                 ->theme_minimal()
+                 ->render(640, 480);
+```
+
+ggplot2:
+
+```r
+persp(x, y, z, theta = -40, phi = 25, border = "steelblue")
+```
+
+<a id="45-facets3d"></a>
+## 45. One 3D view per facet
+
+![One 3D view per facet](facets3d.png)
+
+```c
+Image *img = cyplot(mpg, aes("displ", "cty", .z = "hwy", .colour = "class"))
+                 ->geom_point()
+                 ->facet_wrap("~ drv")
+                 ->coord_3d(.theta = 30, .phi = 20)
+                 ->theme(.legend_position = "bottom")
+                 ->render(900, 440);
+```
+
+ggplot2:
+
+```r
+no ggplot2 equivalent
 ```
 
 <a id="output"></a>

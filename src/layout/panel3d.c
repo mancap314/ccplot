@@ -254,6 +254,8 @@ double cy_axes3d_inset(cy_fontset *fs, const cy_axes3d_theme *t, const cy_breaks
     return t->tick_len + gap + lab + gap + title + gap;
 }
 
+static void outward(const cy_frame3d *f, int a, const double p[3], double *ux, double *uy);
+
 void cy_axes3d_edges(const cy_frame3d *f, int edge[3][2])
 {
     int back[6];
@@ -263,20 +265,32 @@ void cy_axes3d_edges(const cy_frame3d *f, int edge[3][2])
     int yv = back[2] ? 2 : 0, xv = back[0] ? 1 : 0; /* corner bits of the visible y and x faces */
     edge[0][0] = zw | yv, edge[0][1] = zw | yv | 1;
     edge[1][0] = zw | xv, edge[1][1] = zw | xv | 2;
-    /* z: of the two vertical edges between a wall and a visible face, the
-     * leftmost on screen */
-    int best = -1;
-    double bx = INFINITY;
+    /* z: one of the two vertical edges between a wall and a visible face.
+     * Each stands on the far end of the x or the y axis; take the one where
+     * z's labels point most differently from that axis's labels (they
+     * would collide otherwise), and the leftmost when it makes no
+     * difference. */
+    int cand[2], nc = 0;
     for (int c = 0; c < 4; c++) {
         int xwall = back[c & 1], ywall = back[2 + ((c >> 1) & 1)];
-        if (xwall == ywall) continue; /* the back corner, or the front one */
-        double x, y, z, dx, dy, w;
-        cy_frame3d_corner(f, c, &x, &y, &z);
-        cy_frame3d_map(f, x, y, (f->zr[0] + f->zr[1]) / 2, &dx, &dy, &w);
-        if (dx < bx) bx = dx, best = c;
+        if (xwall != ywall && nc < 2) cand[nc++] = c; /* not the back corner, nor the front one */
     }
-    if (best < 0) best = 0;
-    edge[2][0] = best, edge[2][1] = best | 4;
+    int best = nc ? cand[0] : 0;
+    double bscore = INFINITY;
+    for (int k = 0; k < nc; k++) {
+        int c = cand[k] | zw;
+        double p[3], pz[3], ux, uy, vx, vy, dx, dy, w;
+        cy_frame3d_corner(f, c, &p[0], &p[1], &p[2]);
+        pz[0] = p[0], pz[1] = p[1], pz[2] = (f->zr[0] + f->zr[1]) / 2;
+        outward(f, 2, pz, &ux, &uy);
+        /* the floor axis ending at this corner: x if it is an x edge's end */
+        int a = ((c ^ edge[0][0]) & ~1) == 0 || ((c ^ edge[0][1]) & ~1) == 0 ? 0 : 1;
+        outward(f, a, p, &vx, &vy);
+        cy_frame3d_map(f, pz[0], pz[1], pz[2], &dx, &dy, &w);
+        double score = fabs(ux * vx + uy * vy) + 1e-6 * dx; /* similar directions collide */
+        if (score < bscore - 1e-3 || (fabs(score - bscore) <= 1e-3 && dx < 0)) bscore = score, best = cand[k];
+    }
+    edge[2][0] = best & 3, edge[2][1] = (best & 3) | 4;
 }
 
 /* The outward direction (device, unit) at data point p of axis a's edge:

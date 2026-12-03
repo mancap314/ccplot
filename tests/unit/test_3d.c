@@ -543,6 +543,29 @@ static void test_shading(void)
     df_free(s);
 }
 
-TEST_MAIN(TEST_CASE(test_z_scale), TEST_CASE(test_persp_transform), TEST_CASE(test_coord_3d),
+/* coord_3d with facets (a view per panel; free scales per slot), legends,
+ * titles, tags and complete themes */
+static void test_facets_3d(void)
+{
+    cyplot_clear_error();
+    golden_plot("facets3d_wrap",
+                cyplot(mpg, aes("displ", "cty", .z = "hwy", .colour = "class"))->geom_point()
+                    ->facet_wrap("~ drv")->coord_3d(.theta = 30, .phi = 20)
+                    ->labs(.title = "Fuel economy in 3D", .subtitle = "by drive", .caption = "mpg", .tag = "A")
+                    ->theme(.legend_position = "bottom")->render(900, 420));
+    golden_plot("facets3d_grid_free_dark",
+                cyplot(mpg, aes("displ", "cty", .z = "hwy"))->geom_point(.colour = "white")
+                    ->facet_grid("year ~ drv", .scales = "free")->coord_3d(.theta = -30, .phi = 25)->theme_dark()
+                    ->render(900, 600));
+    /* a fill legend from z on a surface, with theme_classic */
+    DataFrame *s = surface_df(25, 25, 0);
+    golden_plot("facets3d_surface_classic",
+                cyplot(s, aes("x", "y", .z = "z", .fill = "z"))->geom_surface(.colour = "NA")
+                    ->scale_fill_gradient(.low = "navy", .high = "gold")->coord_3d(.theta = 60, .phi = 30)
+                    ->labs(.fill = "height")->theme_classic()->render(460, 360));
+    df_free(s);
+}
+
+TEST_MAIN(TEST_CASE(test_facets_3d), TEST_CASE(test_z_scale), TEST_CASE(test_persp_transform), TEST_CASE(test_coord_3d),
           TEST_CASE(test_panel_3d), TEST_CASE(test_axes_3d), TEST_CASE(test_prims_sort),
           TEST_CASE(test_scatter_3d), TEST_CASE(test_lines_3d), TEST_CASE(test_surface), TEST_CASE(test_shading))

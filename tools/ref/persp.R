@@ -40,6 +40,14 @@ for (v in views) {
   cat(paste(sprintf(" { %.17g, %.17g }", p$x, p$y), collapse = ","), file = out)
   cat(" } },\n", file = out)
 }
-invisible(dev.off())
 cat("};\n", file = out)
+# a 3D scatter: mtcars (wt, mpg, qsec) projected by trans3d()
+for (v in list(c(30, 20), c(-120, 35))) {
+  m <- persp(range(mtcars$wt), range(mtcars$mpg), matrix(range(mtcars$qsec), 2, 2),
+             zlim = range(mtcars$qsec), theta = v[1], phi = v[2])
+  p <- trans3d(mtcars$wt, mtcars$mpg, mtcars$qsec, m)
+  cat(sprintf("static const double mtcars_proj_%d_%d[32][2] = {\n", abs(v[1]), v[2]), file = out)
+  cat(paste(sprintf("    { %.17g, %.17g }", p$x, p$y), collapse = ",\n"), "\n};\n", file = out)
+}
+invisible(dev.off())
 close(out)

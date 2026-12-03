@@ -334,5 +334,59 @@ static void test_prims_sort(void)
     cyplot_clear_error();
 }
 
+/* A 3D scatter lands where R's trans3d() puts it: the device positions are
+ * R's projection scaled uniformly, y flipped, and shifted. */
+static void check_scatter(double theta, double phi, const double (*want)[2])
+{
+    Plot *p = cyplot(mtcars, aes("wt", "mpg", .z = "qsec"))->geom_point()->coord_3d(.theta = theta, .phi = phi)->$$;
+    cy_built b;
+    char err[200];
+    REQUIRE(cy_build(p->impl_, &b, err, sizeof err) == 0);
+    cy_frame3d f;
+    cy_box area = { 0, 0, 500, 400 };
+    cy_frame3d_init(&f, &p->impl_->view3d, b.xr[0], b.yr[0], b.zr, area, 20);
+    const cy_ldata *d = cy_built_ld(&b, 0, 0);
+    REQUIRE(d->n == 32);
+    const double *x = cy_ldata_num(d, CY_A_X), *y = cy_ldata_num(d, CY_A_Y), *z = cy_ldata_num(d, CY_A_Z);
+    double dx[32], dy[32], w;
+    for (int i = 0; i < 32; i++) cy_frame3d_map(&f, x[i], y[i], z[i], &dx[i], &dy[i], &w);
+    /* rows keep mtcars' order; the scale from the widest pair */
+    int lo = 0, hi = 0;
+    for (int i = 0; i < 32; i++) {
+        if (want[i][0] < want[lo][0]) lo = i;
+        if (want[i][0] > want[hi][0]) hi = i;
+    }
+    double s = (dx[hi] - dx[lo]) / (want[hi][0] - want[lo][0]);
+    CHECK(s > 0);
+    for (int i = 0; i < 32; i++) {
+        CHECK_NEAR(dx[i] - dx[0], s * (want[i][0] - want[0][0]), 1e-9);
+        CHECK_NEAR(dy[i] - dy[0], -s * (want[i][1] - want[0][1]), 1e-9);
+    }
+    cy_built_free(&b);
+    cyplot_free(p);
+}
+
+static void test_scatter_3d(void)
+{
+    cyplot_clear_error();
+    check_scatter(30, 20, mtcars_proj_30_20);
+    check_scatter(-120, 35, mtcars_proj_120_35);
+    /* legends for colour, size, shape and alpha, as in 2D */
+    golden_plot("scatter3d_legends",
+                cyplot(mtcars, aes("wt", "mpg", .z = "qsec", .colour = "factor(cyl)", .size = "hp",
+                                   .shape = "factor(am)"))
+                    ->geom_point(.alpha = 0.8)
+                    ->coord_3d(.theta = 35, .phi = 20)
+                    ->labs(.title = "Cars in 3D", .colour = "cylinders", .shape = "manual")
+                    ->render(560, 420));
+    golden_plot("scatter3d_mpg_bw",
+                cyplot(mpg, aes("displ", "cty", .z = "hwy", .colour = "class"))
+                    ->geom_point(.size = 2, .alpha = 0.6)
+                    ->coord_3d(.theta = -50, .phi = 25)
+                    ->theme_bw()
+                    ->render(560, 420));
+}
+
 TEST_MAIN(TEST_CASE(test_z_scale), TEST_CASE(test_persp_transform), TEST_CASE(test_coord_3d),
-          TEST_CASE(test_panel_3d), TEST_CASE(test_axes_3d), TEST_CASE(test_prims_sort))
+          TEST_CASE(test_panel_3d), TEST_CASE(test_axes_3d), TEST_CASE(test_prims_sort),
+          TEST_CASE(test_scatter_3d))

@@ -13,6 +13,39 @@
 
 typedef enum { CY_FACET_NULL = 0, CY_FACET_WRAP, CY_FACET_GRID } cy_facet_type;
 
+/* A labeller function (ggplot2's label_value() & co, as_labeller()). */
+typedef enum { CY_LAB_VALUE = 0, CY_LAB_BOTH, CY_LAB_CONTEXT, CY_LAB_WRAP, CY_LAB_LOOKUP } cy_lab_kind;
+typedef struct {
+    cy_lab_kind kind;
+    char sep[16];   /* label_both */
+    int width;      /* label_wrap_gen */
+    char **lookup;  /* value, label pairs (owned) */
+    int nlookup;    /* pairs */
+} cy_labfn;
+
+/* A facet labeller, compiled from CyLabeller (owned strings). */
+typedef struct {
+    int per_variable;      /* labeller(): each variable labelled alone */
+    int multi_line;
+    cy_labfn dflt;         /* the labeller, or labeller()'s default */
+    cy_labfn rows, cols;   /* labeller(.rows, .cols) */
+    int has_rows, has_cols;
+    char var[4][64];
+    cy_labfn varfn[4];
+    int nvars;
+} cy_labeller;
+
+/* Compiles a public labeller (a zeroed one is label_value()). 0, or -1
+ * with `err` set. Free with cy_labeller_free(). */
+int cy_labeller_compile(cy_labeller *out, const CyLabeller *in, char *err, size_t errsz);
+void cy_labeller_free(cy_labeller *l);
+
+/* Strip labels of one strip set: variables names[0..nv-1] with values
+ * values[...]; margin 0 = rows, 1 = columns, 2 = facet_wrap. Writes nv
+ * labels, or 1 when multi_line is off; returns the count. */
+int cy_labeller_apply(const cy_labeller *l, int margin, const char *const *names, const char *const *values,
+                      int nv, char out[][CY_LABEL_MAX]);
+
 /* Facet specification stored in the plot. */
 typedef struct {
     cy_facet_type type;
@@ -23,6 +56,7 @@ typedef struct {
     int ncolv;
     int nrow, ncol;      /* wrap: requested dimensions (0 = auto) */
     int free_x, free_y;
+    cy_labeller *labeller; /* NULL: label_value(); owned by the plot */
 } cy_facet_spec;
 
 /*

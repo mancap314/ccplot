@@ -193,7 +193,7 @@ the layout of Cairo `ARGB32` and Windows DIBs. The formats `CY_FMT_ARGB` and
 | Positions | `position_identity`, `position_stack`, `position_fill`, `position_dodge`, `position_jitter`, `position_nudge` |
 | Scales | continuous, discrete, log10, sqrt, reverse, date and date-time positions; hue, gradient, gradient2, gradientn, viridis (discrete, continuous, binned), brewer, distiller, fermenter, manual and identity scales for colour, fill, size, shape, linetype, alpha and linewidth; limits, breaks, labels, expansion |
 | Guides | legends (merged when possible), colour bars and colour steps, legend positions including inside the panel; `guide_axis(.angle, .n_dodge, .check_overlap)`, `guide_none()` |
-| Facets | `facet_wrap`, `facet_grid`, with `scales = "free" / "free_x" / "free_y"` |
+| Facets | `facet_wrap`, `facet_grid`, with `scales = "free" / "free_x" / "free_y"`; labellers (`label_value`, `label_both`, `label_context`, `label_wrap_gen`, `as_labeller`, `labeller`) |
 | Coordinates | `coord_cartesian`, `coord_flip`, `coord_fixed`, `coord_trans`, `coord_polar`, `coord_radial` |
 | Themes | `theme_grey`, `theme_bw`, `theme_minimal`, `theme_classic`, `theme_light`, `theme_dark`, `theme_void`, with ggplot2 4.0's `ink`, `paper` and `accent`; `theme()` with ggplot2's element tree; `element_text/line/rect/blank`, `rel()` |
 | Labels | `labs`, `xlab`, `ylab`, `ggtitle` (title, subtitle, caption, axis and legend titles) |
@@ -203,8 +203,7 @@ Statistics are checked against R: smooths, densities, bins, contours, breaks
 and labels match R's numbers within tight tolerances.
 
 Not implemented yet (see the [reference](docs/reference.md#16-differences-from-ggplot2)):
-secondary axes, `stage()`, arrows, facet labellers and plot
-tags. Fonts are Liberation Sans only, and date-times are UTC. 3D plots,
+secondary axes, `stage()`, arrows and plot tags. Fonts are Liberation Sans only, and date-times are UTC. 3D plots,
 which ggplot2 does not have, are planned for a future version
 ([TASKS.md](TASKS.md), Phase 13).
 

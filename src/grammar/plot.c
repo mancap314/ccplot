@@ -97,6 +97,8 @@ static void plot_destroy(CyObj *o)
     if (d) {
         if (d->data) cy_df_free(d->data);
         cy_aes_free(&d->mapping);
+        cy_labeller_free(d->facet.labeller);
+        free(d->facet.labeller);
         for (int i = 0; i < d->nlayers; i++) cy_layer_free(&d->layers[i]);
         free(d->layers);
         free(d->title);
@@ -1350,6 +1352,26 @@ static CyPlot *impl_theme_void_(CyThemeBaseArgs a) { return set_theme(cy_theme_v
 /* Facets                                                                    */
 /* ------------------------------------------------------------------------ */
 
+/* Replaces the plot's facet spec, compiling its labeller. */
+static void set_facet(CyPlot *p, cy_facet_spec f, const CyLabeller *lab, const char *call)
+{
+    char err[200];
+    cy_labeller *l = malloc(sizeof *l);
+    if (!l) {
+        cy_obj_fail(&p->obj, "%s(): out of memory", call);
+        return;
+    }
+    if (cy_labeller_compile(l, lab, err, sizeof err)) {
+        free(l);
+        cy_obj_fail(&p->obj, "%s(.labeller): %s", call, err);
+        return;
+    }
+    f.labeller = l;
+    cy_labeller_free(p->impl_->facet.labeller);
+    free(p->impl_->facet.labeller);
+    p->impl_->facet = f;
+}
+
 static CyPlot *impl_facet_wrap_(CyFacetWrapArgs a)
 {
     CyPlot *p = cy_plot_self();
@@ -1368,7 +1390,7 @@ static CyPlot *impl_facet_wrap_(CyFacetWrapArgs a)
     }
     f.nrow = a.nrow;
     f.ncol = a.ncol;
-    p->impl_->facet = f;
+    set_facet(p, f, &a.labeller, "facet_wrap");
     return p;
 }
 
@@ -1384,7 +1406,7 @@ static CyPlot *impl_facet_grid_(CyFacetGridArgs a)
         cy_obj_fail(&p->obj, "facet_grid(): %s", err);
         return p;
     }
-    p->impl_->facet = f;
+    set_facet(p, f, &a.labeller, "facet_grid");
     return p;
 }
 

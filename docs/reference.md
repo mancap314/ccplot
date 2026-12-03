@@ -390,6 +390,37 @@ Every `colour` scale has a `color` spelling: `scale_color_manual`,
 - `.scales`: `"fixed"` (default), `"free"`, `"free_x"`, `"free_y"`.
 - Facet variables may be [expressions](#6-expressions-in-aes)
   (`"~ cyl > 4"`), and `+` combines several (`"~ cyl + drv"`).
+- `.labeller`: the strip labels, as ggplot2's labellers.
+
+| Labeller | Strip label |
+|---|---|
+| `label_value()` | the value (the default) |
+| `label_both()` | `"cyl: 4"`; `.sep` replaces `": "` |
+| `label_context()` | `label_value()` for one variable, `label_both()` for several |
+| `label_wrap_gen(width)` | the value wrapped into lines shorter than `width` characters |
+| `as_labeller(cy_s("f", "Front", "r", "Rear"))` | a lookup table, value then label. Values not in it are labelled `NA`, as in ggplot2 |
+| `labeller(...)` | a labeller per variable or margin (below) |
+
+Every labeller takes `.multi_line`: with several variables, `1` (the
+default) stacks one strip per variable, `0` joins them on one strip with
+`", "`.
+
+`labeller()` labels each variable on its own:
+- `.vars = { { "cyl", &label_both() }, { "drv", &as_labeller(...) } }`
+  gives some variables their own labeller (up to four);
+- `.rows = &label_both()` or `.cols = ...` label all the row or column
+  variables of `facet_grid` (in `facet_wrap`, either applies);
+- `.fn = "label_both"` is the labeller for the rest, ggplot2's `.default`
+  (`label_value` when not set);
+- a lookup inside `labeller()` keeps the values it does not list.
+
+```c
+->facet_wrap("~ year + drv", .labeller = label_both())
+->facet_grid("drv ~ cyl", .labeller = labeller(.rows = &label_both(),
+             .vars = { { "cyl", &as_labeller(cy_s("4", "four", "8", "eight")) } }))
+```
+
+`label_parsed` and `label_bquote` (plotmath) are not available.
 
 ## 13. Labels and guides
 
@@ -509,4 +540,4 @@ differ:
   the bottom); `rotate.angle` and secondary axes are not supported.
 - **Weighted violin quantiles** use the unweighted data.
 - **Not implemented yet:** secondary axes, `stage()`, arrows,
-  `facet` labellers, plot tags.
+  plot tags.

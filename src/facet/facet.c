@@ -282,14 +282,15 @@ int cy_facet_layout_build(const cy_facet_spec *f, const CyDataFrame *const *dfs,
             snprintf(err, errsz, "facet_wrap(): %d x %d panels cannot hold %d facets", l->nrow, l->ncol, n);
             return -1;
         }
-        l->nlabels = f->nrowv;
+        const char *names[CY_FACET_MAX_VARS], *vals[CY_FACET_MAX_VARS];
+        for (int k = 0; k < f->nrowv; k++) names[k] = var_name(f, k);
+        l->nlabels = 0;
         for (int p = 0; p < n; p++) {
             l->row[p] = p / l->ncol;
             l->col[p] = p % l->ncol;
-            for (int k = 0; k < f->nrowv; k++) {
-                memcpy(l->combo[p], rows[p], sizeof l->combo[p]);
-                snprintf(l->label[p][k], CY_LABEL_MAX, "%s", l->var[k].levels[rows[p][k]]);
-            }
+            memcpy(l->combo[p], rows[p], sizeof l->combo[p]);
+            for (int k = 0; k < f->nrowv; k++) vals[k] = l->var[k].levels[rows[p][k]];
+            l->nlabels = cy_labeller_apply(f->labeller, 2, names, vals, f->nrowv, l->label[p]);
         }
         return 0;
     }
@@ -305,14 +306,18 @@ int cy_facet_layout_build(const cy_facet_spec *f, const CyDataFrame *const *dfs,
     l->nrow = nr;
     l->ncol = nc;
     l->npanels = nr * nc;
-    l->nrow_labels = f->nrowv;
-    l->ncol_labels = f->ncolv;
-    for (int r = 0; r < nr; r++)
-        for (int k = 0; k < f->nrowv; k++)
-            snprintf(l->row_label[r][k], CY_LABEL_MAX, "%s", l->var[k].levels[rows[r][k]]);
-    for (int c = 0; c < nc; c++)
-        for (int k = 0; k < f->ncolv; k++)
-            snprintf(l->col_label[c][k], CY_LABEL_MAX, "%s", l->var[f->nrowv + k].levels[cols[c][f->nrowv + k]]);
+    const char *names[CY_FACET_MAX_VARS], *vals[CY_FACET_MAX_VARS];
+    l->nrow_labels = l->ncol_labels = 0;
+    for (int k = 0; k < f->nrowv; k++) names[k] = var_name(f, k);
+    for (int r = 0; r < nr && f->nrowv; r++) {
+        for (int k = 0; k < f->nrowv; k++) vals[k] = l->var[k].levels[rows[r][k]];
+        l->nrow_labels = cy_labeller_apply(f->labeller, 0, names, vals, f->nrowv, l->row_label[r]);
+    }
+    for (int k = 0; k < f->ncolv; k++) names[k] = var_name(f, f->nrowv + k);
+    for (int c = 0; c < nc && f->ncolv; c++) {
+        for (int k = 0; k < f->ncolv; k++) vals[k] = l->var[f->nrowv + k].levels[cols[c][f->nrowv + k]];
+        l->ncol_labels = cy_labeller_apply(f->labeller, 1, names, vals, f->ncolv, l->col_label[c]);
+    }
     for (int r = 0; r < nr; r++)
         for (int c = 0; c < nc; c++) {
             int p = r * nc + c;
@@ -355,5 +360,232 @@ int cy_facet_assign(const cy_facet_spec *f, const cy_facet_layout *l, const CyDa
         }
     }
     for (int k = 0; k < l->nvar; k++) cy_vec_free(&v[k]);
+    return 1;
+}
+
+/* ------------------------------------------------------------------------ */
+/* Labellers                                                                 */
+/* ------------------------------------------------------------------------ */
+
+static void labfn_free(cy_labfn *f)
+{
+    for (int i = 0; i < 2 * f->nlookup; i++) free(f->lookup[i]);
+    free(f->lookup);
+    f->lookup = NULL;
+    f->nlookup = 0;
+}
+
+static char *dup_str(const char *s)
+{
+    size_t n = strlen(s) + 1;
+    char *r = malloc(n);
+    if (r) memcpy(r, s, n);
+    return r;
+}
+
+/* One labeller function from its public form. */
+static int labfn_compile(cy_labfn *out, const CyLabeller *in, char *err, size_t errsz)
+{
+    memset(out, 0, sizeof *out);
+    snprintf(out->sep, sizeof out->sep, "%s", in->sep ? in->sep : ": ");
+    out->width = in->width > 0 ? in->width : 25;
+    if (in->lookup.n > 0) {
+        if (in->lookup.n % 2) {
+            snprintf(err, errsz, "as_labeller(): the lookup needs value, label pairs (%d strings given)",
+                     in->lookup.n);
+            return -1;
+        }
+        out->kind = CY_LAB_LOOKUP;
+        out->lookup = calloc((size_t)in->lookup.n, sizeof *out->lookup);
+        if (!out->lookup) goto oom;
+        out->nlookup = in->lookup.n / 2;
+        for (int i = 0; i < in->lookup.n; i++) {
+            const char *s = in->lookup.v[i] ? in->lookup.v[i] : "NA";
+            if (!(out->lookup[i] = dup_str(s))) goto oom;
+        }
+        return 0;
+    }
+    const char *fn = in->fn;
+    if (!fn || strcmp(fn, "label_value") == 0) out->kind = CY_LAB_VALUE;
+    else if (strcmp(fn, "label_both") == 0) out->kind = CY_LAB_BOTH;
+    else if (strcmp(fn, "label_context") == 0) out->kind = CY_LAB_CONTEXT;
+    else if (strcmp(fn, "label_wrap_gen") == 0) out->kind = CY_LAB_WRAP;
+    else {
+        snprintf(err, errsz,
+                 "labeller: unknown .fn \"%s\" (use \"label_value\", \"label_both\", \"label_context\" "
+                 "or \"label_wrap_gen\")",
+                 fn);
+        return -1;
+    }
+    return 0;
+oom:
+    labfn_free(out);
+    snprintf(err, errsz, "labeller: out of memory");
+    return -1;
+}
+
+void cy_labeller_free(cy_labeller *l)
+{
+    if (!l) return;
+    labfn_free(&l->dflt);
+    labfn_free(&l->rows);
+    labfn_free(&l->cols);
+    for (int k = 0; k < l->nvars; k++) labfn_free(&l->varfn[k]);
+    memset(l, 0, sizeof *l);
+}
+
+int cy_labeller_compile(cy_labeller *out, const CyLabeller *in, char *err, size_t errsz)
+{
+    memset(out, 0, sizeof *out);
+    /* a zeroed labeller (none given) is label_value() */
+    int given = in->fn || in->lookup.n > 0 || in->per_variable_;
+    out->multi_line = !given || in->multi_line != 0;
+    out->per_variable = in->per_variable_ != 0;
+    if (labfn_compile(&out->dflt, in, err, errsz)) return -1;
+    if (!out->per_variable) return 0;
+    if (in->rows) {
+        if (labfn_compile(&out->rows, in->rows, err, errsz)) goto fail;
+        out->has_rows = 1;
+    }
+    if (in->cols) {
+        if (labfn_compile(&out->cols, in->cols, err, errsz)) goto fail;
+        out->has_cols = 1;
+    }
+    for (int k = 0; k < 4; k++) {
+        if (!in->vars[k].var) continue;
+        if (!in->vars[k].labeller) {
+            snprintf(err, errsz, "labeller(): .vars entry \"%s\" has no labeller", in->vars[k].var);
+            goto fail;
+        }
+        snprintf(out->var[out->nvars], sizeof out->var[0], "%s", in->vars[k].var);
+        if (labfn_compile(&out->varfn[out->nvars], in->vars[k].labeller, err, errsz)) goto fail;
+        out->nvars++;
+    }
+    return 0;
+fail:
+    cy_labeller_free(out);
+    return -1;
+}
+
+/* Appends s to out (size CY_LABEL_MAX), truncating. */
+static void cat_label(char *out, const char *s)
+{
+    size_t n = strlen(out);
+    while (*s && n + 1 < CY_LABEL_MAX) out[n++] = *s++;
+    out[n] = 0;
+}
+
+/* strwrap(width): words greedily on lines shorter than `width`
+ * characters, joined by newlines (a longer word gets a line alone). */
+static void wrap_label(const char *s, int width, char *out)
+{
+    out[0] = 0;
+    size_t line = 0;
+    int first = 1;
+    while (*s) {
+        while (*s == ' ' || *s == '\t' || *s == '\n') s++;
+        if (!*s) break;
+        size_t w = 0;
+        while (s[w] && s[w] != ' ' && s[w] != '\t' && s[w] != '\n') w++;
+        char word[CY_LABEL_MAX];
+        snprintf(word, sizeof word, "%.*s", (int)(w < sizeof word ? w : sizeof word - 1), s);
+        if (first) {
+            line = w;
+        } else if (line + 1 + w < (size_t)width) {
+            cat_label(out, " ");
+            line += 1 + w;
+        } else {
+            cat_label(out, "\n");
+            line = w;
+        }
+        cat_label(out, word);
+        first = 0;
+        s += w;
+    }
+}
+
+/* One variable alone: `keep` makes a lookup keep values it lacks (inside
+ * labeller()); a top-level as_labeller() writes "NA" for them. */
+static void label_one(const cy_labfn *f, const char *name, const char *value, int keep, char *out)
+{
+    switch (f->kind) {
+    case CY_LAB_BOTH:
+        out[0] = 0;
+        cat_label(out, name);
+        cat_label(out, f->sep);
+        cat_label(out, value);
+        return;
+    case CY_LAB_WRAP:
+        wrap_label(value, f->width, out);
+        return;
+    case CY_LAB_LOOKUP:
+        for (int i = 0; i < f->nlookup; i++)
+            if (strcmp(f->lookup[2 * i], value) == 0) {
+                snprintf(out, CY_LABEL_MAX, "%s", f->lookup[2 * i + 1]);
+                return;
+            }
+        snprintf(out, CY_LABEL_MAX, "%s", keep ? value : "NA");
+        return;
+    default: /* value, and context for one variable */
+        snprintf(out, CY_LABEL_MAX, "%s", value);
+    }
+}
+
+int cy_labeller_apply(const cy_labeller *l, int margin, const char *const *names, const char *const *values,
+                      int nv, char out[][CY_LABEL_MAX])
+{
+    static const cy_labeller value_labeller = { .multi_line = 1 };
+    if (!l) l = &value_labeller;
+    if (nv <= 0) return 0;
+    char lab[2 * CY_FACET_MAX_VARS][CY_LABEL_MAX];
+    if (l->per_variable) {
+        for (int k = 0; k < nv; k++) {
+            const cy_labfn *f = &l->dflt;
+            int found = 0;
+            for (int j = 0; j < l->nvars && !found; j++)
+                if (strcmp(l->var[j], names[k]) == 0) f = &l->varfn[j], found = 1;
+            if (!found) {
+                if (margin == 0 && l->has_rows) f = &l->rows;
+                else if (margin == 1 && l->has_cols) f = &l->cols;
+                else if (margin == 2 && l->has_cols) f = &l->cols; /* wrap: either margin */
+                else if (margin == 2 && l->has_rows) f = &l->rows;
+            }
+            label_one(f, names[k], values[k], 1, lab[k]);
+        }
+    } else {
+        const cy_labfn *f = &l->dflt;
+        cy_lab_kind kind = f->kind == CY_LAB_CONTEXT ? (nv == 1 ? CY_LAB_VALUE : CY_LAB_BOTH) : f->kind;
+        if (!l->multi_line && nv > 1 && (kind == CY_LAB_BOTH || kind == CY_LAB_WRAP)) {
+            /* label_both(multi_line = FALSE): "a, b: 1, 2"; label_wrap_gen
+             * wraps the joined values */
+            char nm[CY_LABEL_MAX] = "", vl[CY_LABEL_MAX] = "";
+            for (int k = 0; k < nv; k++) {
+                if (k) cat_label(nm, ", "), cat_label(vl, ", ");
+                cat_label(nm, names[k]);
+                cat_label(vl, values[k]);
+            }
+            if (kind == CY_LAB_BOTH) {
+                out[0][0] = 0;
+                cat_label(out[0], nm);
+                cat_label(out[0], f->sep);
+                cat_label(out[0], vl);
+            } else {
+                wrap_label(vl, f->width, out[0]);
+            }
+            return 1;
+        }
+        cy_labfn g = *f;
+        g.kind = kind;
+        for (int k = 0; k < nv; k++) label_one(&g, names[k], values[k], 0, lab[k]);
+    }
+    if (l->multi_line || nv == 1) {
+        for (int k = 0; k < nv; k++) memcpy(out[k], lab[k], CY_LABEL_MAX);
+        return nv;
+    }
+    out[0][0] = 0;
+    for (int k = 0; k < nv; k++) {
+        if (k) cat_label(out[0], ", ");
+        cat_label(out[0], lab[k]);
+    }
     return 1;
 }

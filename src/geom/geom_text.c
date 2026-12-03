@@ -124,7 +124,7 @@ static void draw_label_box(const cy_draw_ctx *c, const label_style *st, const ch
     double line = cy_pt_px(c, st->size_pt * 1.2);
     double pad = st->padding * line;
     cy_text_metrics m = cy_text_measure(c->fs, st->face, size, st->lineheight, s);
-    double asc = (m.nlines - 1) * st->lineheight * size + cy_text_m_ascent(c->fs, st->face, size);
+    double asc = (m.nlines - 1) * cy_text_line_step(st->lineheight, size) + cy_text_m_ascent(c->fs, st->face, size);
     double desc = cy_text_g_descent(c->fs, st->face, size);
     double ptop = fmax(pad, desc), pbot = fmax(pad - desc, 0);
     double w = m.width + 2 * pad, h = asc + desc + ptop + pbot;

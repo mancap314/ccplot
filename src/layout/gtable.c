@@ -99,7 +99,7 @@ static void text_box(cy_fontset *fs, const cy_text_el *el, const char *s, double
     double size = el->size * pt;
     cy_text_metrics m = cy_text_measure(fs, el->face, size, el->lineheight, s);
     *w = m.width;
-    *h = (m.nlines - 1) * el->lineheight * size + cy_text_m_ascent(fs, el->face, size);
+    *h = (m.nlines - 1) * cy_text_line_step(el->lineheight, size) + cy_text_m_ascent(fs, el->face, size);
     *desc = cy_text_g_descent(fs, el->face, size);
 }
 

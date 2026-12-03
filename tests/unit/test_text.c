@@ -132,10 +132,12 @@ static void test_measurement(void)
     m = cy_text_measure(fs, CY_FACE_PLAIN, 2048, 1.0, "Hg");
     CHECK_NEAR(m.descent, 425, 1e-6);
 
-    /* two lines, 1.2 x size apart: block ascent = line step + first-line ascent */
+    /* two lines at lineheight 1.2: R puts them 1.2 x 1.2 x size apart (the
+     * device line height is 1.2 x the size); block ascent = line step +
+     * first-line ascent */
     m = cy_text_measure(fs, CY_FACE_PLAIN, 100, 1.2, "Hx\nab");
     CHECK_EQ_INT(m.nlines, 2);
-    CHECK_NEAR(m.ascent, 120 + 1409.0 * 100 / 2048, 1e-6);
+    CHECK_NEAR(m.ascent, 144 + 1409.0 * 100 / 2048, 1e-6);
     CHECK_NEAR(m.width, cy_text_width(fs, CY_FACE_PLAIN, 100, "Hx") > cy_text_width(fs, CY_FACE_PLAIN, 100, "ab")
                             ? cy_text_width(fs, CY_FACE_PLAIN, 100, "Hx")
                             : cy_text_width(fs, CY_FACE_PLAIN, 100, "ab"),

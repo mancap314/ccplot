@@ -271,7 +271,7 @@ static void write_text(writer *w, const cy_dl_op *op)
     use_clip(w);
     sbuf *b = &w->out;
     cy_text_metrics tm = cy_text_measure(w->fs, op->face, op->size, op->lineheight, s);
-    double step = op->lineheight * op->size;
+    double step = cy_text_line_step(op->lineheight, op->size);
     double box = (tm.nlines - 1) * step + cy_text_m_ascent(w->fs, op->face, op->size);
     cy_affine m = w->st[w->depth].m;
     m = cy_affine_mul(m, cy_affine_translate(op->x, op->y));

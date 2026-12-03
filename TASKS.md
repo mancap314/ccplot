@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 162 / 183 tasks done. Current phase: Phase 12, toward 1.0 (Phases 0–11 complete; v0.1.0 tagged after Phase 5, v0.2.0 after Phase 11); Phase 13 (3D) is planned for a future version.
+**Status:** 163 / 183 tasks done. Current phase: Phase 12, toward 1.0 (Phases 0–11 complete; v0.1.0 tagged after Phase 5, v0.2.0 after Phase 11); Phase 13 (3D) is planned for a future version.
 
 ---
 
@@ -198,7 +198,7 @@ and closes the gaps users meet first.
 - [x] Shared-library build (`BUILD_SHARED_LIBS`): only the public API exported (visibility, `__declspec(dllexport)`), a versioned soname; built and tested in CI on Linux, macOS and Windows
 - [x] `CHANGELOG.md` (0.1.0 and 0.2.0 written up, then every release) and a release checklist (version in `CMakeLists.txt` and `cyplot.h`, changelog, tag, release notes)
 - [x] `geom_polygon` (with `subgroup` holes), checked against R
-- [ ] Facet labellers: `label_value`, `label_both`, `labeller()` per variable, lookup tables (`as_labeller`)
+- [x] Facet labellers: `label_value`, `label_both`, `labeller()` per variable, lookup tables (`as_labeller`)
 - [ ] Plot tags: `labs(.tag)`, `theme(.plot_tag, .plot_tag_position)`
 - [ ] Arrows: `arrow(.angle, .length, .ends, .type)` for `geom_segment`, `geom_path`, `geom_line` and `annotate("segment")`, checked against R
 - [ ] Secondary axes: `sec_axis(.transform, .name, .breaks, .labels)` and `dup_axis()` for continuous x and y

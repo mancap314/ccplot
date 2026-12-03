@@ -6,6 +6,7 @@
 #include "grammar/plot.h"
 #include "theme/theme.h"
 #include "grammar/build.h"
+#include "facet/facet.h"
 #include "test.h"
 #include "golden.h"
 
@@ -1271,6 +1272,108 @@ static void test_facet_strips(void)
                     ->render(480, 260));
 }
 
+/* The strip labels of one strip set (see cy_labeller_apply), joined by
+ * " / " for comparison with what ggplot2 4.0.4 draws. */
+static void check_labels(const CyLabeller *pub, int margin, const char *const *names, const char *const *vals,
+                         int nv, const char *expect)
+{
+    cy_labeller l;
+    char err[200], out[4][CY_LABEL_MAX], got[512] = "";
+    if (cy_labeller_compile(&l, pub, err, sizeof err)) {
+        CYT_FAIL_("labeller: %s", err);
+        return;
+    }
+    int n = cy_labeller_apply(&l, margin, names, vals, nv, out);
+    for (int k = 0; k < n; k++) {
+        if (k) strcat(got, " / ");
+        strcat(got, out[k]);
+    }
+    CHECK_STR_EQ(got, expect);
+    cy_labeller_free(&l);
+}
+
+/* Facet labellers: the strings ggplot2 4.0.4 draws (tools/ref/labeller.R),
+ * then goldens. */
+static void test_facet_labellers(void)
+{
+    const char *nm[2] = { "cyl", "drv" }, *v64[2] = { "6", "4" }, *v6f[2] = { "6", "f" };
+    CyLabeller none = { 0 };
+    check_labels(&none, 2, nm, v64, 2, "6 / 4");
+    check_labels(&label_value(), 2, nm, v64, 2, "6 / 4");
+    check_labels(&label_both(), 2, nm, v64, 2, "cyl: 6 / drv: 4");
+    check_labels(&label_value(.multi_line = 0), 2, nm, v64, 2, "6, 4");
+    check_labels(&labeller(.multi_line = 0), 2, nm, v64, 2, "6, 4");
+    check_labels(&label_both(.multi_line = 0), 2, nm, v64, 2, "cyl, drv: 6, 4");
+    check_labels(&label_both(.sep = " = "), 2, nm, v64, 1, "cyl = 6");
+    check_labels(&label_context(), 2, nm, v64, 2, "cyl: 6 / drv: 4");
+    check_labels(&label_context(), 2, nm, v64, 1, "6");
+    check_labels(&labeller(.vars = { { "drv", &as_labeller(cy_s("f", "Front")) }, { "cyl", &label_both() } }), 2,
+                 nm, v6f, 2, "cyl: 6 / Front");
+    check_labels(&labeller(.vars = { { "drv", &as_labeller(cy_s("f", "Front")) }, { "cyl", &label_both() } }), 2,
+                 nm, v64, 2, "cyl: 6 / 4");
+    check_labels(&labeller(.vars = { { "drv", &as_labeller(cy_s("f", "Front")) }, { "cyl", &label_both() } },
+                           .multi_line = 0),
+                 2, nm, v6f, 2, "cyl: 6, Front");
+    check_labels(&labeller(.fn = "label_both", .multi_line = 0), 2, nm, v6f, 2, "cyl: 6, drv: f");
+    check_labels(&labeller(.cols = &label_both()), 2, nm, v64, 2, "cyl: 6 / drv: 4");
+    check_labels(&labeller(.rows = &label_both()), 2, nm, v64, 2, "cyl: 6 / drv: 4");
+    check_labels(&labeller(.rows = &label_both()), 1, nm, v64, 1, "6");
+    check_labels(&labeller(.rows = &label_both()), 0, nm + 1, v64 + 1, 1, "drv: 4");
+    /* a top-level lookup labels missing values "NA"; inside labeller() they
+     * keep their value */
+    const char *c4[1] = { "4" }, *c6[1] = { "6" };
+    check_labels(&as_labeller(cy_s("4", "four cylinders")), 2, nm, c4, 1, "four cylinders");
+    check_labels(&as_labeller(cy_s("4", "four cylinders")), 2, nm, c6, 1, "NA");
+    check_labels(&labeller(.vars = { { "cyl", &as_labeller(cy_s("4", "Four")) } }), 2, nm, c6, 1, "6");
+    /* strwrap(): lines shorter than the width */
+    const char *g[1] = { "g" }, *long1[1] = { "a fairly long facet label text" },
+               *long2[1] = { "supercalifragilistic word here" };
+    check_labels(&label_wrap_gen(10), 2, g, long1, 1, "a fairly\nlong\nfacet\nlabel\ntext");
+    check_labels(&label_wrap_gen(12), 2, g, long1, 1, "a fairly\nlong facet\nlabel text");
+    check_labels(&label_wrap_gen(10), 2, g, long2, 1, "supercalifragilistic\nword here");
+
+    cyplot_clear_error();
+    golden_plot("facet_label_both",
+                cyplot(mpg, aes("displ", "hwy"))->geom_point()
+                    ->facet_wrap("~ year + drv", .labeller = label_both())->render(600, 420));
+    golden_plot("facet_label_one_line",
+                cyplot(mpg, aes("displ", "hwy"))->geom_point()
+                    ->facet_wrap("~ year + drv",
+                                 .labeller = labeller(.vars = { { "drv", &as_labeller(cy_s("4", "4wd", "f", "front",
+                                                                                         "r", "rear")) } },
+                                                      .multi_line = 0))
+                    ->render(600, 420));
+    golden_plot("facet_label_grid",
+                cyplot(mpg, aes("displ", "hwy"))->geom_point()
+                    ->facet_grid("drv ~ cyl", .labeller = labeller(.rows = &label_both(),
+                                                                    .vars = { { "cyl", &as_labeller(cy_s("4", "four",
+                                                                                                         "8", "eight")) } }))
+                    ->render(600, 420));
+    DataFrame *d = df_new()
+                       ->col_d("x", (double[]){ 1, 2, 3 }, 3)->col_d("y", (double[]){ 1, 2, 3 }, 3)
+                       ->col_s("g", (const char *[]){ "a fairly long facet label text", "short",
+                                                      "supercalifragilistic word here" }, 3)->$$;
+    golden_plot("facet_label_wrap",
+                cyplot(d, aes("x", "y"))->geom_point()->facet_wrap("~ g", .labeller = label_wrap_gen(10))
+                    ->render(480, 300));
+    golden_plot("facet_label_wrap_grid",
+                cyplot(d, aes("x", "y"))->geom_point()->facet_grid("g ~ .", .labeller = label_wrap_gen(12))
+                    ->render(400, 400));
+    df_free(d);
+
+    /* errors name the call and the argument */
+    Image *bad = cyplot(mpg, aes("displ", "hwy"))->geom_point()
+                     ->facet_wrap("~ drv", .labeller = as_labeller(cy_s("4", "4wd", "f")))->render(100, 100);
+    CHECK(bad == NULL);
+    CHECK(strstr(cyplot_last_error(), "facet_wrap(.labeller)") != NULL);
+    cyplot_clear_error();
+    bad = cyplot(mpg, aes("displ", "hwy"))->geom_point()
+              ->facet_grid("drv ~ .", .labeller = labeller(.fn = "label_parsed"))->render(100, 100);
+    CHECK(bad == NULL);
+    CHECK(strstr(cyplot_last_error(), "label_parsed") != NULL);
+    cyplot_clear_error();
+}
+
 static void test_facet_free_scales(void)
 {
     cyplot_clear_error();
@@ -1682,6 +1785,7 @@ TEST_MAIN(TEST_CASE(test_geom_point),
           TEST_CASE(test_geom_density_2d),
           TEST_CASE(test_geom_bin_2d_hex),
           TEST_CASE(test_geom_polygon),
+          TEST_CASE(test_facet_labellers),
           TEST_CASE(test_orientation),
           TEST_CASE(test_after_stat_scale),
           TEST_CASE(test_scale_transforms),

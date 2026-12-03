@@ -28,6 +28,11 @@ describes. Releases are made with the [release checklist](docs/releasing.md).
 
 - **`geom_polygon()`**, with the `subgroup` aesthetic for holes and
   `.rule` (`"evenodd"` or `"winding"`); also `annotate("polygon")`.
+- **Facet labellers:** `facet_wrap()` and `facet_grid()` take
+  `.labeller`: `label_value()`, `label_both()`, `label_context()`,
+  `label_wrap_gen()`, `as_labeller()` lookups and `labeller()` per
+  variable or margin, with `.multi_line`. Strips grow to fit labels of
+  several lines.
 - **Installing:**
   - `cmake --install` installs the header, the library and the licences;
   - a CMake package: `find_package(cyplot)` gives `cyplot::cyplot`;
@@ -62,6 +67,9 @@ will be removed in the next major version.
 
 ### Fixed
 
+- Text of several lines had its lines too close: R puts them lineheight
+  x 1.2 x the font size apart, not lineheight x the size. Titles, strips,
+  `geom_text()` and `geom_label()` with `"\n"` now match ggplot2.
 - `coord_radial()` ignored `.direction`. It now reverses the angle, as
   ggplot2 still does with a deprecation warning.
 

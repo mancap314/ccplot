@@ -218,7 +218,7 @@ cy_text_metrics cy_text_measure(cy_fontset *fs, cy_font_face face, double size,
                                 double lineheight, const char *utf8)
 {
     cy_font *f = get_font(fs, face);
-    double s = f->scale1 * size, step = lineheight * size;
+    double s = f->scale1 * size, step = cy_text_line_step(lineheight, size);
     cy_text_metrics m = { 0, 0, 0, 0 };
     const char *p = utf8 ? utf8 : "";
     int nlines = 0;
@@ -352,7 +352,7 @@ void cy_canvas_text(CyCanvas *cv, cy_fontset *fs, cy_font_face face, double size
     }
     cy_font *f = get_font(fs, face);
     cy_text_metrics m = cy_text_measure(fs, face, size, lineheight, utf8);
-    double step = lineheight * size;
+    double step = cy_text_line_step(lineheight, size);
     double box = (m.nlines - 1) * step + cy_text_m_ascent(fs, face, size);
     if (cv->band_y0 > 0 || cv->band_y1 < cv->height) {
         /* a band canvas: skip text that misses the band, before making its

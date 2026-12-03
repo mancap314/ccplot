@@ -587,12 +587,31 @@ int cy_plot_record_pool(const cy_plot_impl *p, double dpi, cy_fontset *fs, cy_dl
         if (ay[q]) col_yaxis[cc] = fmax(col_yaxis[cc], y_axis_width(fs, &r, vb[q], pt, ndy));
         if (ax[q]) row_xaxis[rr] = fmax(row_xaxis[rr], x_axis_height(fs, &r, hb[q], pt, ndx));
     }
+    /* each strip layer as tall (wide) as its largest label, at least one
+     * line; off[k] is where layer k starts */
     double strip_h = cy_text_cell(fs, &r.strip_text_x, "Mg", pt).h;
     double strip_w = cy_text_cell(fs, &r.strip_text_y, "Mg", pt).w;
     int wrap = p->facet.type == CY_FACET_WRAP, grid = p->facet.type == CY_FACET_GRID;
-    double wrap_strip = wrap ? fl->nlabels * strip_h : 0;
-    double top_strip = grid ? fl->ncol_labels * strip_h : 0;
-    double right_strip = grid ? fl->nrow_labels * strip_w : 0;
+    double wrap_off[CY_FACET_MAX_VARS + 1] = { 0 }, top_off[CY_FACET_MAX_VARS + 1] = { 0 };
+    double right_off[CY_FACET_MAX_VARS + 1] = { 0 };
+    for (int k = 0; k < fl->nlabels && wrap; k++) {
+        double h = strip_h;
+        for (int q = 0; q < fl->npanels; q++) h = fmax(h, cy_text_cell(fs, &r.strip_text_x, fl->label[q][k], pt).h);
+        wrap_off[k + 1] = wrap_off[k] + h;
+    }
+    for (int k = 0; k < fl->ncol_labels && grid; k++) {
+        double h = strip_h;
+        for (int c = 0; c < fl->ncol; c++) h = fmax(h, cy_text_cell(fs, &r.strip_text_x, fl->col_label[c][k], pt).h);
+        top_off[k + 1] = top_off[k] + h;
+    }
+    for (int k = 0; k < fl->nrow_labels && grid; k++) {
+        double w = strip_w;
+        for (int rr = 0; rr < fl->nrow; rr++) w = fmax(w, cy_text_cell(fs, &r.strip_text_y, fl->row_label[rr][k], pt).w);
+        right_off[k + 1] = right_off[k] + w;
+    }
+    double wrap_strip = wrap ? wrap_off[fl->nlabels] : 0;
+    double top_strip = grid ? top_off[fl->ncol_labels] : 0;
+    double right_strip = grid ? right_off[fl->nrow_labels] : 0;
     double spacing = th->panel_spacing * pt;
 
     /* --- layout table ------------------------------------------------------ */
@@ -806,21 +825,21 @@ int cy_plot_record_pool(const cy_plot_impl *p, double dpi, cy_fontset *fs, cy_dl
         if (wrap && fl->nlabels > 0) {
             cy_box sb = cy_gt_cell(&g, r_strip[rr], c_panel[cc], r_strip[rr], c_panel[cc]);
             for (int k = 0; k < fl->nlabels; k++) {
-                cy_box one = { sb.x0, sb.y0 + k * strip_h, sb.x1, sb.y0 + (k + 1) * strip_h };
+                cy_box one = { sb.x0, sb.y0 + wrap_off[k], sb.x1, sb.y0 + wrap_off[k + 1] };
                 draw_strip(cv, fs, &r.strip_bg, &r.strip_text_x, fl->label[q][k], pt, lw, one);
             }
         }
         if (grid && rr == 0 && fl->ncol_labels > 0) {
             cy_box sb = cy_gt_cell(&g, r_tstrip, c_panel[cc], r_tstrip, c_panel[cc]);
             for (int k = 0; k < fl->ncol_labels; k++) {
-                cy_box one = { sb.x0, sb.y0 + k * strip_h, sb.x1, sb.y0 + (k + 1) * strip_h };
+                cy_box one = { sb.x0, sb.y0 + top_off[k], sb.x1, sb.y0 + top_off[k + 1] };
                 draw_strip(cv, fs, &r.strip_bg, &r.strip_text_x, fl->col_label[cc][k], pt, lw, one);
             }
         }
         if (grid && cc == nc - 1 && fl->nrow_labels > 0) {
             cy_box sb = cy_gt_cell(&g, r_panel[rr], c_rstrip, r_panel[rr], c_rstrip);
             for (int k = 0; k < fl->nrow_labels; k++) {
-                cy_box one = { sb.x0 + k * strip_w, sb.y0, sb.x0 + (k + 1) * strip_w, sb.y1 };
+                cy_box one = { sb.x0 + right_off[k], sb.y0, sb.x0 + right_off[k + 1], sb.y1 };
                 draw_strip(cv, fs, &r.strip_bg, &r.strip_text_y, fl->row_label[rr][k], pt, lw, one);
             }
         }

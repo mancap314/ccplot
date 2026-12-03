@@ -38,8 +38,15 @@ typedef struct {
 cy_font_vmetrics cy_font_metrics(cy_fontset *fs, cy_font_face face, double size);
 
 /*
+ * Distance between the baselines of two lines of text: R's graphics engine
+ * puts lines lineheight x the device's line height apart, and R devices
+ * make that 1.2 x the font size.
+ */
+static inline double cy_text_line_step(double lineheight, double size) { return lineheight * 1.2 * size; }
+
+/*
  * Metrics of a (possibly multi-line, '\n'-separated) UTF-8 string. Lines are
- * `lineheight * size` apart. The bottom reference is the last line's
+ * cy_text_line_step() apart. The bottom reference is the last line's
  * baseline.
  */
 typedef struct {

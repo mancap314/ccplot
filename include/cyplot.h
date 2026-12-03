@@ -999,21 +999,69 @@ typedef struct {
                     ._cy = 0, __VA_ARGS__ })
 
 /*
+ * Facet strip labellers (ggplot2's labellers):
+ *   label_value()            the values (the default)
+ *   label_both()             "variable: value"; .sep sets ": "
+ *   label_context()          label_value for one variable, else label_both
+ *   label_wrap_gen(width)    the values wrapped into lines shorter than width
+ *   as_labeller(cy_s("f", "Front", "r", "Rear"))
+ *                            a lookup table, value then label; values not in
+ *                            it are labelled "NA", as in ggplot2
+ *   labeller(...)            one labeller per variable or margin:
+ *     labeller(.vars = { { "cyl", &label_both() },
+ *                        { "drv", &as_labeller(cy_s("f", "Front")) } })
+ *     labeller(.rows = &label_both())   every row variable (facet_grid)
+ *     labeller(.cols = &label_both())   every column variable
+ *   The labeller's own kind (labeller(.fn = "label_both")) is ggplot2's
+ *   .default; inside labeller() a lookup keeps values it does not list.
+ * .multi_line = 0 puts several variables on one strip, joined by ", ".
+ *   ->facet_wrap("~ cyl + drv", .labeller = label_both())
+ *   ->facet_grid("drv ~ cyl", .labeller = labeller(.rows = &label_both()))
+ */
+typedef struct CyLabeller CyLabeller;
+typedef struct {
+    const char *var;            /* a facet variable */
+    const CyLabeller *labeller; /* its labeller */
+} CyVarLabeller;
+struct CyLabeller {
+    int _cy;
+    const char *fn;      /* "label_value" (NULL), "label_both", "label_context",
+                          * "label_wrap_gen" */
+    CyStrings lookup;    /* as_labeller(): value, label, value, label, ... */
+    const char *sep;     /* label_both: between name and value (": ") */
+    int width;           /* label_wrap_gen: line width in characters (25) */
+    int multi_line;      /* 1: one strip per variable (default); 0: one strip */
+    const CyLabeller *rows, *cols; /* labeller(): margin labellers */
+    CyVarLabeller vars[4];         /* labeller(): per-variable labellers */
+    int per_variable_;   /* set by labeller() */
+};
+#define CY_LABELLER_(f, ...) ((CyLabeller){ .fn = f, .multi_line = -1, ._cy = 0, __VA_ARGS__ })
+#define label_value(...) CY_LABELLER_("label_value", __VA_ARGS__)
+#define label_both(...) CY_LABELLER_("label_both", __VA_ARGS__)
+#define label_context(...) CY_LABELLER_("label_context", __VA_ARGS__)
+#define label_wrap_gen(...) CY_LABELLER_("label_wrap_gen", .width = __VA_ARGS__)
+#define as_labeller(...) CY_LABELLER_(NULL, .lookup = __VA_ARGS__)
+#define labeller(...) ((CyLabeller){ .multi_line = -1, .per_variable_ = 1, ._cy = 0, __VA_ARGS__ })
+
+/*
  * Facets (ggplot2's facet_wrap(), facet_grid()). The formula is positional:
  *   ->facet_wrap("~ class")   ->facet_wrap("~ cyl + drv", .ncol = 3)
  *   ->facet_grid("drv ~ cyl") ->facet_grid(". ~ year", .scales = "free_x")
  * scales: "fixed" (default), "free", "free_x", "free_y".
+ * labeller: the strip labels (see above; default label_value()).
  */
 typedef struct {
     int _cy;
     const char *facets;
     int nrow, ncol;      /* 0 = automatic */
     const char *scales;
+    CyLabeller labeller;
 } CyFacetWrapArgs;
 typedef struct {
     int _cy;
     const char *rows;    /* the formula "rows ~ cols" */
     const char *scales;
+    CyLabeller labeller;
 } CyFacetGridArgs;
 
 /*

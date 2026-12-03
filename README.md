@@ -59,7 +59,7 @@ it with FetchContent, then link `cyplot::cyplot`:
 
 ```cmake
 include(FetchContent)
-FetchContent_Declare(cyplot GIT_REPOSITORY https://github.com/mancap314/cyplot.git GIT_TAG v1.0.0)
+FetchContent_Declare(cyplot GIT_REPOSITORY https://github.com/mancap314/cyplot.git GIT_TAG v1.1.0)
 FetchContent_MakeAvailable(cyplot)
 target_link_libraries(myapp PRIVATE cyplot::cyplot)
 ```
@@ -71,7 +71,7 @@ cmake --install build --prefix /opt/cyplot    # header, library, CMake package, 
 ```
 
 ```cmake
-find_package(cyplot 1.0 REQUIRED)              # with -DCMAKE_PREFIX_PATH=/opt/cyplot
+find_package(cyplot 1.1 REQUIRED)              # with -DCMAKE_PREFIX_PATH=/opt/cyplot
 target_link_libraries(myapp PRIVATE cyplot::cyplot)
 ```
 

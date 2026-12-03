@@ -7,6 +7,12 @@ describes. Releases are made with the [release checklist](docs/releasing.md).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-03
+
+3D plots, beyond ggplot2. Nothing changes for 2D plots: their output is
+the same as 1.0.0's. As every minor release, it needs a rebuild against the
+new header (the shared library's soname is now 1.1).
+
 ### Added
 
 - **3D plots**, beyond ggplot2 (see the reference's "3D plots"):
@@ -174,7 +180,8 @@ Released as **ccplot** 0.1.0, the first milestone.
   `image_convert()` for other pixel layouts; examples, including an SDL3
   viewer.
 
-[Unreleased]: https://github.com/mancap314/cyplot/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/mancap314/cyplot/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/mancap314/cyplot/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/mancap314/cyplot/compare/v0.2.0...v1.0.0
 [0.2.0]: https://github.com/mancap314/cyplot/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/mancap314/cyplot/releases/tag/v0.1.0

@@ -158,3 +158,11 @@ secondary axes on discrete and date scales.
 The deprecated names of [compatibility.md](compatibility.md#deprecated-now)
 stay in 1.0: they were deprecated in this release, so the policy removes
 them in 2.0 at the earliest.
+
+## Additions in 1.1.0
+
+The 3D plots have no ggplot2 counterpart. Their names follow ggplot2's
+patterns and R's `persp()`: `coord_3d(.theta, .phi, .r, .d, .scale,
+.expand, .ltheta, .lphi, .shade)` takes `persp()`'s parameters and
+defaults; `scale_z_continuous()`, `zlim()` and `labs(.z)` mirror the x and
+y names; `geom_surface()` takes the arguments of the other geoms.

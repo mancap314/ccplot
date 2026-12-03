@@ -74,9 +74,9 @@
 #endif
 
 #define CYPLOT_VERSION_MAJOR 1
-#define CYPLOT_VERSION_MINOR 0
+#define CYPLOT_VERSION_MINOR 1
 #define CYPLOT_VERSION_PATCH 0
-#define CYPLOT_VERSION_STRING "1.0.0"
+#define CYPLOT_VERSION_STRING "1.1.0"
 
 #ifdef __cplusplus
 extern "C" {

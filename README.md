@@ -1,5 +1,12 @@
 # cyplot
 
+[![CI](https://github.com/mancap314/cyplot/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mancap314/cyplot/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/mancap314/cyplot)](https://github.com/mancap314/cyplot/releases/latest)
+[![License: MIT](https://img.shields.io/github/license/mancap314/cyplot)](LICENSE)
+[![C11](https://img.shields.io/badge/C-C11-blue?logo=c)](https://en.cppreference.com/w/c/11)
+[![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey)](.github/workflows/ci.yml)
+[![Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)](THIRD_PARTY_NOTICES.md)
+
 *cyplot was called ccplot up to version 0.2.0; it was renamed because another
 plotting library already uses that name.*
 

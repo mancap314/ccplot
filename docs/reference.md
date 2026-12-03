@@ -101,6 +101,8 @@ Plot *p = cyplot(mtcars, aes("wt", "mpg"))->geom_point()->$$;
 Image *a = $(p)->render(400, 300);         /* p is kept: still usable */
 Image *b = $(p)->theme_bw()->render(400, 300);
 cyplot_free(p);
+image_free(a);
+image_free(b);
 ```
 
 - `cyplot_free(Plot *)`, `df_free(DataFrame *)` free kept objects (and are
@@ -113,6 +115,11 @@ cyplot_free(p);
 **Errors.** A failing method marks its object as failed and records a
 message; later methods do nothing, and `render()` returns NULL (the
 `save_*()` functions return -1).
+
+Messages name the call and the argument, as ggplot2's do:
+`scale_x_continuous(.transform): unknown transform "log2"`. Errors found
+while rendering also name the layer:
+`Plot: layer 1 (geom_histogram): stat_bin(.bins): bins must be at least 1`.
 
 | Function | Meaning |
 |---|---|
@@ -146,6 +153,8 @@ DataFrame *df = df_new()
                             .levels = (const char *[]){ "S", "M", "L" }, .nlevels = 3)
                     ->col_date("day", (const char *[]){ "2024-01-01", "2024-01-02", "2024-01-03" }, 3)
                     ->$$;
+/* ... */
+df_free(df);
 ```
 
 | Method | Column |
@@ -195,6 +204,7 @@ A column name is used as written, even if it is not valid R syntax
 
 Any aesthetic that is not a column name is evaluated as a small subset of R:
 
+<!-- example: expr -->
 ```c
 aes("displ * 2", "log(hwy)", .colour = "hwy > 25")
 aes("cut_width(displ, 1)", "hwy/cty")
@@ -295,6 +305,7 @@ paper, smooths and contours in the accent.
 | `.ends` | `"last"` (the default), `"first"`, `"both"` |
 | `.type` | `"open"` (the default), or `"closed"`: a triangle filled with `.arrow_fill` (default: the line's colour) |
 
+<!-- example: cyplot(mpg, aes("displ", "hwy", .xend = "displ + 0.5", .yend = "hwy")) -->
 ```c
 ->geom_segment(.arrow = arrow(.type = "closed"), .arrow_fill = "orange")
 ->geom_path(.arrow = arrow(.length = 0.4, .units = "cm", .ends = "both"))

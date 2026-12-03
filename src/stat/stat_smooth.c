@@ -330,21 +330,21 @@ static int smooth_compute(const cy_layer *l, const cy_ldata *in, cy_ldata *out, 
     int loess = strcmp(method, "loess") == 0;
     if (!loess && strcmp(method, "lm") != 0) {
         if (strcmp(method, "gam") == 0)
-            snprintf(err, errsz, "stat_smooth(): method \"gam\" (ggplot2's default from 1000 "
+            snprintf(err, errsz, "stat_smooth(.method): method \"gam\" (ggplot2's default from 1000 "
                                  "points) is not available; use .method = \"lm\" or \"loess\"");
         else
-            snprintf(err, errsz, "stat_smooth(): method \"%s\" is not available; use .method = "
+            snprintf(err, errsz, "stat_smooth(.method): method \"%s\" is not available; use .method = "
                                  "\"lm\" or \"loess\"", method);
         return -1;
     }
     int degree = formula_degree(l->params.formula);
     if (degree < 0) {
-        snprintf(err, errsz, "stat_smooth(): unsupported formula \"%s\" (use \"y ~ x\" or "
+        snprintf(err, errsz, "stat_smooth(.formula): unsupported formula \"%s\" (use \"y ~ x\" or "
                              "\"y ~ poly(x, k)\")", l->params.formula);
         return -1;
     }
     if (loess && l->params.formula && degree != 1) {
-        snprintf(err, errsz, "stat_smooth(): method \"loess\" takes the formula \"y ~ x\"");
+        snprintf(err, errsz, "stat_smooth(.method): method \"loess\" takes the formula \"y ~ x\"");
         return -1;
     }
     cy_stat_ctx c = *ctx;

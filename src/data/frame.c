@@ -414,7 +414,7 @@ int cy_df_set_rownames(CyDataFrame *df, const char *const *names, int n)
     if (!df || !df->impl_ || cy_obj_failed(&df->obj)) return -1;
     cy_df_impl *d = df->impl_;
     if (n != d->nrow || !names) {
-        cy_obj_fail(&df->obj, "rownames: length %d does not match the %d rows", n, d->nrow);
+        cy_obj_fail(&df->obj, "rownames(): %d names for %d rows", n, d->nrow);
         return -1;
     }
     if (d->rownames)
@@ -422,7 +422,7 @@ int cy_df_set_rownames(CyDataFrame *df, const char *const *names, int n)
     free(d->rownames);
     d->rownames = calloc(alloc_count(n), sizeof(char *));
     if (!d->rownames) {
-        cy_obj_fail(&df->obj, "rownames: out of memory");
+        cy_obj_fail(&df->obj, "rownames(): out of memory");
         return -1;
     }
     for (int i = 0; i < n; i++) d->rownames[i] = dupstr(names[i]);

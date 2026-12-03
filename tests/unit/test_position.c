@@ -185,7 +185,7 @@ static void test_position_specs(void)
     CHECK(cy_position_parse("dodge(padding=1)", &pp, err, sizeof err) == NULL);
     CHECK_STR_EQ(err, "position_dodge() has no argument \"padding\"");
     CHECK(cy_position_parse("beeswarm", &pp, err, sizeof err) == NULL);
-    CHECK_STR_EQ(err, "unknown position \"beeswarm\"");
+    CHECK_STR_EQ(err, ".position: unknown position \"beeswarm\"");
     CHECK(cy_position_parse("dodge(width=wide)", &pp, err, sizeof err) == NULL);
     CHECK_STR_EQ(err, "position_dodge(): width must be a number");
     CHECK(cy_position_parse("dodge(preserve=all)", &pp, err, sizeof err) == NULL);

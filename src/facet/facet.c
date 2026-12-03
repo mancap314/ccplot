@@ -41,7 +41,7 @@ static int parse_side(const char *s, size_t len, char (*out)[64], int *n, char *
         while (b > a && (s[b - 1] == ' ' || s[b - 1] == '\t')) b--;
         if (b > a && !(b - a == 1 && s[a] == '.')) {
             if (*n >= CY_FACET_MAX_VARS || b - a >= 64) {
-                snprintf(err, errsz, "facet: at most %d variables of up to 63 characters per side",
+                snprintf(err, errsz, "at most %d variables of up to 63 characters per side",
                          CY_FACET_MAX_VARS);
                 return -1;
             }
@@ -62,7 +62,7 @@ int cy_facet_parse(cy_facet_spec *f, cy_facet_type type, const char *formula, ch
     f->free_x = fx, f->free_y = fy;
     f->type = type;
     if (!formula) {
-        snprintf(err, errsz, "facet: missing formula");
+        snprintf(err, errsz, "missing formula");
         return -1;
     }
     const char *tilde = strchr(formula, '~');
@@ -70,14 +70,14 @@ int cy_facet_parse(cy_facet_spec *f, cy_facet_type type, const char *formula, ch
         /* facet_wrap("class") is accepted like facet_wrap(vars(class)) */
         if (type == CY_FACET_WRAP)
             return parse_side(formula, strlen(formula), f->rowv, &f->nrowv, err, errsz);
-        snprintf(err, errsz, "facet_grid(): formula needs '~' (rows ~ cols)");
+        snprintf(err, errsz, "the formula needs '~' (rows ~ cols)");
         return -1;
     }
     if (parse_side(formula, (size_t)(tilde - formula), f->rowv, &f->nrowv, err, errsz)) return -1;
     if (parse_side(tilde + 1, strlen(tilde + 1), f->colv, &f->ncolv, err, errsz)) return -1;
     if (type == CY_FACET_WRAP) { /* wrap: all variables are on the right */
         if (f->nrowv > 0) {
-            snprintf(err, errsz, "facet_wrap(): use a one-sided formula (\"~ var\")");
+            snprintf(err, errsz, "use a one-sided formula (\"~ var\")");
             return -1;
         }
         memcpy(f->rowv, f->colv, sizeof f->rowv);
@@ -85,7 +85,7 @@ int cy_facet_parse(cy_facet_spec *f, cy_facet_type type, const char *formula, ch
         f->ncolv = 0;
     }
     if (f->nrowv + f->ncolv == 0) {
-        snprintf(err, errsz, "facet: the formula names no variable");
+        snprintf(err, errsz, "the formula names no variable");
         return -1;
     }
     return 0;
@@ -98,7 +98,7 @@ int cy_facet_parse_scales(cy_facet_spec *f, const char *scales, char *err, size_
     else if (strcmp(scales, "free_x") == 0) f->free_x = 1, f->free_y = 0;
     else if (strcmp(scales, "free_y") == 0) f->free_x = 0, f->free_y = 1;
     else {
-        snprintf(err, errsz, "facet: unknown scales \"%s\" (fixed, free, free_x, free_y)", scales);
+        snprintf(err, errsz, "unknown scales \"%s\" (fixed, free, free_x, free_y)", scales);
         return -1;
     }
     return 0;
@@ -181,6 +181,11 @@ static int has_all(const cy_facet_spec *f, const CyDataFrame *df)
     return 1;
 }
 
+static const char *facet_call(const cy_facet_spec *f)
+{
+    return f->type == CY_FACET_GRID ? "facet_grid" : "facet_wrap";
+}
+
 static const char *var_name(const cy_facet_spec *f, int k)
 {
     return k < f->nrowv ? f->rowv[k] : f->colv[k - f->nrowv];
@@ -214,7 +219,7 @@ static int collect(const cy_facet_spec *f, cy_facet_layout *l, const CyDataFrame
             }
             if (found) continue;
             if (n >= CY_FACET_MAX_PANELS) {
-                snprintf(err, errsz, "facet: more than %d panels", CY_FACET_MAX_PANELS);
+                snprintf(err, errsz, "%s(): more than %d panels", facet_call(f), CY_FACET_MAX_PANELS);
                 rc = -1;
                 break;
             }
@@ -262,13 +267,13 @@ int cy_facet_layout_build(const cy_facet_spec *f, const CyDataFrame *const *dfs,
             int rc = cy_scale_train_disc(&l->var[k], &v);
             cy_vec_free(&v);
             if (rc) {
-                snprintf(err, errsz, "facet: out of memory");
+                snprintf(err, errsz, "%s(): out of memory", facet_call(f));
                 return -1;
             }
         }
     }
     if (!any) {
-        snprintf(err, errsz, "facet: no layer has the variable \"%s\"", var_name(f, 0));
+        snprintf(err, errsz, "%s(): no layer has the variable \"%s\"", facet_call(f), var_name(f, 0));
         return -1;
     }
     int rows[CY_FACET_MAX_PANELS][2 * CY_FACET_MAX_VARS];

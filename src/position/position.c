@@ -510,7 +510,7 @@ const cy_position *cy_position_parse(const char *spec, cy_pos_params *pp, char *
     if (token(name, sizeof name, spec, open ? (size_t)(open - spec) : strlen(spec))) goto bad;
     const cy_position *pos = cy_position_find(name);
     if (!pos) {
-        snprintf(err, errsz, "unknown position \"%s\"", name);
+        snprintf(err, errsz, ".position: unknown position \"%s\"", name);
         return NULL;
     }
     if (!open) return pos;
@@ -555,7 +555,7 @@ const cy_position *cy_position_parse(const char *spec, cy_pos_params *pp, char *
     }
     return pos;
 bad:
-    snprintf(err, errsz, "invalid position \"%s\"", spec);
+    snprintf(err, errsz, ".position: invalid position \"%s\"", spec);
     return NULL;
 }
 

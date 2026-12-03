@@ -317,7 +317,7 @@ static int detect_flipped(const cy_built *b, int i, const cy_layer *l, char *err
     const cy_orient_rule *r = l->stat->orient.ok ? &l->stat->orient : &l->geom->orient;
     const char *o = l->params.orientation;
     if (o && strcmp(o, "x") != 0 && strcmp(o, "y") != 0) {
-        snprintf(err, errsz, "orientation must be \"x\" or \"y\", not \"%s\"", o);
+        snprintf(err, errsz, ".orientation must be \"x\" or \"y\", not \"%s\"", o);
         return -1;
     }
     if (!r->ok) return 0;
@@ -783,21 +783,21 @@ int cy_build_pool(const cy_plot_impl *p, struct cy_pool *pool, cy_built *b, char
         if (p->polar && !p->radial) {
             cy_scale_view_range_polar(&b->xs[s], p->polar == 1 ? 0.5 : 0, b->xr[s]);
             if (cy_scale_breaks(&b->xs[s], b->xr[s], &b->xb[s])) {
-                snprintf(err, errsz, "scale_x: breaks and labels have different lengths");
+                snprintf(err, errsz, "%s(.labels): breaks and labels have different lengths", p->pos[0].fn ? p->pos[0].fn : "scale_x_continuous");
                 goto fail;
             }
             continue;
         }
         if (p->ctrans[0] && b->xs[s].kind != CY_SCALE_DISC) {
             if (coord_trans_view(&b->xs[s], xlim, p->expand, (cy_trans)p->ctrans[0], b->xr[s], &b->xb[s])) {
-                snprintf(err, errsz, "scale_x: breaks and labels have different lengths");
+                snprintf(err, errsz, "%s(.labels): breaks and labels have different lengths", p->pos[0].fn ? p->pos[0].fn : "scale_x_continuous");
                 goto fail;
             }
             continue;
         }
         cy_scale_view_range(&b->xs[s], xlim, p->expand, b->xr[s]);
         if (cy_scale_breaks(&b->xs[s], b->xr[s], &b->xb[s])) {
-            snprintf(err, errsz, "scale_x: breaks and labels have different lengths");
+            snprintf(err, errsz, "%s(.labels): breaks and labels have different lengths", p->pos[0].fn ? p->pos[0].fn : "scale_x_continuous");
             goto fail;
         }
     }
@@ -808,7 +808,7 @@ int cy_build_pool(const cy_plot_impl *p, struct cy_pool *pool, cy_built *b, char
             if (b->xs[s].kind == CY_SCALE_DISC) continue;
             char se[200];
             if (cy_sec_axis_breaks(&b->xs[s], b->xr[s], &b->xb2[s], se, sizeof se)) {
-                snprintf(err, errsz, "scale_x(.sec_axis): %s", se);
+                snprintf(err, errsz, "%s(.sec_axis): %s", p->pos[0].fn ? p->pos[0].fn : "scale_x_continuous", se);
                 goto fail;
             }
         }
@@ -817,21 +817,21 @@ int cy_build_pool(const cy_plot_impl *p, struct cy_pool *pool, cy_built *b, char
         if (p->polar && !p->radial) {
             cy_scale_view_range_polar(&b->ys[s], p->polar == 2 ? 0.5 : 0, b->yr[s]);
             if (cy_scale_breaks(&b->ys[s], b->yr[s], &b->yb[s])) {
-                snprintf(err, errsz, "scale_y: breaks and labels have different lengths");
+                snprintf(err, errsz, "%s(.labels): breaks and labels have different lengths", p->pos[1].fn ? p->pos[1].fn : "scale_y_continuous");
                 goto fail;
             }
             continue;
         }
         if (p->ctrans[1] && b->ys[s].kind != CY_SCALE_DISC) {
             if (coord_trans_view(&b->ys[s], ylim, p->expand, (cy_trans)p->ctrans[1], b->yr[s], &b->yb[s])) {
-                snprintf(err, errsz, "scale_y: breaks and labels have different lengths");
+                snprintf(err, errsz, "%s(.labels): breaks and labels have different lengths", p->pos[1].fn ? p->pos[1].fn : "scale_y_continuous");
                 goto fail;
             }
             continue;
         }
         cy_scale_view_range(&b->ys[s], ylim, p->expand, b->yr[s]);
         if (cy_scale_breaks(&b->ys[s], b->yr[s], &b->yb[s])) {
-            snprintf(err, errsz, "scale_y: breaks and labels have different lengths");
+            snprintf(err, errsz, "%s(.labels): breaks and labels have different lengths", p->pos[1].fn ? p->pos[1].fn : "scale_y_continuous");
             goto fail;
         }
     }
@@ -841,7 +841,7 @@ int cy_build_pool(const cy_plot_impl *p, struct cy_pool *pool, cy_built *b, char
             if (b->ys[s].kind == CY_SCALE_DISC) continue;
             char se[200];
             if (cy_sec_axis_breaks(&b->ys[s], b->yr[s], &b->yb2[s], se, sizeof se)) {
-                snprintf(err, errsz, "scale_y(.sec_axis): %s", se);
+                snprintf(err, errsz, "%s(.sec_axis): %s", p->pos[1].fn ? p->pos[1].fn : "scale_y_continuous", se);
                 goto fail;
             }
         }

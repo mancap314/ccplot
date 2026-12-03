@@ -600,7 +600,7 @@ static int density2d_group(const cy_layer *l, const cy_ldata *g, cy_ldata *res, 
     if (!(h[0] > 0) || !(h[1] > 0)) {
         free(x);
         free(y);
-        snprintf(err, errsz, "the bandwidth h must be positive (too few unique x or y values?)");
+        snprintf(err, errsz, "stat_density_2d(.h): the bandwidth must be positive (too few unique x or y values?)");
         return -1;
     }
     int grid = l->params.n == l->params.n && l->params.n >= 2 ? (int)l->params.n : 100;
@@ -641,7 +641,7 @@ static int density2d_compute(const cy_layer *l, const cy_ldata *in, cy_ldata *ou
 {
     const char *cv = l->params.contour_var;
     if (cv && strcmp(cv, "density") && strcmp(cv, "ndensity") && strcmp(cv, "count")) {
-        snprintf(err, errsz, "contour_var must be \"density\", \"ndensity\" or \"count\", not \"%s\"", cv);
+        snprintf(err, errsz, "stat_density_2d(.contour_var): contour_var must be \"density\", \"ndensity\" or \"count\", not \"%s\"", cv);
         return -1;
     }
     return cy_stat_by_group(l, in, out, ctx, density2d_group, err, errsz);

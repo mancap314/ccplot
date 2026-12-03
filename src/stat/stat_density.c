@@ -481,7 +481,7 @@ static int ydensity_compute(const cy_layer *l, const cy_ldata *in, cy_ldata *out
     const char *scale = l->params.scale ? l->params.scale : "area";
     int mode = strcmp(scale, "area") == 0 ? 0 : strcmp(scale, "count") == 0 ? 1 : strcmp(scale, "width") == 0 ? 2 : -1;
     if (mode < 0) {
-        snprintf(err, errsz, "stat_ydensity(): scale must be \"area\", \"count\" or \"width\"");
+        snprintf(err, errsz, "stat_ydensity(.scale): scale must be \"area\", \"count\" or \"width\"");
         return -1;
     }
     if (cy_stat_by_group(l, in, out, ctx, ydensity_group, err, errsz)) return -1;

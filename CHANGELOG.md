@@ -23,6 +23,9 @@ describes. Releases are made with the [release checklist](docs/releasing.md).
   does, instead of `.title`. Positional use is unchanged.
 - `guide_legend(.byrow)` moves to `theme(.legend_byrow)`, where ggplot2 3.5
   put it.
+- Error messages name the call and the argument:
+  `coord_polar(.theta): theta must be "x" or "y"`. Code that compared
+  messages must be updated.
 
 ### Added
 
@@ -42,6 +45,8 @@ describes. Releases are made with the [release checklist](docs/releasing.md).
 - **Secondary axes:** `.sec_axis = sec_axis("~ . * 1.8 + 32")` and
   `dup_axis()` on continuous position scales, with ggplot2's breaks (checked
   against R), titles, and facet placement.
+- **Tested documentation:** the code examples of the README and the
+  reference are compiled and run by a test (`test_doc_examples`).
 - **Installing:**
   - `cmake --install` installs the header, the library and the licences;
   - a CMake package: `find_package(cyplot)` gives `cyplot::cyplot`;

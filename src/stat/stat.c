@@ -287,7 +287,7 @@ static int bin_group(const cy_layer *l, const cy_ldata *g, cy_ldata *res, const 
     if (is_set(p->binwidth)) {
         if (!(p->binwidth > 0)) {
             free(br);
-            snprintf(err, errsz, "stat_bin(): binwidth must be positive");
+            snprintf(err, errsz, "stat_bin(.binwidth): binwidth must be positive");
             return -1;
         }
         nb = cy_bin_breaks_width(range, p->binwidth, p->center, p->boundary, br, MAXB);
@@ -295,14 +295,14 @@ static int bin_group(const cy_layer *l, const cy_ldata *g, cy_ldata *res, const 
         int bins = is_set(p->bins) ? (int)p->bins : 30;
         if (bins < 1) {
             free(br);
-            snprintf(err, errsz, "stat_bin(): bins must be at least 1");
+            snprintf(err, errsz, "stat_bin(.bins): bins must be at least 1");
             return -1;
         }
         nb = cy_bin_breaks_bins(range, bins, p->center, p->boundary, br, MAXB);
     }
     if (nb < 2) {
         free(br);
-        snprintf(err, errsz, "stat_bin(): too many or too few bins");
+        snprintf(err, errsz, "stat_bin(.bins, .binwidth): too many or too few bins");
         return -1;
     }
     int nbin = nb - 1;

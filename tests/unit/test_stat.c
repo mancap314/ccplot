@@ -433,7 +433,7 @@ static void test_stat_ydensity(void)
     /* errors */
     l = layer_with(CY_LAYER_ARGS(.scale = "big"));
     CHECK(CY_STAT_YDENSITY.compute(&l, &in, &out, &ctx, err, sizeof err) == -1);
-    CHECK_STR_EQ(err, "stat_ydensity(): scale must be \"area\", \"count\" or \"width\"");
+    CHECK_STR_EQ(err, "stat_ydensity(.scale): scale must be \"area\", \"count\" or \"width\"");
     cy_ldata_free(&in);
     CHECK(cy_stat_find("ydensity") == &CY_STAT_YDENSITY);
 }

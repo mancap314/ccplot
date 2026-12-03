@@ -21,6 +21,33 @@ target_compile_definitions(cyplot_golden PRIVATE
     CYPLOT_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
     CYPLOT_TEST_OUTPUT_DIR="${CYPLOT_TEST_OUTPUT_DIR}")
 
+# The code examples of the README and the reference, compiled and run
+# (tools/doc_examples.c turns their ```c blocks into a program).
+add_executable(cyplot_doc_examples_gen ${PROJECT_SOURCE_DIR}/tools/doc_examples.c)
+set(_doc_md README.md docs/reference.md)
+set(_doc_deps)
+foreach(_md ${_doc_md})
+    list(APPEND _doc_deps ${PROJECT_SOURCE_DIR}/${_md})
+endforeach()
+add_custom_command(
+    OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/doc_examples.c
+    COMMAND cyplot_doc_examples_gen ${CMAKE_CURRENT_BINARY_DIR}/doc_examples.c ${PROJECT_SOURCE_DIR} ${_doc_md}
+    DEPENDS cyplot_doc_examples_gen ${_doc_deps}
+    COMMENT "Extracting the documentation's code examples"
+    VERBATIM)
+add_executable(test_doc_examples ${CMAKE_CURRENT_BINARY_DIR}/doc_examples.c)
+target_link_libraries(test_doc_examples PRIVATE cyplot cyplot_warnings)
+# compile-only snippets declare variables they never use
+if(MSVC)
+    target_compile_options(test_doc_examples PRIVATE /wd4189 /wd4101)
+else()
+    target_compile_options(test_doc_examples PRIVATE -Wno-unused-variable)
+endif()
+add_test(NAME test_doc_examples COMMAND test_doc_examples WORKING_DIRECTORY ${CYPLOT_TEST_OUTPUT_DIR})
+if(COMMAND cyplot_copy_runtime_dlls)
+    cyplot_copy_runtime_dlls(test_doc_examples)
+endif()
+
 cyplot_add_test(test_version unit/test_version.c)
 cyplot_add_test(test_deprecated unit/test_deprecated.c)
 target_compile_definitions(test_version PRIVATE CYPLOT_PROJECT_VERSION="${PROJECT_VERSION}")
@@ -30,6 +57,7 @@ cyplot_add_test(test_csv unit/test_csv.c)
 cyplot_add_test(test_datasets unit/test_datasets.c)
 cyplot_add_test(test_lifetime unit/test_lifetime.c)
 cyplot_add_test(test_plot unit/test_plot.c)
+cyplot_add_test(test_errors unit/test_errors.c)
 cyplot_add_test(test_eval unit/test_eval.c)
 cyplot_add_test(test_expr unit/test_expr.c)
 cyplot_add_test(test_group unit/test_group.c)

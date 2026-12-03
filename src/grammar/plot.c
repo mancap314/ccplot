@@ -411,7 +411,7 @@ static CyPlot *add_geom(const cy_geom *g, CyLayerArgs a)
     if (p == &plot_sink || cy_obj_failed(&p->obj)) return p;
     const cy_stat *stat = a.stat ? cy_stat_find(a.stat) : g->stat;
     if (!stat) {
-        cy_obj_fail(&p->obj, "geom_%s(): unknown stat \"%s\"", g->name, a.stat);
+        cy_obj_fail(&p->obj, "geom_%s(.stat): unknown stat \"%s\"", g->name, a.stat);
         return p;
     }
     cy_pos_params pp = cy_pos_params_default();
@@ -424,7 +424,7 @@ static CyPlot *add_geom(const cy_geom *g, CyLayerArgs a)
         }
     }
     if (a.data && (!cy_obj_is(&a.data->obj, &CY_DATAFRAME_TYPE) || cyplot_failed(a.data))) {
-        cy_obj_fail(&p->obj, "geom_%s(): invalid or failed layer data", g->name);
+        cy_obj_fail(&p->obj, "geom_%s(.data): invalid or failed data frame", g->name);
         return p;
     }
     if (g->no_inherit) a.inherit_aes = 0; /* reference lines never inherit */
@@ -714,12 +714,12 @@ static CyPlot *set_position_scale(int axis, CyScaleContinuousArgs a, const char 
     const char *tn = forced ? forced : a.transform ? a.transform : a.trans;
     int t = cy_trans_parse(tn);
     if (t < 0) {
-        cy_obj_fail(&p->obj, "%s(): unknown transform \"%s\" (use \"identity\", \"log10\", \"sqrt\" or "
+        cy_obj_fail(&p->obj, "%s(.transform): unknown transform \"%s\" (use \"identity\", \"log10\", \"sqrt\" or "
                              "\"reverse\")", fn, tn);
         return p;
     }
     if (a.breaks.n > 0 && a.labels.n > 0 && a.breaks.n != a.labels.n) {
-        cy_obj_fail(&p->obj, "%s(): breaks and labels have different lengths (%d and %d)", fn, a.breaks.n,
+        cy_obj_fail(&p->obj, "%s(.labels): breaks and labels have different lengths (%d and %d)", fn, a.breaks.n,
                     a.labels.n);
         return p;
     }
@@ -727,6 +727,7 @@ static CyPlot *set_position_scale(int axis, CyScaleContinuousArgs a, const char 
     cy_scale_opts o;
     memset(&o, 0, sizeof o);
     o.trans = (cy_trans)t;
+    o.fn = fn;
     o.limits[0] = a.limits[0], o.limits[1] = a.limits[1];
     o.nbreaks = a.breaks.n < 0 ? -1 : 0;
     if (a.breaks.n > 0 && a.breaks.v) {
@@ -758,12 +759,13 @@ static CyPlot *set_discrete_scale(int axis, CyScaleDiscreteArgs a, const char *f
     if (p == &plot_sink || cy_obj_failed(&p->obj)) return p;
     int nb = a.breaks.n > 0 ? a.breaks.n : a.limits.n > 0 ? a.limits.n : 0;
     if (a.labels.n > 0 && nb > 0 && a.labels.n != nb) {
-        cy_obj_fail(&p->obj, "%s(): breaks and labels have different lengths (%d and %d)", fn, nb, a.labels.n);
+        cy_obj_fail(&p->obj, "%s(.labels): breaks and labels have different lengths (%d and %d)", fn, nb, a.labels.n);
         return p;
     }
     cy_plot_impl *d = p->impl_;
     cy_scale_opts o;
     memset(&o, 0, sizeof o);
+    o.fn = fn;
     o.limits[0] = o.limits[1] = NAN;
     if (dup_strings(a.limits, &o.dlimits, &o.ndlimits) || dup_strings(a.breaks, &o.dbreaks, &o.ndbreaks) ||
         dup_strings(a.labels, &o.labels, &o.nlabels))
@@ -788,23 +790,23 @@ static CyPlot *set_np_scale(int k, int kind, CyScaleManualArgs a, const char *fn
     if (p == &plot_sink || cy_obj_failed(&p->obj)) return p;
     cy_aes_id aes = CY_NP_AES_LIST[k];
     if (kind == CY_NP_MANUAL && a.values.n <= 0) {
-        cy_obj_fail(&p->obj, "%s(): .values is required", fn);
+        cy_obj_fail(&p->obj, "%s(.values): values are required", fn);
         return p;
     }
     if (a.guide && strcmp(a.guide, "legend") && strcmp(a.guide, "none")) {
-        cy_obj_fail(&p->obj, "%s(): guide must be \"legend\" or \"none\", not \"%s\"", fn, a.guide);
+        cy_obj_fail(&p->obj, "%s(.guide): guide must be \"legend\" or \"none\", not \"%s\"", fn, a.guide);
         return p;
     }
     for (int i = 0; i < a.values.n; i++) {
         cy_np_val v;
         if (cy_np_parse(aes, a.values.v[i], &v)) {
-            cy_obj_fail(&p->obj, "%s(): unknown colour \"%s\"", fn, a.values.v[i]);
+            cy_obj_fail(&p->obj, "%s(.values): unknown colour \"%s\"", fn, a.values.v[i]);
             return p;
         }
     }
     int nb = a.breaks.n > 0 ? a.breaks.n : a.limits.n > 0 ? a.limits.n : 0;
     if (a.labels.n > 0 && nb > 0 && a.labels.n != nb) {
-        cy_obj_fail(&p->obj, "%s(): breaks and labels have different lengths (%d and %d)", fn, nb, a.labels.n);
+        cy_obj_fail(&p->obj, "%s(.labels): breaks and labels have different lengths (%d and %d)", fn, nb, a.labels.n);
         return p;
     }
     cy_scale_opts o;
@@ -859,20 +861,20 @@ static CyPlot *set_gradient_scale(int k, int variant, CyScaleGradientArgs a, con
         cols[2] = a.high ? a.high : def2[2], ncol = 3;
     } else {
         if (given.n <= 0) {
-            cy_obj_fail(&p->obj, "%s(): .colours is required", fn);
+            cy_obj_fail(&p->obj, "%s(.colours): colours are required", fn);
             return p;
         }
         ncol = given.n < 64 ? given.n : 64;
         for (int i = 0; i < ncol; i++) cols[i] = given.v[i];
         if (a.values.n > 0 && a.values.n != ncol) {
-            cy_obj_fail(&p->obj, "%s(): values and colours have different lengths", fn);
+            cy_obj_fail(&p->obj, "%s(.values): values and colours have different lengths", fn);
             return p;
         }
     }
     for (int i = 0; i < ncol; i++) {
         cy_np_val v;
         if (cy_np_parse(CY_A_COLOUR, cols[i], &v)) {
-            cy_obj_fail(&p->obj, "%s(): unknown colour \"%s\"", fn, cols[i]);
+            cy_obj_fail(&p->obj, "%s(.colours): unknown colour \"%s\"", fn, cols[i]);
             return p;
         }
     }
@@ -881,12 +883,12 @@ static CyPlot *set_gradient_scale(int k, int variant, CyScaleGradientArgs a, con
         if (!strcmp(a.guide, "none")) guide = -1;
         else if (!strcmp(a.guide, "legend")) guide = 1;
         else if (strcmp(a.guide, "colourbar") && strcmp(a.guide, "colorbar")) {
-            cy_obj_fail(&p->obj, "%s(): guide must be \"colourbar\", \"legend\" or \"none\"", fn);
+            cy_obj_fail(&p->obj, "%s(.guide): guide must be \"colourbar\", \"legend\" or \"none\"", fn);
             return p;
         }
     }
     if (a.breaks.n > 0 && a.labels.n > 0 && a.breaks.n != a.labels.n) {
-        cy_obj_fail(&p->obj, "%s(): breaks and labels have different lengths (%d and %d)", fn, a.breaks.n,
+        cy_obj_fail(&p->obj, "%s(.labels): breaks and labels have different lengths (%d and %d)", fn, a.breaks.n,
                     a.labels.n);
         return p;
     }
@@ -933,11 +935,11 @@ static CyPlot *impl_scale_fill_continuous_(CyScaleGradientArgs a) { return set_g
 static const char *brewer_palette(CyPlot *p, const char *type, const char *palette, const char *fn)
 {
     if (type && strcmp(type, "seq") && strcmp(type, "div") && strcmp(type, "qual")) {
-        cy_obj_fail(&p->obj, "%s(): type must be \"seq\", \"div\" or \"qual\", not \"%s\"", fn, type);
+        cy_obj_fail(&p->obj, "%s(.type): type must be \"seq\", \"div\" or \"qual\", not \"%s\"", fn, type);
         return NULL;
     }
     const char *name = cy_brewer_name(palette, type);
-    if (!name) cy_obj_fail(&p->obj, "%s(): unknown palette \"%s\"", fn, palette ? palette : "1");
+    if (!name) cy_obj_fail(&p->obj, "%s(.palette): unknown palette \"%s\"", fn, palette ? palette : "1");
     return name;
 }
 
@@ -1013,7 +1015,7 @@ static int viridis_check(CyPlot *p, const char *option, double begin, double end
 {
     int opt = cy_viridis_option(option);
     if (opt < 0) {
-        cy_obj_fail(&p->obj, "%s(): unknown option \"%s\"", fn, option);
+        cy_obj_fail(&p->obj, "%s(.option): unknown option \"%s\"", fn, option);
         return -1;
     }
     if (!(begin >= 0 && begin <= 1 && end >= 0 && end <= 1) || !(alpha >= 0 && alpha <= 1)) {
@@ -1110,16 +1112,16 @@ static CyPlot *set_date_scale(int axis, int datetime, CyScaleDateArgs a, const c
     const char *specs[2] = { a.date_breaks, a.date_minor_breaks };
     for (int i = 0; i < 2; i++)
         if (specs[i] && (!cy_date_width_parse(specs[i], &k, &u) || (!datetime && (u == 's' || u == 'm' || u == 'h')))) {
-            cy_obj_fail(&p->obj, "%s(): invalid width \"%s\" (e.g. \"1 month\", \"5 years\"%s)", fn, specs[i],
+            cy_obj_fail(&p->obj, "%s(.%s): invalid width \"%s\" (e.g. \"1 month\", \"5 years\"%s)", fn, i ? "date_minor_breaks" : "date_breaks", specs[i],
                         datetime ? ", \"6 hours\"" : "");
             return p;
         }
     if (a.limits.n > 0 && a.limits.n != 2) {
-        cy_obj_fail(&p->obj, "%s(): limits takes two values", fn);
+        cy_obj_fail(&p->obj, "%s(.limits): limits takes two values", fn);
         return p;
     }
     if (a.breaks.n > 0 && a.labels.n > 0 && a.breaks.n != a.labels.n) {
-        cy_obj_fail(&p->obj, "%s(): breaks and labels have different lengths (%d and %d)", fn, a.breaks.n,
+        cy_obj_fail(&p->obj, "%s(.labels): breaks and labels have different lengths (%d and %d)", fn, a.breaks.n,
                     a.labels.n);
         return p;
     }
@@ -1128,7 +1130,7 @@ static CyPlot *set_date_scale(int axis, int datetime, CyScaleDateArgs a, const c
     o.limits[0] = o.limits[1] = NAN;
     for (int i = 0; i < a.limits.n && i < 2; i++)
         if (!parse_time_value(a.limits.v[i], datetime, &o.limits[i])) {
-            cy_obj_fail(&p->obj, "%s(): cannot parse the limit \"%s\"", fn, a.limits.v[i]);
+            cy_obj_fail(&p->obj, "%s(.limits): cannot parse the limit \"%s\"", fn, a.limits.v[i]);
             return p;
         }
     o.nbreaks = a.breaks.n < 0 ? -1 : 0;
@@ -1136,7 +1138,7 @@ static CyPlot *set_date_scale(int axis, int datetime, CyScaleDateArgs a, const c
         if (!(o.breaks = malloc((size_t)a.breaks.n * sizeof *o.breaks))) goto oom;
         for (int i = 0; i < a.breaks.n; i++)
             if (!parse_time_value(a.breaks.v[i], datetime, &o.breaks[i])) {
-                cy_obj_fail(&p->obj, "%s(): cannot parse the break \"%s\"", fn, a.breaks.v[i]);
+                cy_obj_fail(&p->obj, "%s(.breaks): cannot parse the break \"%s\"", fn, a.breaks.v[i]);
                 cy_scale_opts_free(&o);
                 return p;
             }
@@ -1202,7 +1204,7 @@ static CyPlot *impl_coord_fixed_(CyCoordArgs a)
     CyPlot *p = impl_coord_cartesian_(a);
     if (p == &plot_sink || cy_obj_failed(&p->obj)) return p;
     if (!(a.ratio > 0) || !isfinite(a.ratio)) {
-        cy_obj_fail(&p->obj, "coord_fixed(): ratio must be a positive number");
+        cy_obj_fail(&p->obj, "coord_fixed(.ratio): ratio must be a positive number");
         return p;
     }
     p->impl_->ratio = a.ratio;
@@ -1235,11 +1237,11 @@ static CyPlot *impl_coord_polar_(CyCoordArgs a)
     if (p == &plot_sink || cy_obj_failed(&p->obj)) return p;
     int theta = !a.theta || !strcmp(a.theta, "x") ? 1 : !strcmp(a.theta, "y") ? 2 : 0;
     if (!theta) {
-        cy_obj_fail(&p->obj, "coord_polar(): theta must be \"x\" or \"y\", not \"%s\"", a.theta);
+        cy_obj_fail(&p->obj, "coord_polar(.theta): theta must be \"x\" or \"y\", not \"%s\"", a.theta);
         return p;
     }
     if (!isfinite(a.start) || !isfinite(a.direction)) {
-        cy_obj_fail(&p->obj, "coord_polar(): start and direction must be finite numbers");
+        cy_obj_fail(&p->obj, "coord_polar(.start, .direction): start and direction must be finite numbers");
         return p;
     }
     p->impl_->polar = theta;
@@ -1263,7 +1265,7 @@ static CyPlot *impl_coord_radial_(CyCoordArgs a)
     CyPlot *p = impl_coord_cartesian_(c);
     if (p == &plot_sink || cy_obj_failed(&p->obj)) return p;
     if (!theta) {
-        cy_obj_fail(&p->obj, "coord_radial(): theta must be \"x\" or \"y\", not \"%s\"", a.theta);
+        cy_obj_fail(&p->obj, "coord_radial(.theta): theta must be \"x\" or \"y\", not \"%s\"", a.theta);
         return p;
     }
     /* .direction = -1 is the deprecated form of reverse = "theta" (ggplot2 4.0) */
@@ -1271,16 +1273,16 @@ static CyPlot *impl_coord_radial_(CyCoordArgs a)
     int rev_theta = !strcmp(rv, "theta") || !strcmp(rv, "thetar");
     int rev_r = !strcmp(rv, "r") || !strcmp(rv, "thetar");
     if (!rev_theta && !rev_r && strcmp(rv, "none") != 0) {
-        cy_obj_fail(&p->obj, "coord_radial(): reverse must be \"none\", \"theta\", \"r\" or \"thetar\", not \"%s\"",
+        cy_obj_fail(&p->obj, "coord_radial(.reverse): reverse must be \"none\", \"theta\", \"r\" or \"thetar\", not \"%s\"",
                     rv);
         return p;
     }
     if (!isfinite(a.start) || isinf(a.end)) {
-        cy_obj_fail(&p->obj, "coord_radial(): start and end must be finite numbers");
+        cy_obj_fail(&p->obj, "coord_radial(.start, .end): start and end must be finite numbers");
         return p;
     }
     if (!(a.inner_radius >= 0 && a.inner_radius <= 1)) {
-        cy_obj_fail(&p->obj, "coord_radial(): inner_radius must be between 0 and 1");
+        cy_obj_fail(&p->obj, "coord_radial(.inner_radius): inner_radius must be between 0 and 1");
         return p;
     }
     double arc[2] = { a.start, a.end == a.end ? a.end : a.start + 2 * CY_PI_ };
@@ -1363,12 +1365,12 @@ static CyPlot *impl_guides_(CyGuidesArgs a)
 typedef void (*theme_fn)(cy_theme *, double, double, double, const cy_ink *);
 
 /* A complete theme replaces the whole theme, as `+ theme_bw()` does. */
-static CyPlot *set_theme(theme_fn fn, CyThemeBaseArgs a)
+static CyPlot *set_theme(theme_fn fn, CyThemeBaseArgs a, const char *call)
 {
     CyPlot *p = cy_plot_self();
     if (p == &plot_sink || cy_obj_failed(&p->obj)) return p;
     if (a.base_size == a.base_size && !(a.base_size > 0)) {
-        cy_obj_fail(&p->obj, "theme: base_size must be positive");
+        cy_obj_fail(&p->obj, "%s(.base_size): base_size must be positive", call);
         return p;
     }
     cy_ink ink = { cy_rgba8(0, 0, 0, 255), cy_rgba8(255, 255, 255, 255), cy_rgba8(0x33, 0x66, 0xFF, 255) };
@@ -1377,14 +1379,14 @@ static CyPlot *set_theme(theme_fn fn, CyThemeBaseArgs a)
     static const char *const what[3] = { "ink", "paper", "accent" };
     for (int k = 0; k < 3; k++)
         if (names[k] && cy_color_parse(names[k], slots[k]) != 0) {
-            cy_obj_fail(&p->obj, "theme: unknown %s colour \"%s\"", what[k], names[k]);
+            cy_obj_fail(&p->obj, "%s(.%s): unknown colour \"%s\"", call, what[k], names[k]);
             return p;
         }
     fn(&p->impl_->theme, a.base_size, a.base_line_size, a.base_rect_size, &ink);
     return p;
 }
 
-static CyPlot *impl_theme_grey_(CyThemeBaseArgs a) { return set_theme(cy_theme_grey, a); }
+static CyPlot *impl_theme_grey_(CyThemeBaseArgs a) { return set_theme(cy_theme_grey, a, "theme_grey"); }
 
 static CyPlot *impl_theme_(CyThemeArgs a)
 {
@@ -1395,12 +1397,12 @@ static CyPlot *impl_theme_(CyThemeArgs a)
     return p;
 }
 
-static CyPlot *impl_theme_bw_(CyThemeBaseArgs a) { return set_theme(cy_theme_bw, a); }
-static CyPlot *impl_theme_minimal_(CyThemeBaseArgs a) { return set_theme(cy_theme_minimal, a); }
-static CyPlot *impl_theme_classic_(CyThemeBaseArgs a) { return set_theme(cy_theme_classic, a); }
-static CyPlot *impl_theme_light_(CyThemeBaseArgs a) { return set_theme(cy_theme_light, a); }
-static CyPlot *impl_theme_dark_(CyThemeBaseArgs a) { return set_theme(cy_theme_dark, a); }
-static CyPlot *impl_theme_void_(CyThemeBaseArgs a) { return set_theme(cy_theme_void, a); }
+static CyPlot *impl_theme_bw_(CyThemeBaseArgs a) { return set_theme(cy_theme_bw, a, "theme_bw"); }
+static CyPlot *impl_theme_minimal_(CyThemeBaseArgs a) { return set_theme(cy_theme_minimal, a, "theme_minimal"); }
+static CyPlot *impl_theme_classic_(CyThemeBaseArgs a) { return set_theme(cy_theme_classic, a, "theme_classic"); }
+static CyPlot *impl_theme_light_(CyThemeBaseArgs a) { return set_theme(cy_theme_light, a, "theme_light"); }
+static CyPlot *impl_theme_dark_(CyThemeBaseArgs a) { return set_theme(cy_theme_dark, a, "theme_dark"); }
+static CyPlot *impl_theme_void_(CyThemeBaseArgs a) { return set_theme(cy_theme_void, a, "theme_void"); }
 
 /* ------------------------------------------------------------------------ */
 /* Facets                                                                    */
@@ -1433,13 +1435,16 @@ static CyPlot *impl_facet_wrap_(CyFacetWrapArgs a)
     cy_facet_spec f;
     memset(&f, 0, sizeof f);
     char err[200];
-    if (cy_facet_parse_scales(&f, a.scales, err, sizeof err) ||
-        cy_facet_parse(&f, CY_FACET_WRAP, a.facets, err, sizeof err)) {
-        cy_obj_fail(&p->obj, "facet_wrap(): %s", err);
+    if (cy_facet_parse_scales(&f, a.scales, err, sizeof err)) {
+        cy_obj_fail(&p->obj, "facet_wrap(.scales): %s", err);
+        return p;
+    }
+    if (cy_facet_parse(&f, CY_FACET_WRAP, a.facets, err, sizeof err)) {
+        cy_obj_fail(&p->obj, "facet_wrap(.facets): %s", err);
         return p;
     }
     if (a.nrow < 0 || a.ncol < 0) {
-        cy_obj_fail(&p->obj, "facet_wrap(): nrow and ncol must be positive");
+        cy_obj_fail(&p->obj, "facet_wrap(.nrow, .ncol): nrow and ncol must be positive");
         return p;
     }
     f.nrow = a.nrow;
@@ -1455,9 +1460,12 @@ static CyPlot *impl_facet_grid_(CyFacetGridArgs a)
     cy_facet_spec f;
     memset(&f, 0, sizeof f);
     char err[200];
-    if (cy_facet_parse_scales(&f, a.scales, err, sizeof err) ||
-        cy_facet_parse(&f, CY_FACET_GRID, a.rows, err, sizeof err)) {
-        cy_obj_fail(&p->obj, "facet_grid(): %s", err);
+    if (cy_facet_parse_scales(&f, a.scales, err, sizeof err)) {
+        cy_obj_fail(&p->obj, "facet_grid(.scales): %s", err);
+        return p;
+    }
+    if (cy_facet_parse(&f, CY_FACET_GRID, a.rows, err, sizeof err)) {
+        cy_obj_fail(&p->obj, "facet_grid(.rows): %s", err);
         return p;
     }
     set_facet(p, f, &a.labeller, "facet_grid");

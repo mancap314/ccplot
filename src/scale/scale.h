@@ -42,6 +42,7 @@ void cy_sec_axis_free(cy_sec_axis *a);
  * & co). Counts: 0 = default, -1 = none (ggplot2's NULL).
  */
 typedef struct {
+    const char *fn;         /* the scale function, for messages (static) */
     cy_trans trans;
     double limits[2];       /* continuous, data units; NaN = from the data */
     int nbreaks;            /* continuous breaks, data units */

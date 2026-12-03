@@ -433,7 +433,7 @@ static void test_scale_transforms(void)
     /* an unknown transform is an error */
     Image *bad = cyplot(mtcars, aes("hp", "mpg"))->geom_point()->scale_x_continuous(.transform = "log2")->render(100, 100);
     CHECK(bad == NULL);
-    CHECK(strstr(cyplot_last_error(), "scale_x_continuous(): unknown transform \"log2\"") != NULL);
+    CHECK(strstr(cyplot_last_error(), "scale_x_continuous(.transform): unknown transform \"log2\"") != NULL);
     cyplot_clear_error();
 }
 
@@ -486,7 +486,7 @@ static void test_scale_arguments(void)
     cyplot_clear_error();
     bad = cyplot(mtcars, aes("wt", "mpg"))->geom_point()->scale_x_continuous(.labels = cy_s("a", "b"))->render(100, 100);
     CHECK(bad == NULL);
-    CHECK(strstr(cyplot_last_error(), "scale_x: breaks and labels have different lengths") != NULL);
+    CHECK(strstr(cyplot_last_error(), "scale_x_continuous(.labels): breaks and labels have different lengths") != NULL);
     cyplot_clear_error();
 }
 
@@ -658,7 +658,7 @@ static void test_date_scales(void)
     df_free(df);
     Image *bad = cyplot(economics, aes("date", "unemploy"))->geom_line()->scale_x_date(.date_breaks = "2 fortnights")->render(100, 100);
     CHECK(bad == NULL);
-    CHECK(strstr(cyplot_last_error(), "scale_x_date(): invalid width \"2 fortnights\"") != NULL);
+    CHECK(strstr(cyplot_last_error(), "scale_x_date(.date_breaks): invalid width \"2 fortnights\"") != NULL);
     cyplot_clear_error();
 }
 
@@ -701,7 +701,7 @@ static void test_coord_fixed(void)
                     ->render(560, 360));
     Image *bad = cyplot(mtcars, aes("wt", "mpg"))->geom_point()->coord_fixed(.ratio = -1)->render(100, 100);
     CHECK(bad == NULL);
-    CHECK(strstr(cyplot_last_error(), "coord_fixed(): ratio must be a positive number") != NULL);
+    CHECK(strstr(cyplot_last_error(), "coord_fixed(.ratio): ratio must be a positive number") != NULL);
     cyplot_clear_error();
 }
 
@@ -789,7 +789,7 @@ static void test_coord_polar(void)
     df_free(sp);
     Image *bad = cyplot(mtcars, aes("wt", "mpg"))->geom_point()->coord_polar(.theta = "r")->render(100, 100);
     CHECK(bad == NULL);
-    CHECK(strstr(cyplot_last_error(), "coord_polar(): theta must be \"x\" or \"y\"") != NULL);
+    CHECK(strstr(cyplot_last_error(), "coord_polar(.theta): theta must be \"x\" or \"y\"") != NULL);
     cyplot_clear_error();
 }
 
@@ -820,7 +820,7 @@ static void test_coord_radial(void)
                     ->render(480, 360));
     Image *bad = cyplot(mtcars, aes("wt", "mpg"))->geom_point()->coord_radial(.reverse = "both")->render(100, 100);
     CHECK(bad == NULL);
-    CHECK(strstr(cyplot_last_error(), "coord_radial(): reverse must be") != NULL);
+    CHECK(strstr(cyplot_last_error(), "coord_radial(.reverse): reverse must be") != NULL);
     cyplot_clear_error();
 }
 
@@ -1003,7 +1003,7 @@ static void test_theme_ink_paper(void)
                     ->render(560, 360));
     Image *bad = cyplot(mpg, aes("displ", "hwy"))->geom_point()->theme_grey(.paper = "nocolour")->render(100, 100);
     CHECK(bad == NULL);
-    CHECK(strstr(cyplot_last_error(), "theme: unknown paper colour \"nocolour\"") != NULL);
+    CHECK(strstr(cyplot_last_error(), "(.paper): unknown colour \"nocolour\"") != NULL);
     cyplot_clear_error();
 }
 

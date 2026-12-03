@@ -7,6 +7,7 @@ plotting library already uses that name.*
 grammar-of-graphics interface and get back an RGBA pixel array. Show it with
 SDL3 (or any other renderer), or save it as PNG, SVG or PDF.
 
+<!-- example: compile -->
 ```c
 Image *img = cyplot(mpg, aes("displ", "hwy", .colour = "class"))
                  ->geom_point()
@@ -121,6 +122,7 @@ int main(void)
 `Image` holds tightly packed RGBA bytes (`width`, `height`, `stride`,
 `pixels`). This is `SDL_PIXELFORMAT_RGBA32`:
 
+<!-- example: skip -->
 ```c
 Image *img = $(p)->render_dpi(w, h, 96.0 * SDL_GetWindowPixelDensity(win));
 SDL_Texture *tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32,

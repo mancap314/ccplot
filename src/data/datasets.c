@@ -31,7 +31,7 @@ CyDataFrame *cy_dataset(const char *name)
         return df;
     }
     CyDataFrame *df = cy_df_alloc();
-    cy_obj_fail(&df->obj, "unknown dataset \"%s\" (available: mtcars, iris, mpg, economics)",
+    cy_obj_fail(&df->obj, "cy_dataset(): unknown dataset \"%s\" (available: mtcars, iris, mpg, economics)",
                 name ? name : "(null)");
     return df;
 }

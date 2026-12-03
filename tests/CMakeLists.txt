@@ -37,12 +37,6 @@ add_custom_command(
     VERBATIM)
 add_executable(test_doc_examples ${CMAKE_CURRENT_BINARY_DIR}/doc_examples.c)
 target_link_libraries(test_doc_examples PRIVATE cyplot cyplot_warnings)
-# compile-only snippets declare variables they never use
-if(MSVC)
-    target_compile_options(test_doc_examples PRIVATE /wd4189 /wd4101)
-else()
-    target_compile_options(test_doc_examples PRIVATE -Wno-unused-variable)
-endif()
 add_test(NAME test_doc_examples COMMAND test_doc_examples WORKING_DIRECTORY ${CYPLOT_TEST_OUTPUT_DIR})
 if(COMMAND cyplot_copy_runtime_dlls)
     cyplot_copy_runtime_dlls(test_doc_examples)

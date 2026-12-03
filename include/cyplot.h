@@ -1258,6 +1258,7 @@ CYPLOT_API void cy_string_free(char *s);
     M(CyPlot *, geom_bin_2d_, (CyLayerArgs a), CY_PLOT_SINK)                   \
     M(CyPlot *, geom_hex_, (CyLayerArgs a), CY_PLOT_SINK)                      \
     M(CyPlot *, geom_polygon_, (CyLayerArgs a), CY_PLOT_SINK)                  \
+    M(CyPlot *, geom_surface_, (CyLayerArgs a), CY_PLOT_SINK)                  \
     M(CyPlot *, labs_, (CyLabsArgs a), CY_PLOT_SINK)                           \
     M(CyPlot *, xlab_, (CyLabelArg a), CY_PLOT_SINK)                           \
     M(CyPlot *, scale_x_continuous_, (CyScaleContinuousArgs a), CY_PLOT_SINK)  \
@@ -1432,6 +1433,7 @@ typedef CyPlot Plot;
 #define geom_bin_2d(...) geom_bin_2d_(CY_LAYER_ARGS(__VA_ARGS__))
 #define geom_hex(...) geom_hex_(CY_LAYER_ARGS(__VA_ARGS__))
 #define geom_polygon(...) geom_polygon_(CY_LAYER_ARGS(__VA_ARGS__))
+#define geom_surface(...) geom_surface_(CY_LAYER_ARGS(__VA_ARGS__))
 #define labs(...) labs_(CY_ARGS(CyLabsArgs, __VA_ARGS__))
 #define xlab(...) xlab_(CY_ARGS(CyLabelArg, __VA_ARGS__))
 #define scale_x_continuous(...) scale_x_continuous_(CY_SCALE_CONTINUOUS_ARGS(__VA_ARGS__))

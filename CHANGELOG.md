@@ -12,7 +12,10 @@ describes. Releases are made with the [release checklist](docs/releasing.md).
 - **3D plots (in progress):** `z` as a position aesthetic with its own
   scale: `scale_z_continuous()`, `zlim()` and `labs(.z)`.
 - **`coord_3d()`** with `persp()`'s viewing parameters; its projection
-  matches R's `persp()` and `trans3d()` (the drawing is in progress).
+  matches R's `persp()` and `trans3d()`. The box, its axes, and
+  depth-sorted points, lines and surfaces.
+- **`geom_surface()`**: surfaces from gridded x, y and z, filled (e.g. by z)
+  or as a wireframe.
 
 ## [1.0.0] - 2026-12-03
 

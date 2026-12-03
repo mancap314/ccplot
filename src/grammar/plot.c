@@ -166,6 +166,7 @@ static CyPlot *impl_geom_density_2d_(CyLayerArgs a);
 static CyPlot *impl_geom_bin_2d_(CyLayerArgs a);
 static CyPlot *impl_geom_hex_(CyLayerArgs a);
 static CyPlot *impl_geom_polygon_(CyLayerArgs a);
+static CyPlot *impl_geom_surface_(CyLayerArgs a);
 static CyPlot *impl_labs_(CyLabsArgs a);
 static CyPlot *impl_xlab_(CyLabelArg a);
 static CyPlot *impl_scale_x_continuous_(CyScaleContinuousArgs a);
@@ -552,6 +553,7 @@ static CyPlot *impl_geom_density_2d_(CyLayerArgs a) { return add_geom(&CY_GEOM_D
 static CyPlot *impl_geom_bin_2d_(CyLayerArgs a) { return add_geom(&CY_GEOM_BIN_2D, a); }
 static CyPlot *impl_geom_hex_(CyLayerArgs a) { return add_geom(&CY_GEOM_HEX, a); }
 static CyPlot *impl_geom_polygon_(CyLayerArgs a) { return add_geom(&CY_GEOM_POLYGON, a); }
+static CyPlot *impl_geom_surface_(CyLayerArgs a) { return add_geom(&CY_GEOM_SURFACE, a); }
 /* geom_jitter: points with position_jitter(width, height) */
 static CyPlot *impl_geom_jitter_(CyLayerArgs a)
 {

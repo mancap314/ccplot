@@ -15,7 +15,7 @@ const cy_geom *cy_geom_find(const char *name)
                              &CY_GEOM_TILE, &CY_GEOM_RASTER, &CY_GEOM_RUG,
                              &CY_GEOM_LABEL, &CY_GEOM_CONTOUR,
                              &CY_GEOM_DENSITY_2D, &CY_GEOM_BIN_2D, &CY_GEOM_HEX,
-                             &CY_GEOM_POLYGON };
+                             &CY_GEOM_POLYGON, &CY_GEOM_SURFACE };
     for (size_t i = 0; i < sizeof all / sizeof *all; i++)
         if (name && strcmp(name, all[i]->name) == 0) return all[i];
     return NULL;

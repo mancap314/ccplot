@@ -14,6 +14,7 @@
 #include "test.h"
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "persp_reference.inc"
@@ -455,6 +456,51 @@ static void test_lines_3d(void)
     CHECK(red[1] > red[0] + 50); /* the point in front shows more of itself */
 }
 
+/* A grid surface z = f(x, y), one row per node, with an optional NA. */
+static DataFrame *surface_df(int nx, int ny, int hole)
+{
+    int n = nx * ny;
+    double *x = malloc((size_t)n * sizeof *x), *y = malloc((size_t)n * sizeof *y), *z = malloc((size_t)n * sizeof *z);
+    for (int j = 0, k = 0; j < ny; j++)
+        for (int i = 0; i < nx; i++, k++) {
+            x[k] = -3 + 6.0 * i / (nx - 1);
+            y[k] = -3 + 6.0 * j / (ny - 1);
+            double r = sqrt(x[k] * x[k] + y[k] * y[k]);
+            z[k] = r > 0 ? sin(2 * r) / r : 2;
+        }
+    if (hole) z[(ny / 2) * nx + nx / 2] = NAN;
+    DataFrame *df = df_new()->col_d("x", x, n)->col_d("y", y, n)->col_d("z", z, n)->$$;
+    free(x), free(y), free(z);
+    return df;
+}
+
+static void test_surface(void)
+{
+    cyplot_clear_error();
+    DataFrame *s = surface_df(31, 31, 0), *h = surface_df(21, 21, 1);
+    golden_plot("surface3d_fill",
+                cyplot(s, aes("x", "y", .z = "z", .fill = "z"))
+                    ->geom_surface(.colour = "grey20", .linewidth = 0.1)
+                    ->scale_fill_viridis_c()
+                    ->coord_3d(.theta = 30, .phi = 30)
+                    ->render(520, 420));
+    golden_plot("surface3d_wireframe",
+                cyplot(s, aes("x", "y", .z = "z"))
+                    ->geom_surface(.fill = "NA", .colour = "steelblue")
+                    ->coord_3d(.theta = -40, .phi = 25)
+                    ->theme_minimal()
+                    ->render(420, 380));
+    /* a missing node leaves a hole of four cells; the default style is
+     * persp()'s: white with dark edges */
+    golden_plot("surface3d_hole", cyplot(h, aes("x", "y", .z = "z"))->geom_surface()
+                                      ->coord_3d(.theta = 120, .phi = 35)->render(420, 380));
+    /* without coord_3d(): the cells as a flat map */
+    golden_plot("surface_flat", cyplot(h, aes("x", "y", .z = "z", .fill = "z"))->geom_surface(.colour = "NA")
+                                    ->render(400, 340));
+    df_free(h);
+    df_free(s);
+}
+
 TEST_MAIN(TEST_CASE(test_z_scale), TEST_CASE(test_persp_transform), TEST_CASE(test_coord_3d),
           TEST_CASE(test_panel_3d), TEST_CASE(test_axes_3d), TEST_CASE(test_prims_sort),
-          TEST_CASE(test_scatter_3d), TEST_CASE(test_lines_3d))
+          TEST_CASE(test_scatter_3d), TEST_CASE(test_lines_3d), TEST_CASE(test_surface))

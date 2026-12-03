@@ -285,6 +285,7 @@ extern const cy_geom CY_GEOM_HLINE;
 extern const cy_geom CY_GEOM_VLINE;
 extern const cy_geom CY_GEOM_ABLINE;
 extern const cy_geom CY_GEOM_POLYGON;
+extern const cy_geom CY_GEOM_SURFACE;
 extern const cy_geom CY_GEOM_BOXPLOT;
 extern const cy_geom CY_GEOM_DENSITY;
 extern const cy_geom CY_GEOM_VIOLIN;

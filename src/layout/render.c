@@ -853,6 +853,31 @@ int cy_plot_record_pool(const cy_plot_impl *p, double dpi, cy_fontset *fs, cy_dl
                               .grid_z = cy_theme_line(th, CY_EL_PANEL_GRID_MAJOR), .edge = r.ticks_x };
             snprintf(t3.edge.linetype, sizeof t3.edge.linetype, "dotted");
             if (p->view3d.box) cy_draw_box3d_back(cv, &f3, &t3, &b.xb[sx], &b.yb[sy], b.has_z ? &b.zb : NULL, lw);
+            /* the layers' primitives, far to near */
+            cy_prims prims;
+            cy_prims_init(&prims);
+            ctx.f3 = &f3;
+            ctx.prims = &prims;
+            for (int i = 0; i < p->nlayers; i++) {
+                if (!p->layers[i].geom->draw3d) {
+                    snprintf(err, errsz, "coord_3d(): geom_%s() has no 3D form (use geom_point, geom_path, "
+                                         "geom_line or geom_surface)", p->layers[i].geom->name);
+                    cy_prims_free(&prims);
+                    goto done;
+                }
+                prims.layer = i;
+                p->layers[i].geom->draw3d(&ctx, cy_built_ld(&b, i, q), &p->layers[i]);
+            }
+            ctx.f3 = NULL;
+            ctx.prims = NULL;
+            if (prims.oom) {
+                snprintf(err, errsz, "render(): out of memory");
+                cy_prims_free(&prims);
+                goto done;
+            }
+            cy_prims_sort(&prims);
+            cy_prims_draw(&prims, cv);
+            cy_prims_free(&prims);
             if (p->view3d.axes) cy_draw_axes3d(cv, fs, &f3, &a3, br3, title3, pt, lw);
             if (p->view3d.box) cy_draw_box3d_front(cv, &f3, &t3, lw);
             goto strips;

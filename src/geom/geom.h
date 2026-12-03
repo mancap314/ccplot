@@ -15,6 +15,8 @@
 #include "raster/text.h"
 #include "scale/scale.h"
 #include "stat/stat.h"
+#include "layout/panel3d.h"
+#include "layout/prims3d.h"
 
 /* Everything a geom needs to draw into the panel. */
 typedef struct {
@@ -37,6 +39,9 @@ typedef struct {
     double arc[2];     /* theta range, radians (coord_polar: start + 0..2 pi) */
     double rr[2];      /* radius range in panel units (coord_polar: 0..0.4) */
     double bx[2], by[2]; /* the panel's part of the unit square (coord_radial) */
+    /* coord_3d(): the fitted view, and the primitives geoms emit (draw3d) */
+    const cy_frame3d *f3;
+    cy_prims *prims;
 } cy_draw_ctx;
 
 /* coord_trans() value: t(v) in the transformed units of `range`;
@@ -182,6 +187,9 @@ typedef struct cy_geom {
     /* Prepares data before the position adjustment. Optional. */
     int (*setup_data)(cy_ldata *d, const cy_layer *l, char *err, size_t errsz);
     void (*draw)(const cy_draw_ctx *ctx, const cy_ldata *d, const cy_layer *l);
+    /* coord_3d(): emits depth-sorted primitives into ctx->prims (NULL: the
+     * geom has no 3D form) */
+    void (*draw3d)(const cy_draw_ctx *ctx, const cy_ldata *d, const cy_layer *l);
     /* Draws one legend key glyph in box (x0, y0)-(x1, y1), device px. */
     void (*draw_key)(const cy_draw_ctx *ctx, const cy_key_data *k, double x0, double y0, double x1,
                      double y1);
@@ -243,6 +251,10 @@ void cy_draw_arrows(const cy_draw_ctx *c, const CyArrow *a, int ends, const doub
 int cy_arrow_ends(const cy_layer *l);
 /* Closed heads' fill: arrow_fill, else the colour; alpha applied. */
 cy_rgba cy_arrow_fill(const cy_ldata *d, const cy_layer *l, int i);
+
+/* coord_3d(): the device position and depth of row i's (x, y, z); a layer
+ * without z sits on the floor of the box. 0 if a coordinate is NA. */
+int cy_map3d(const cy_draw_ctx *c, const cy_ldata *d, int i, double *px, double *py, double *depth);
 
 /* Key data from the layer's constants and the geom's defaults (colours
  * resolved with theme t). */

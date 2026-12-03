@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 174 / 183 tasks done. Current phase: Phase 13, 3D plots (Phases 0–12 complete; v0.1.0 tagged after Phase 5, v0.2.0 after Phase 11, v1.0.0 after Phase 12).
+**Status:** 175 / 183 tasks done. Current phase: Phase 13, 3D plots (Phases 0–12 complete; v0.1.0 tagged after Phase 5, v0.2.0 after Phase 11, v1.0.0 after Phase 12).
 
 ---
 
@@ -217,7 +217,7 @@ never by translating R's (GPL) source. Every 2D plot stays unchanged.
 - [x] `coord_3d(.theta, .phi, .r, .d, .expand, .scale)`: data → unit box → perspective projection into the panel, as `persp()`/`trans3d()`; projected points checked against R for several views
 - [x] The 3D panel: the box with its back faces filled and gridded (`panel.background`, `panel.grid`), front edges optional; drawn under the data
 - [x] 3D axes: x, y and z along the visible box edges chosen from the view, with ticks, tick labels and titles placed and justified in projected space; theme elements reused (`axis.text`, `axis.ticks`, `axis.title`)
-- [ ] Depth-sorted drawing: the layers' primitives (points, segments, polygons) collected with their depth and drawn far to near (painter's algorithm), deterministic for ties, the same in PNG, SVG and PDF
+- [x] Depth-sorted drawing: the layers' primitives (points, segments, polygons) collected with their depth and drawn far to near (painter's algorithm), deterministic for ties, the same in PNG, SVG and PDF
 - [ ] 3D scatter: `geom_point` under `coord_3d` (colour, size, shape, alpha legends as in 2D)
 - [ ] 3D lines: `geom_path` / `geom_line` under `coord_3d`, segments split for depth ordering
 - [ ] `geom_surface()`: a surface from gridded x, y, z (as `geom_raster` takes data), drawn as quads; fill by z through the fill scale or a constant; edges as a wireframe (`.colour`, `.linewidth`; `.fill = NA` for a wireframe alone)

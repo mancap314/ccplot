@@ -329,6 +329,20 @@ void cy_draw_polyline(CyCanvas *cv, const double *x, const double *y, int n, cy_
 }
 
 /* ------------------------------------------------------------------------ */
+/* coord_3d()                                                                */
+/* ------------------------------------------------------------------------ */
+
+int cy_map3d(const cy_draw_ctx *c, const cy_ldata *d, int i, double *px, double *py, double *depth)
+{
+    const double *x = cy_ldata_num(d, CY_A_X), *y = cy_ldata_num(d, CY_A_Y), *z = cy_ldata_num(d, CY_A_Z);
+    if (!x || !y) return 0;
+    double zv = z ? z[i] : c->f3->zr[0];
+    if (!(x[i] == x[i]) || !(y[i] == y[i]) || !(zv == zv)) return 0;
+    cy_frame3d_map(c->f3, x[i], y[i], zv, px, py, depth);
+    return 1;
+}
+
+/* ------------------------------------------------------------------------ */
 /* Arrows (grid's arrow())                                                    */
 /* ------------------------------------------------------------------------ */
 

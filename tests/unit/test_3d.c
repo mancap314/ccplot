@@ -8,6 +8,8 @@
 #include "grammar/plot.h"
 #include "coord/view3d.h"
 #include "layout/panel3d.h"
+#include "layout/prims3d.h"
+#include "raster/canvas.h"
 #include "golden.h"
 #include "test.h"
 
@@ -268,5 +270,69 @@ static void test_axes_3d(void)
                     ->render(300, 260));
 }
 
+/* Depth-sorted primitives: far to near, ties by layer then emission */
+static void test_prims_sort(void)
+{
+    cy_prims s;
+    cy_prims_init(&s);
+    cy_rgba k = cy_rgba8(0, 0, 0, 255);
+    s.layer = 1;
+    cy_prims_point(&s, 0, 0, 2.0, 19, 5, 1, k, k);  /* 0 */
+    cy_prims_point(&s, 1, 0, 3.0, 19, 5, 1, k, k);  /* 1: farthest */
+    s.layer = 0;
+    cy_prims_point(&s, 2, 0, 2.0, 19, 5, 1, k, k);  /* 2: ties 0, earlier layer */
+    cy_prims_segment(&s, 3, 0, 4, 0, 1.0, k, 1, NULL); /* 3: nearest */
+    s.layer = 1;
+    cy_prims_point(&s, 5, 0, 2.0, 19, 5, 1, k, k);  /* 4: ties 0, later */
+    cy_prims_sort(&s);
+    const double want[5] = { 1, 2, 0, 5, 3 }; /* by x, the first vertex */
+    CHECK_EQ_INT(s.n, 5);
+    for (int i = 0; i < 5 && i < s.n; i++) CHECK_NEAR(s.xy[2 * s.p[i].pt], want[i], 0);
+    cy_prims_free(&s);
+
+    /* the painter's algorithm: the near square is drawn last, whatever the
+     * emission order */
+    CyCanvas *cv = cy_canvas_new(40, 40);
+    REQUIRE(cv != NULL);
+    cy_canvas_clear(cv, cy_rgba8(255, 255, 255, 255));
+    cy_prims_init(&s);
+    const double sq[8] = { 5, 5, 35, 5, 35, 35, 5, 35 };
+    cy_rgba blue = cy_rgba8(0, 0, 255, 255), red = cy_rgba8(255, 0, 0, 255), none = cy_rgba8(0, 0, 0, 0);
+    cy_prims_polygon(&s, sq, 4, 1.0, blue, none, 0, NULL); /* near */
+    cy_prims_polygon(&s, sq, 4, 5.0, red, none, 0, NULL);  /* far, emitted later */
+    cy_prims_sort(&s);
+    cy_prims_draw(&s, cv);
+    CyImage *img = cy_canvas_to_image(cv);
+    REQUIRE(img != NULL);
+    const unsigned char *px = img->pixels + 20 * img->stride + 20 * 4;
+    CHECK_EQ_INT(px[0], 0);
+    CHECK_EQ_INT(px[2], 255);
+    cy_image_free(img);
+    cy_prims_free(&s);
+    cy_canvas_free(cv);
+
+    /* deterministic: any thread count, and the vector output */
+    Plot *p = cyplot(mpg, aes("displ", "hwy", .z = "cty", .colour = "drv"))->geom_point(.size = 3, .alpha = 0.7)
+                  ->coord_3d(.theta = 40, .phi = 20)->$$;
+    Image *a = $(p)->threads(1)->render(300, 240);
+    Image *b = $(p)->threads(4)->render(300, 240);
+    REQUIRE(a && b);
+    CHECK(memcmp(a->pixels, b->pixels, (size_t)a->stride * a->height) == 0);
+    image_free(a);
+    image_free(b);
+    char *s1 = $(p)->render_svg(300, 240), *s2 = $(p)->render_svg(300, 240);
+    REQUIRE(s1 && s2);
+    CHECK(strcmp(s1, s2) == 0);
+    cy_string_free(s1);
+    cy_string_free(s2);
+    cyplot_free(p);
+
+    /* a geom without a 3D form */
+    Image *bad = cyplot(mpg, aes("displ", "hwy", .z = "cty"))->geom_col()->coord_3d()->render(100, 100);
+    CHECK(bad == NULL);
+    CHECK(strstr(cyplot_last_error(), "coord_3d(): geom_col() has no 3D form") != NULL);
+    cyplot_clear_error();
+}
+
 TEST_MAIN(TEST_CASE(test_z_scale), TEST_CASE(test_persp_transform), TEST_CASE(test_coord_3d),
-          TEST_CASE(test_panel_3d), TEST_CASE(test_axes_3d))
+          TEST_CASE(test_panel_3d), TEST_CASE(test_axes_3d), TEST_CASE(test_prims_sort))

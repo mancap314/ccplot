@@ -36,6 +36,24 @@ cyplot is the same for any number of threads. Threads help large images and
 heavy statistics most. A small plot such as the economics line gains
 nothing: starting threads costs about as much as they save.
 
+## 3D plots
+
+ggplot2 has no 3D, so the 3D cases of `tools/cyplot_bench` are measured
+against the 2D plots that draw the same marks (a Release build, 800 x 600,
+best of 7 runs, all threads, on the machine below):
+
+| Plot | 2D | 3D (`coord_3d`) | 3D / 2D |
+|---|---|---|---|
+| 100,000 points | 61 ms (`geom_point`) | 81 ms | 1.3 |
+| 200 x 200 grid surface (39,601 cells, filled by z) | 100 ms (`geom_surface` drawn flat) | 130 ms | 1.3 |
+
+The drawing itself is shared: the same raster engine, banded over all
+threads. The extra time is the 3D's own work, done once per row before
+drawing: projecting each point, emitting it with its depth, and sorting
+far to near. The sort is a radix sort, 1 to 4 ms for 100,000 marks.
+`geom_raster` draws the same grid in 60 ms, as one image instead of
+polygons.
+
 ## What was measured
 
 - **Machine:** Windows 11, Intel Core i3-1115G4 (2 cores, 4 threads), 30

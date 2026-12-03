@@ -289,7 +289,7 @@ static void test_prims_sort(void)
     cy_prims_sort(&s);
     const double want[5] = { 1, 2, 0, 5, 3 }; /* by x, the first vertex */
     CHECK_EQ_INT(s.n, 5);
-    for (int i = 0; i < 5 && i < s.n; i++) CHECK_NEAR(s.xy[2 * s.p[i].pt], want[i], 0);
+    for (int i = 0; i < 5 && i < s.n; i++) CHECK_NEAR(s.xy[2 * s.p[s.order[i]].pt], want[i], 0);
     cy_prims_free(&s);
 
     /* the painter's algorithm: the near square is drawn last, whatever the

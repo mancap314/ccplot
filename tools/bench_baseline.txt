@@ -27,3 +27,22 @@ mpg facet_wrap(~class) + loess 1200x900             10.41 ms
 100k points bin_2d                                  11.31 ms
 100k points density_2d                             174.36 ms
 10k text labels 800x600                             68.09 ms
+
+# After Phase 13 (3D), 2026-12-03, same machine (2 cores, 4 threads; render threads: one per processor)
+cyplot 1.0.0 benchmark (mean per run)
+mpg scatter 800x600: build + render                  4.76 ms
+mpg scatter 2400x1800: build + render               28.34 ms
+save PNG 800x600                                     7.17 ms
+save PNG 2400x1800                                  17.74 ms
+economics line 800x600                               4.33 ms
+mpg facet_wrap(~class) + loess 1200x900             10.87 ms
+100k points scatter 800x600                         60.73 ms
+100k points histogram                                7.44 ms
+100k points density, 4 groups                       19.35 ms
+100k points bin_2d                                  11.71 ms
+100k points density_2d                             148.29 ms
+10k text labels 800x600                             74.74 ms
+100k points 3D scatter 800x600 (coord_3d)           96.84 ms
+200x200 grid as geom_raster (2D)                    59.44 ms
+200x200 surface, filled by z (coord_3d)            129.75 ms
+200x200 surface, shaded wireframe (coord_3d)       132.63 ms

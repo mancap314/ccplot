@@ -106,7 +106,7 @@ int main(int argc, char **argv)
     int scale = argc > 1 ? atoi(argv[1]) : 1;
     if (scale < 1) scale = 1;
     enum { N = 100000 };
-    static double x[N], y[N], g[N];
+    static double x[N], y[N], g[N], z[N];
     unsigned s = 1;
     for (int i = 0; i < N; i++) { /* a small LCG: the same data on every platform */
         s = s * 1103515245u + 12345u;
@@ -114,8 +114,19 @@ int main(int argc, char **argv)
         s = s * 1103515245u + 12345u;
         y[i] = x[i] + 0.3 * ((s >> 8) / 16777216.0);
         g[i] = (double)(i % 4);
+        z[i] = x[i] * y[i];
     }
-    DataFrame *big = df_new()->col_d("x", x, N)->col_d("y", y, N)->col_d("g", g, N)->$$;
+    DataFrame *big = df_new()->col_d("x", x, N)->col_d("y", y, N)->col_d("g", g, N)->col_d("z", z, N)->$$;
+    /* a 200 x 200 grid surface: 39,601 cells (two triangles each) */
+    enum { G = 200 };
+    static double sx[G * G], sy[G * G], sz[G * G];
+    for (int j = 0, k = 0; j < G; j++)
+        for (int i = 0; i < G; i++, k++) {
+            sx[k] = -3 + 6.0 * i / (G - 1), sy[k] = -3 + 6.0 * j / (G - 1);
+            double r = sqrt(sx[k] * sx[k] + sy[k] * sy[k]);
+            sz[k] = r > 0 ? sin(2 * r) / r : 2;
+        }
+    DataFrame *grid = df_new()->col_d("x", sx, G * G)->col_d("y", sy, G * G)->col_d("z", sz, G * G)->$$;
     DataFrame *labels = df_new()->col_d("x", x, 10000)->col_d("y", y, 10000)->$$; /* the first 10k points */
     const char *tmp = "cyplot_bench_tmp.png";
     Image *img;
@@ -149,6 +160,21 @@ int main(int argc, char **argv)
     BENCH("10k text labels 800x600", 1,
           img = cyplot(labels, aes("x", "y", .label = "round(x * 1000)"))->geom_text(.size = 3)->render(800, 600);
           image_free(img));
+    BENCH("100k points 3D scatter 800x600 (coord_3d)", 1,
+          img = cyplot(big, aes("x", "y", .z = "z"))->geom_point(.alpha = 0.1)->coord_3d(.theta = 30, .phi = 20)
+                    ->render(800, 600);
+          image_free(img));
+    BENCH("200x200 grid as geom_raster (2D)", 3,
+          img = cyplot(grid, aes("x", "y", .fill = "z"))->geom_raster()->render(800, 600); image_free(img));
+    BENCH("200x200 surface, filled by z (coord_3d)", 3,
+          img = cyplot(grid, aes("x", "y", .z = "z", .fill = "z"))->geom_surface(.colour = "NA")
+                    ->coord_3d(.theta = 30, .phi = 30)->render(800, 600);
+          image_free(img));
+    BENCH("200x200 surface, shaded wireframe (coord_3d)", 3,
+          img = cyplot(grid, aes("x", "y", .z = "z"))->geom_surface(.linewidth = 0.1)
+                    ->coord_3d(.theta = 30, .phi = 30, .shade = 0.75)->render(800, 600);
+          image_free(img));
+    df_free(grid);
     df_free(labels);
     df_free(big);
     remove(tmp);

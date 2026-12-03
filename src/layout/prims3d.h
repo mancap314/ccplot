@@ -33,6 +33,7 @@ typedef struct cy_prims {
     int nxy, capxy;    /* in doubles */
     int layer;         /* the layer emitting now */
     int oom;
+    int *order;        /* after cy_prims_sort(): the drawing order */
 } cy_prims;
 
 void cy_prims_init(cy_prims *s);

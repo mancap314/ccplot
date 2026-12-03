@@ -876,6 +876,11 @@ int cy_plot_record_pool(const cy_plot_impl *p, double dpi, cy_fontset *fs, cy_dl
                 goto done;
             }
             cy_prims_sort(&prims);
+            if (prims.oom) {
+                snprintf(err, errsz, "render(): out of memory");
+                cy_prims_free(&prims);
+                goto done;
+            }
             cy_prims_draw(&prims, cv);
             cy_prims_free(&prims);
             if (p->view3d.axes) cy_draw_axes3d(cv, fs, &f3, &a3, br3, title3, pt, lw);

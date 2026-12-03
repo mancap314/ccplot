@@ -6,6 +6,7 @@
 #include "raster/shapes.h"
 #include "raster/stroke.h"
 
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -15,6 +16,7 @@ void cy_prims_free(cy_prims *s)
 {
     free(s->p);
     free(s->xy);
+    free(s->order);
     memset(s, 0, sizeof *s);
 }
 
@@ -80,17 +82,73 @@ void cy_prims_polygon(cy_prims *s, const double *xy, int n, double depth, cy_rgb
     p->fill = fill, p->colour = colour, p->lwd = lwd, p->linetype = linetype;
 }
 
-static int cmp_prim(const void *a, const void *b)
+/* The sort: far to near, ties by layer, then emission order. An LSD radix
+ * sort on the layer, then the depth's bits (16 bits a pass, stable),
+ * instead of qsort():
+ * the same order, several times faster for 100k primitives. */
+static uint64_t depth_key(double d)
 {
-    const cy_prim *p = a, *q = b;
-    if (p->depth != q->depth) return p->depth > q->depth ? -1 : 1; /* far first */
-    if (p->layer != q->layer) return p->layer < q->layer ? -1 : 1;
-    return (p->seq > q->seq) - (p->seq < q->seq);
+    /* larger depth first: the order of -d as an unsigned integer (IEEE
+     * doubles order like sign-magnitude integers); NaN last */
+    if (d != d) return UINT64_MAX;
+    double v = -d;
+    if (v == 0) v = 0; /* -0 and +0 alike */
+    uint64_t u;
+    memcpy(&u, &v, sizeof u);
+    return (u >> 63) ? ~u : u ^ 0x8000000000000000ull;
 }
 
 void cy_prims_sort(cy_prims *s)
 {
-    if (s->n > 1) qsort(s->p, (size_t)s->n, sizeof *s->p, cmp_prim);
+    free(s->order);
+    size_t n = (size_t)(s->n > 0 ? s->n : 1);
+    s->order = malloc(n * sizeof *s->order);
+    int *tmp = malloc(n * sizeof *tmp);
+    uint64_t *key = malloc(n * sizeof *key);
+    unsigned *count = calloc(65536, sizeof *count);
+    if (!s->order || !tmp || !key || !count) {
+        free(tmp), free(key), free(count);
+        s->oom = 1;
+        return;
+    }
+    for (int i = 0; i < s->n; i++) key[i] = depth_key(s->p[i].depth);
+    /* the least significant key first: the layer (a stable counting sort
+     * over the emission order), then the depth's bits */
+    int maxl = 0;
+    for (int i = 0; i < s->n; i++) maxl = s->p[i].layer > maxl ? s->p[i].layer : maxl;
+    if (maxl < 65536) {
+        memset(count, 0, 65536 * sizeof *count);
+        for (int i = 0; i < s->n; i++) count[s->p[i].layer]++;
+        unsigned sum = 0;
+        for (int b = 0; b <= maxl; b++) {
+            unsigned c = count[b];
+            count[b] = sum;
+            sum += c;
+        }
+        for (int i = 0; i < s->n; i++) s->order[count[s->p[i].layer]++] = i;
+    } else {
+        for (int i = 0; i < s->n; i++) s->order[i] = i;
+    }
+    int *src = s->order, *dst = tmp;
+    for (int pass = 0; pass < 4; pass++) {
+        int shift = 16 * pass;
+        memset(count, 0, 65536 * sizeof *count);
+        for (int i = 0; i < s->n; i++) count[(key[i] >> shift) & 0xFFFF]++;
+        unsigned sum = 0;
+        for (int b = 0; b < 65536; b++) {
+            unsigned c = count[b];
+            count[b] = sum;
+            sum += c;
+        }
+        for (int i = 0; i < s->n; i++) {
+            int e = src[i];
+            dst[count[(key[e] >> shift) & 0xFFFF]++] = e;
+        }
+        int *t = src;
+        src = dst, dst = t;
+    }
+    /* after an even number of passes the result is back in s->order */
+    free(tmp), free(key), free(count);
 }
 
 static void stroke(CyCanvas *cv, const CyPath *path, cy_rgba col, double lwd, const char *lt, int round_join,
@@ -109,7 +167,7 @@ void cy_prims_draw(const cy_prims *s, CyCanvas *cv)
     CyPath path;
     cy_path_init(&path);
     for (int i = 0; i < s->n; i++) {
-        const cy_prim *p = &s->p[i];
+        const cy_prim *p = &s->p[s->order ? s->order[i] : i];
         const double *v = &s->xy[2 * p->pt];
         switch (p->kind) {
         case CY_PRIM_POINT:

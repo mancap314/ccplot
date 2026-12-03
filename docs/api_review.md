@@ -133,3 +133,28 @@ field or function without breaking code that compiles today.
 - **Labels:** `scales::label_number(.style_positive, .style_negative,
   .scale_cut, .trim)`.
 - **Text:** fonts other than Liberation Sans (`family`).
+
+## Final check for 1.0.0
+
+Re-run on 2026-12-03 with the [method](#method) above, against ggplot2
+4.0.4, after Phase 12 added `geom_polygon`, facet labellers, plot tags,
+arrows and secondary axes. Their names and arguments follow ggplot2, with
+these differences kept on purpose:
+
+- `sec_axis()` and `dup_axis()` take `.label_fn` for a label function, as
+  the position scales do (R passes a function as `labels`). The
+  transformation is a formula string, `"~ . * 2"`.
+- `theme(.plot_tag_position_xy = { x, y })` is ggplot2's numeric
+  `plot.tag.position`: a C field has one type.
+- `arrow(.units)` replaces R's `unit()`: `.length` is a number.
+- Labellers are values (`label_both()`), and `labeller()` takes
+  `.vars = { { "cyl", &label_both() } }` for R's `cyl = label_both`.
+
+Not taken, and addable later without breaking code:
+`sec_axis(.guide)`; `labeller(.keep_as_numeric)`; `label_parsed` and
+`label_bquote`; `lineend` / `linejoin` / `linemitre` on `geom_polygon`;
+secondary axes on discrete and date scales.
+
+The deprecated names of [compatibility.md](compatibility.md#deprecated-now)
+stay in 1.0: they were deprecated in this release, so the policy removes
+them in 2.0 at the earliest.

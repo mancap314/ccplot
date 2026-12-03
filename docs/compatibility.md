@@ -1,7 +1,7 @@
 # Compatibility policy
 
 What a new cyplot version promises about code written for an older one.
-These promises take effect at 1.0.0. Until then, see
+These promises apply from 1.0.0 on. For the changes from 0.x, see
 [Before 1.0](#before-10) at the end.
 
 ## Version numbers
@@ -123,10 +123,10 @@ only in a minor or major release, and is announced in the changelog.
 
 ## Before 1.0
 
-In 0.x releases, a minor release (0.2 → 0.3) may break the API, as semantic
-versioning allows. Each breaking change is listed in the changelog. The
-changes since 0.2.0 come from the
-[API review for 1.0](api_review.md):
+In 0.x releases, a minor release (0.1 → 0.2) could break the API, as
+semantic versioning allows. 1.0.0 broke it one last time, after the
+[API review for 1.0](api_review.md); the
+[changelog](../CHANGELOG.md#100---2026-12-03) lists each change:
 
 - `ggtitle(.title = ...)` is now `ggtitle(.label = ...)`;
 - `guide_legend(.byrow = 1)` is now `theme(.legend_byrow = 1)`;

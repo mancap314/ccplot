@@ -7,6 +7,12 @@ describes. Releases are made with the [release checklist](docs/releasing.md).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-03
+
+The first stable release: from now on the
+[compatibility policy](docs/compatibility.md) applies. Code written for 1.0
+compiles and runs, and does the same, with every 1.x release.
+
 ### Changed (breaking)
 
 - **The project is renamed from ccplot to cyplot**, because another
@@ -155,6 +161,7 @@ Released as **ccplot** 0.1.0, the first milestone.
   `image_convert()` for other pixel layouts; examples, including an SDL3
   viewer.
 
-[Unreleased]: https://github.com/mancap314/cyplot/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/mancap314/cyplot/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/mancap314/cyplot/compare/v0.2.0...v1.0.0
 [0.2.0]: https://github.com/mancap314/cyplot/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/mancap314/cyplot/releases/tag/v0.1.0

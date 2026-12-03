@@ -9,6 +9,7 @@
 #include "coord/view3d.h"
 #include "layout/gtable.h"
 #include "raster/canvas.h"
+#include "raster/text.h"
 #include "scale/scale.h"
 #include "theme/theme.h"
 
@@ -49,5 +50,27 @@ void cy_draw_box3d_back(CyCanvas *cv, const cy_frame3d *f, const cy_theme3d *t, 
 
 /* The edges between two front faces (drawn last, over the data). */
 void cy_draw_box3d_front(CyCanvas *cv, const cy_frame3d *f, const cy_theme3d *t, double lw);
+
+/* The axes' theme: text and title per axis (x, y, z), ticks and lines. */
+typedef struct {
+    cy_text_el text[3], title[3];
+    cy_line_el ticks, line;
+    double tick_len; /* px */
+} cy_axes3d_theme;
+
+/* Space the axes need around the box, px: ticks, the largest label and a
+ * title line. */
+double cy_axes3d_inset(cy_fontset *fs, const cy_axes3d_theme *t, const cy_breaks *const br[3],
+                       const char *const titles[3], double pt);
+
+/* The edges the axes run along: x and y on the front edges of the floor
+ * wall (the ceiling when seen from below), z on the left vertical edge
+ * between a wall and a visible face. edge[a] = the two corners. */
+void cy_axes3d_edges(const cy_frame3d *f, int edge[3][2]);
+
+/* Draws the axes: ticks pointing out of the box, tick labels justified
+ * along their direction, titles along the edges. */
+void cy_draw_axes3d(CyCanvas *cv, cy_fontset *fs, const cy_frame3d *f, const cy_axes3d_theme *t,
+                    const cy_breaks *const br[3], const char *const titles[3], double pt, double lw);
 
 #endif /* CY_LAYOUT_PANEL3D_H */

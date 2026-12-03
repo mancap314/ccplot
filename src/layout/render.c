@@ -591,7 +591,10 @@ int cy_plot_record_pool(const cy_plot_impl *p, double dpi, cy_fontset *fs, cy_dl
         const char *t = xt;
         xt = yt, yt = t;
     }
-    if (p->c3d) xt = yt = NULL; /* coord_3d(): the axes are inside the panel */
+    /* coord_3d(): the axes and their titles are inside the panel */
+    const char *title3[3] = { xt, yt, p->scale_name[2] ? p->scale_name[2] : p->aes_label[CY_A_Z] ? p->aes_label[CY_A_Z]
+                                                                                           : b.title[CY_A_Z] };
+    if (p->c3d) xt = yt = NULL;
     /* per panel: breaks and range of the bottom (h) and left (v) axes */
     const cy_breaks *hb[CY_FACET_MAX_PANELS], *vb[CY_FACET_MAX_PANELS];
     const double *hrange[CY_FACET_MAX_PANELS], *vrange[CY_FACET_MAX_PANELS];
@@ -838,12 +841,19 @@ int cy_plot_record_pool(const cy_plot_impl *p, double dpi, cy_fontset *fs, cy_dl
         ctx.yr[0] = vrange[q][0], ctx.yr[1] = vrange[q][1];
         if (p->c3d) {
             /* coord_3d(): the box's back faces, the data, the front edges */
+            cy_axes3d_theme a3 = { .text = { r.axis_text_x, r.axis_text_y, r.axis_text_y },
+                                   .title = { r.axis_title_x, r.axis_title_y, r.axis_title_y },
+                                   .ticks = r.ticks_x, .line = r.axis_line_x,
+                                   .tick_len = r.ticks_x.blank ? 0 : r.tick_len * pt };
+            const cy_breaks *br3[3] = { &b.xb[sx], &b.yb[sy], &b.zb };
+            double inset = p->view3d.axes ? cy_axes3d_inset(fs, &a3, br3, title3, pt) : 0;
             cy_frame3d f3;
-            cy_frame3d_init(&f3, &p->view3d, b.xr[sx], b.yr[sy], b.zr, panel, 0);
+            cy_frame3d_init(&f3, &p->view3d, b.xr[sx], b.yr[sy], b.zr, panel, inset);
             cy_theme3d t3 = { .panel_bg = r.panel_bg, .border = r.panel_border, .grid_x = r.grid_major_x, .grid_y = r.grid_major_y,
                               .grid_z = cy_theme_line(th, CY_EL_PANEL_GRID_MAJOR), .edge = r.ticks_x };
             snprintf(t3.edge.linetype, sizeof t3.edge.linetype, "dotted");
             if (p->view3d.box) cy_draw_box3d_back(cv, &f3, &t3, &b.xb[sx], &b.yb[sy], b.has_z ? &b.zb : NULL, lw);
+            if (p->view3d.axes) cy_draw_axes3d(cv, fs, &f3, &a3, br3, title3, pt, lw);
             if (p->view3d.box) cy_draw_box3d_front(cv, &f3, &t3, lw);
             goto strips;
         }

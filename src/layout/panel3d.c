@@ -180,3 +180,158 @@ void cy_draw_box3d_front(CyCanvas *cv, const cy_frame3d *f, const cy_theme3d *t,
             line3d(cv, f, &t->edge, lw, x0, y0, z0, x1, y1, z1);
         }
 }
+
+/* ------------------------------------------------------------------------ */
+/* Axes                                                                      */
+/* ------------------------------------------------------------------------ */
+
+static double el_size(const cy_text_el *el, double pt) { return el->size * pt; }
+
+/* Width and height of a text in px (unrotated). */
+static void text_wh(cy_fontset *fs, const cy_text_el *el, const char *s, double pt, double *w, double *h)
+{
+    double size = el_size(el, pt);
+    cy_text_metrics m = cy_text_measure(fs, el->face, size, el->lineheight, s);
+    *w = m.width;
+    *h = (m.nlines - 1) * cy_text_line_step(el->lineheight, size) + cy_text_m_ascent(fs, el->face, size) +
+         cy_text_g_descent(fs, el->face, size);
+}
+
+double cy_axes3d_inset(cy_fontset *fs, const cy_axes3d_theme *t, const cy_breaks *const br[3],
+                       const char *const titles[3], double pt)
+{
+    double lab = 0, title = 0;
+    for (int a = 0; a < 3; a++) {
+        if (br[a] && !t->text[a].blank)
+            for (int i = 0; i < br[a]->n; i++) {
+                double w, h;
+                text_wh(fs, &t->text[a], br[a]->label[i], pt, &w, &h);
+                lab = fmax(lab, fmax(w, h));
+            }
+        if (titles[a] && *titles[a] && !t->title[a].blank) {
+            double w, h;
+            text_wh(fs, &t->title[a], titles[a], pt, &w, &h);
+            title = fmax(title, h);
+        }
+    }
+    double gap = 0.25 * el_size(&t->text[0], pt);
+    return t->tick_len + gap + lab + gap + title + gap;
+}
+
+void cy_axes3d_edges(const cy_frame3d *f, int edge[3][2])
+{
+    int back[6];
+    cy_frame3d_back_faces(f, back);
+    int zw = back[4] ? 0 : 4; /* the floor (z low) or the ceiling (z high) */
+    /* x: the floor edge along x on the y face that is not a wall; y alike */
+    int yv = back[2] ? 2 : 0, xv = back[0] ? 1 : 0; /* corner bits of the visible y and x faces */
+    edge[0][0] = zw | yv, edge[0][1] = zw | yv | 1;
+    edge[1][0] = zw | xv, edge[1][1] = zw | xv | 2;
+    /* z: of the two vertical edges between a wall and a visible face, the
+     * leftmost on screen */
+    int best = -1;
+    double bx = INFINITY;
+    for (int c = 0; c < 4; c++) {
+        int xwall = back[c & 1], ywall = back[2 + ((c >> 1) & 1)];
+        if (xwall == ywall) continue; /* the back corner, or the front one */
+        double x, y, z, dx, dy, w;
+        cy_frame3d_corner(f, c, &x, &y, &z);
+        cy_frame3d_map(f, x, y, (f->zr[0] + f->zr[1]) / 2, &dx, &dy, &w);
+        if (dx < bx) bx = dx, best = c;
+    }
+    if (best < 0) best = 0;
+    edge[2][0] = best, edge[2][1] = best | 4;
+}
+
+/* The outward direction (device, unit) at data point p of axis a's edge:
+ * away from the box, perpendicular to the axis in data space. */
+static void outward(const cy_frame3d *f, int a, const double p[3], double *ux, double *uy)
+{
+    const double *r[3] = { f->xr, f->yr, f->zr };
+    double q[3] = { p[0], p[1], p[2] };
+    for (int k = 0; k < 3; k++) {
+        if (k == a || (a != 2 && k == 2)) continue; /* x and y ticks stay horizontal */
+        double mid = (r[k][0] + r[k][1]) / 2, span = fabs(r[k][1] - r[k][0]);
+        q[k] += (p[k] >= mid ? 1 : -1) * 0.05 * (span > 0 ? span : 1);
+    }
+    double x0, y0, x1, y1, w;
+    cy_frame3d_map(f, p[0], p[1], p[2], &x0, &y0, &w);
+    cy_frame3d_map(f, q[0], q[1], q[2], &x1, &y1, &w);
+    double dx = x1 - x0, dy = y1 - y0, n = sqrt(dx * dx + dy * dy);
+    if (n > 1e-9) *ux = dx / n, *uy = dy / n;
+    else *ux = 0, *uy = 1;
+}
+
+/* The justification that puts a text on the side `u` points to. */
+static void just_for(double ux, double uy, double *hj, double *vj)
+{
+    *hj = 0.5 - 0.5 * ux;
+    *vj = 0.5 + 0.5 * uy;
+}
+
+void cy_draw_axes3d(CyCanvas *cv, cy_fontset *fs, const cy_frame3d *f, const cy_axes3d_theme *t,
+                    const cy_breaks *const br[3], const char *const titles[3], double pt, double lw)
+{
+    int edge[3][2];
+    cy_axes3d_edges(f, edge);
+    double gap = 0.25 * el_size(&t->text[0], pt);
+    const double *r[3] = { f->xr, f->yr, f->zr };
+    for (int a = 0; a < 3; a++) {
+        double p0[3], p1[3];
+        cy_frame3d_corner(f, edge[a][0], &p0[0], &p0[1], &p0[2]);
+        cy_frame3d_corner(f, edge[a][1], &p1[0], &p1[1], &p1[2]);
+        double e0x, e0y, e1x, e1y, w;
+        cy_frame3d_map(f, p0[0], p0[1], p0[2], &e0x, &e0y, &w);
+        cy_frame3d_map(f, p1[0], p1[1], p1[2], &e1x, &e1y, &w);
+        cy_draw_line_el(cv, &t->line, lw, e0x, e0y, e1x, e1y);
+        double mid[3] = { (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2 };
+        double ux, uy;
+        outward(f, a, mid, &ux, &uy);
+        /* the edge's screen normal on the outward side */
+        double ex = e1x - e0x, ey = e1y - e0y, el = sqrt(ex * ex + ey * ey);
+        double nx = el > 1e-9 ? -ey / el : ux, ny = el > 1e-9 ? ex / el : uy;
+        if (nx * ux + ny * uy < 0) nx = -nx, ny = -ny;
+        double mx = (e0x + e1x) / 2, my = (e0y + e1y) / 2;
+        double reach = t->tick_len; /* farthest extent along n from the edge */
+        double hj, vj;
+        just_for(ux, uy, &hj, &vj);
+        double boxes[CY_MAX_BREAKS][4];
+        int nbox = 0;
+        if (br[a])
+            for (int i = 0; i < br[a]->n; i++) {
+                double v = br[a]->pos[i];
+                if (v < fmin(r[a][0], r[a][1]) - 1e-9 || v > fmax(r[a][0], r[a][1]) + 1e-9) continue;
+                double q[3] = { p0[0], p0[1], p0[2] };
+                q[a] = v;
+                double x, y;
+                cy_frame3d_map(f, q[0], q[1], q[2], &x, &y, &w);
+                cy_draw_line_el(cv, &t->ticks, lw, x, y, x + ux * t->tick_len, y + uy * t->tick_len);
+                const cy_text_el *te = &t->text[a];
+                if (te->blank) continue;
+                double lx = x + ux * (t->tick_len + gap), ly = y + uy * (t->tick_len + gap), tw, th;
+                text_wh(fs, te, br[a]->label[i], pt, &tw, &th);
+                double bx0 = lx - hj * tw, by0 = ly - (1 - vj) * th, bx1 = bx0 + tw, by1 = by0 + th;
+                int clash = 0; /* labels that would overlap a drawn one are left out */
+                for (int k = 0; k < nbox && !clash; k++)
+                    clash = bx0 < boxes[k][2] && boxes[k][0] < bx1 && by0 < boxes[k][3] && boxes[k][1] < by1;
+                if (clash) continue;
+                boxes[nbox][0] = bx0, boxes[nbox][1] = by0, boxes[nbox][2] = bx1, boxes[nbox][3] = by1, nbox++;
+                cy_canvas_text(cv, fs, te->face, el_size(te, pt), te->lineheight, br[a]->label[i], lx, ly, hj, vj, 0,
+                               te->colour);
+                double cx[4] = { bx0, bx1, bx0, bx1 }, cyy[4] = { by0, by0, by1, by1 };
+                for (int k = 0; k < 4; k++) reach = fmax(reach, (cx[k] - mx) * nx + (cyy[k] - my) * ny);
+            }
+        const cy_text_el *ti = &t->title[a];
+        if (!titles[a] || !*titles[a] || ti->blank) continue;
+        /* along the edge, upright, beyond the labels on the normal */
+        double ang = atan2(-ey, ex) * 180 / 3.14159265358979323846;
+        if (ang > 90) ang -= 180;
+        if (ang <= -90) ang += 180;
+        double rad = ang * 3.14159265358979323846 / 180;
+        /* n in the title's frame (y up): below or above its baseline */
+        double up = -nx * sin(rad) - ny * cos(rad);
+        double d = reach + gap;
+        cy_canvas_text(cv, fs, ti->face, el_size(ti, pt), ti->lineheight, titles[a], mx + nx * d, my + ny * d, 0.5,
+                       up < 0 ? 1 : 0, ang, ti->colour);
+    }
+}

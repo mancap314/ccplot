@@ -230,5 +230,43 @@ static void test_panel_3d(void)
                     ->theme_minimal()->render(400, 340));
 }
 
+/* The 3D axes: which edges, and the theme's axis elements */
+static void test_axes_3d(void)
+{
+    const double xr[2] = { 0, 1 }, yr[2] = { 10, 20 }, zr[2] = { -1, 1 };
+    const double views[][2] = { { 0, 15 }, { 30, 30 }, { -60, 20 }, { 135, 45 }, { 200, -20 }, { 300, 60 } };
+    cy_box area = { 0, 0, 400, 300 };
+    for (int k = 0; k < (int)(sizeof views / sizeof *views); k++) {
+        cy_view3d_params vp = { .theta = views[k][0], .phi = views[k][1], .r = sqrt(3), .d = 1, .scale = 1,
+                                .expand = 1 };
+        cy_frame3d f;
+        cy_frame3d_init(&f, &vp, xr, yr, zr, area, 0);
+        int back[6], e[3][2];
+        cy_frame3d_back_faces(&f, back);
+        cy_axes3d_edges(&f, e);
+        for (int a = 0; a < 3; a++) CHECK_EQ_INT(e[a][0] ^ e[a][1], 1 << a); /* along its own axis */
+        /* x and y on the floor wall (the ceiling from below), on faces
+         * that are not walls: the front of the box */
+        int zwall = back[4] ? 0 : 1;
+        for (int a = 0; a < 2; a++) CHECK_EQ_INT((e[a][0] >> 2) & 1, zwall);
+        CHECK(!back[2 + ((e[0][0] >> 1) & 1)]);
+        CHECK(!back[(e[1][0] & 1)]);
+        CHECK_EQ_INT((views[k][1] < 0) ? zwall : !zwall, 1);
+        /* z between a wall and a visible face */
+        CHECK(back[e[2][0] & 1] != back[2 + ((e[2][0] >> 1) & 1)]);
+    }
+    cyplot_clear_error();
+    golden_plot("axes3d_styled",
+                cyplot(mtcars, aes("wt", "mpg", .z = "qsec"))->geom_point()->coord_3d(.theta = 40, .phi = 25)
+                    ->labs(.x = "weight", .z = "quarter mile")
+                    ->theme(.axis_text = element_text(.colour = "steelblue", .size = rel(0.9)),
+                            .axis_title = element_text(.face = "bold"),
+                            .axis_line = element_line(.colour = "grey30"))
+                    ->render(420, 360));
+    golden_plot("axes3d_none",
+                cyplot(mtcars, aes("wt", "mpg", .z = "qsec"))->geom_point()->coord_3d(.theta = 40, .phi = 25, .axes = 0)
+                    ->render(300, 260));
+}
+
 TEST_MAIN(TEST_CASE(test_z_scale), TEST_CASE(test_persp_transform), TEST_CASE(test_coord_3d),
-          TEST_CASE(test_panel_3d))
+          TEST_CASE(test_panel_3d), TEST_CASE(test_axes_3d))

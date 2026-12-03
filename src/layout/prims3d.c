@@ -61,13 +61,13 @@ void cy_prims_point(cy_prims *s, double x, double y, double depth, int shape, do
 }
 
 void cy_prims_segment(cy_prims *s, double x0, double y0, double x1, double y1, double depth, cy_rgba colour,
-                      double lwd, const char *linetype)
+                      double lwd, const char *linetype, int round_cap)
 {
     cy_prim *p = add(s, CY_PRIM_SEGMENT, 2, depth);
     if (!p) return;
     double *v = &s->xy[2 * p->pt];
     v[0] = x0, v[1] = y0, v[2] = x1, v[3] = y1;
-    p->colour = colour, p->lwd = lwd, p->linetype = linetype;
+    p->colour = colour, p->lwd = lwd, p->linetype = linetype, p->round_cap = round_cap;
 }
 
 void cy_prims_polygon(cy_prims *s, const double *xy, int n, double depth, cy_rgba fill, cy_rgba colour,
@@ -93,11 +93,12 @@ void cy_prims_sort(cy_prims *s)
     if (s->n > 1) qsort(s->p, (size_t)s->n, sizeof *s->p, cmp_prim);
 }
 
-static void stroke(CyCanvas *cv, const CyPath *path, cy_rgba col, double lwd, const char *lt, int round_join)
+static void stroke(CyCanvas *cv, const CyPath *path, cy_rgba col, double lwd, const char *lt, int round_join,
+                   int round_cap)
 {
     if (col.a <= 0 || !(lwd > 0)) return;
     cy_stroke_style st = cy_stroke_style_default(lwd);
-    st.cap = CY_CAP_BUTT;
+    st.cap = round_cap ? CY_CAP_ROUND : CY_CAP_BUTT;
     st.join = round_join ? CY_JOIN_ROUND : CY_JOIN_MITER;
     if (lt && cy_stroke_set_linetype(&st, lt) == 1) return;
     cy_canvas_stroke_path(cv, path, &st, col);
@@ -118,7 +119,7 @@ void cy_prims_draw(const cy_prims *s, CyCanvas *cv)
             cy_path_reset(&path);
             cy_path_move_to(&path, v[0], v[1]);
             cy_path_line_to(&path, v[2], v[3]);
-            stroke(cv, &path, p->colour, p->lwd, p->linetype, 1);
+            stroke(cv, &path, p->colour, p->lwd, p->linetype, 1, p->round_cap);
             break;
         case CY_PRIM_POLYGON:
             cy_path_reset(&path);
@@ -126,7 +127,7 @@ void cy_prims_draw(const cy_prims *s, CyCanvas *cv)
             for (int k = 1; k < p->npt; k++) cy_path_line_to(&path, v[2 * k], v[2 * k + 1]);
             cy_path_close(&path);
             if (p->fill.a > 0) cy_canvas_fill_path(cv, &path, CY_FILL_NONZERO, p->fill);
-            stroke(cv, &path, p->colour, p->lwd, p->linetype, 1);
+            stroke(cv, &path, p->colour, p->lwd, p->linetype, 1, 0);
             break;
         }
     }

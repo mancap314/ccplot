@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 176 / 183 tasks done. Current phase: Phase 13, 3D plots (Phases 0–12 complete; v0.1.0 tagged after Phase 5, v0.2.0 after Phase 11, v1.0.0 after Phase 12).
+**Status:** 177 / 183 tasks done. Current phase: Phase 13, 3D plots (Phases 0–12 complete; v0.1.0 tagged after Phase 5, v0.2.0 after Phase 11, v1.0.0 after Phase 12).
 
 ---
 
@@ -219,7 +219,7 @@ never by translating R's (GPL) source. Every 2D plot stays unchanged.
 - [x] 3D axes: x, y and z along the visible box edges chosen from the view, with ticks, tick labels and titles placed and justified in projected space; theme elements reused (`axis.text`, `axis.ticks`, `axis.title`)
 - [x] Depth-sorted drawing: the layers' primitives (points, segments, polygons) collected with their depth and drawn far to near (painter's algorithm), deterministic for ties, the same in PNG, SVG and PDF
 - [x] 3D scatter: `geom_point` under `coord_3d` (colour, size, shape, alpha legends as in 2D)
-- [ ] 3D lines: `geom_path` / `geom_line` under `coord_3d`, segments split for depth ordering
+- [x] 3D lines: `geom_path` / `geom_line` under `coord_3d`, segments split for depth ordering
 - [ ] `geom_surface()`: a surface from gridded x, y, z (as `geom_raster` takes data), drawn as quads; fill by z through the fill scale or a constant; edges as a wireframe (`.colour`, `.linewidth`; `.fill = NA` for a wireframe alone)
 - [ ] Surface shading: Lambert shading from a light direction (`.ltheta`, `.lphi`, `.shade`), as `persp()`; checked against R's shaded colours
 - [ ] Facets, legends, titles and themes with `coord_3d` (one view per panel; legends from the z / fill scales)

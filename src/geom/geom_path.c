@@ -71,6 +71,41 @@ done:
     cy_dline_free(&dl);
 }
 
+/* coord_3d(): each step of a group's path is a segment at its own depth,
+ * styled by its first row, with round ends so the pieces join smoothly; an
+ * NA row breaks the path. (Arrows are not drawn in 3D.) */
+static void draw_path3d(const cy_draw_ctx *c, const cy_ldata *d, const cy_layer *l)
+{
+    if (d->n == 0) return;
+    int *rows = malloc((size_t)d->n * sizeof *rows);
+    if (!rows) {
+        c->prims->oom = 1;
+        return;
+    }
+    for (int g = 0; g < d->ngroups; g++) {
+        int m = 0;
+        for (int i = 0; i < d->n; i++)
+            if (d->group[i] == g) rows[m++] = i;
+        double px = 0, py = 0, pd = 0;
+        int have = 0;
+        for (int k = 0; k < m; k++) {
+            double x, y, depth;
+            if (!cy_map3d(c, d, rows[k], &x, &y, &depth)) {
+                have = 0;
+                continue;
+            }
+            if (have) {
+                int r = rows[k - 1];
+                cy_rgba col = cy_with_alpha(cy_geom_colour(d, l, r), cy_geom_alpha(d, l, r));
+                double lw = cy_lwd_px(c, cy_geom_linewidth(d, l, r) * CY_PT);
+                cy_prims_segment(c->prims, px, py, x, y, (pd + depth) / 2, col, lw, cy_geom_linetype(d, l, r), 1);
+            }
+            px = x, py = y, pd = depth, have = 1;
+        }
+    }
+    free(rows);
+}
+
 /* Orders rows by group, then x (stable), as GeomLine$setup_data does. */
 typedef struct {
     int row, group;
@@ -124,6 +159,7 @@ const cy_geom CY_GEOM_PATH = {
     .required = { CY_A_X, CY_A_Y },
     .nrequired = 2,
     .draw = draw_path,
+    .draw3d = draw_path3d,
     .draw_key = cy_draw_key_path,
     .def = PATH_DEFAULTS, .aes_used = CY_AES_USED_PATH,
 };
@@ -164,6 +200,7 @@ const cy_geom CY_GEOM_LINE = {
     .nrequired = 2,
     .setup_data = setup_line,
     .draw = draw_path,
+    .draw3d = draw_path3d,
     .draw_key = cy_draw_key_path,
     .def = PATH_DEFAULTS, .aes_used = CY_AES_USED_PATH,
     .orient = { .ok = 1, .ambiguous = 1 },

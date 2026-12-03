@@ -281,7 +281,7 @@ static void test_prims_sort(void)
     cy_prims_point(&s, 1, 0, 3.0, 19, 5, 1, k, k);  /* 1: farthest */
     s.layer = 0;
     cy_prims_point(&s, 2, 0, 2.0, 19, 5, 1, k, k);  /* 2: ties 0, earlier layer */
-    cy_prims_segment(&s, 3, 0, 4, 0, 1.0, k, 1, NULL); /* 3: nearest */
+    cy_prims_segment(&s, 3, 0, 4, 0, 1.0, k, 1, NULL, 0); /* 3: nearest */
     s.layer = 1;
     cy_prims_point(&s, 5, 0, 2.0, 19, 5, 1, k, k);  /* 4: ties 0, later */
     cy_prims_sort(&s);
@@ -387,6 +387,74 @@ static void test_scatter_3d(void)
                     ->render(560, 420));
 }
 
+/* 3D lines: one segment per step, interleaved with points by depth */
+static void test_lines_3d(void)
+{
+    cyplot_clear_error();
+    /* a helix around the z axis, and points on its axis: the near half of
+     * each turn passes in front of the points, the far half behind */
+    double hx[121], hy[121], hz[121];
+    for (int i = 0; i <= 120; i++) {
+        double t = i / 120.0 * 6 * 3.14159265358979323846;
+        hx[i] = cos(t), hy[i] = sin(t), hz[i] = t;
+    }
+    DataFrame *helix = df_new()->col_d("x", hx, 121)->col_d("y", hy, 121)->col_d("z", hz, 121)->$$;
+    double cx[7] = { 0, 0, 0, 0, 0, 0, 0 }, cz[7] = { 1.5, 4.5, 7.5, 10.5, 13.5, 16.5, 18.5 };
+    DataFrame *axis = df_new()->col_d("x", cx, 7)->col_d("y", cx, 7)->col_d("z", cz, 7)->$$;
+    golden_plot("lines3d_helix",
+                cyplot(helix, aes("x", "y", .z = "z"))
+                    ->geom_path(.colour = "steelblue", .linewidth = 2)
+                    ->geom_point(.data = axis, .size = 6, .colour = "firebrick")
+                    ->coord_3d(.theta = 20, .phi = 20)
+                    ->render(400, 420));
+    /* grouped lines (geom_line orders by x), a colour legend */
+    golden_plot("lines3d_groups",
+                cyplot(mpg, aes("displ", "hwy", .z = "cty", .colour = "drv"))
+                    ->geom_line(.linewidth = 0.8)
+                    ->coord_3d(.theta = 30, .phi = 25)
+                    ->render(480, 380));
+    /* dashed, with an NA breaking the path */
+    double nx[5] = { 0, 1, 2, 3, 4 }, ny[5] = { 0, 1, 0, 1, 0 }, nz[5] = { 0, 1, NAN, 3, 4 };
+    golden_plot("lines3d_dashed_na",
+                cyplot(df_new()->col_d("x", nx, 5)->col_d("y", ny, 5)->col_d("z", nz, 5), aes("x", "y", .z = "z"))
+                    ->geom_path(.linetype = "dashed")
+                    ->coord_3d(.theta = 45, .phi = 30)
+                    ->theme_minimal()
+                    ->render(320, 280));
+    df_free(axis);
+    df_free(helix);
+
+    /* depth decides, not layer order: seen from the front (phi = 0), a
+     * segment and a point at the same screen spot, one at y = -1 (near),
+     * the other at y = 1 (far) */
+    int red[2];
+    for (int k = 0; k < 2; k++) {
+        double sy = k ? 1 : -1, py0 = -sy;
+        DataFrame *seg = df_new()->col_d("x", (double[]){ -1, 1 }, 2)->col_d("y", (double[]){ sy, sy }, 2)
+                             ->col_d("z", (double[]){ 0, 0 }, 2)->$$;
+        DataFrame *pt = df_new()->col_d("x", (double[]){ 0 }, 1)->col_d("y", (double[]){ py0 }, 1)
+                            ->col_d("z", (double[]){ 0 }, 1)->$$;
+        Image *img = cyplot(seg, aes("x", "y", .z = "z"))
+                         ->geom_path(.linewidth = 4, .colour = "blue")
+                         ->geom_point(.data = pt, .size = 8, .colour = "red")
+                         ->scale_x_continuous(.limits = { -1, 1 })->scale_y_continuous(.limits = { -1, 1 })
+                         ->zlim(-1, 1)
+                         ->coord_3d(.phi = 0, .box = 0, .axes = 0)->theme_void()->render(200, 200);
+        REQUIRE(img != NULL);
+        red[k] = 0;
+        for (int y = 0; y < img->height; y++)
+            for (int x = 0; x < img->width; x++) {
+                const unsigned char *q = img->pixels + y * img->stride + 4 * x;
+                red[k] += q[0] > 200 && q[2] < 60;
+            }
+        image_free(img);
+        df_free(pt);
+        df_free(seg);
+    }
+    CHECK(red[0] > 0 && red[1] > 0);
+    CHECK(red[1] > red[0] + 50); /* the point in front shows more of itself */
+}
+
 TEST_MAIN(TEST_CASE(test_z_scale), TEST_CASE(test_persp_transform), TEST_CASE(test_coord_3d),
           TEST_CASE(test_panel_3d), TEST_CASE(test_axes_3d), TEST_CASE(test_prims_sort),
-          TEST_CASE(test_scatter_3d))
+          TEST_CASE(test_scatter_3d), TEST_CASE(test_lines_3d))

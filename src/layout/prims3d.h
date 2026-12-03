@@ -23,6 +23,7 @@ typedef struct {
     double size;       /* points: the glyph size, px */
     int shape;         /* points: R's pch */
     const char *linetype; /* NULL: solid; must outlive the drawing */
+    int round_cap;     /* segments: round ends (pieces of a path join smoothly) */
 } cy_prim;
 
 typedef struct cy_prims {
@@ -41,7 +42,7 @@ void cy_prims_free(cy_prims *s);
 void cy_prims_point(cy_prims *s, double x, double y, double depth, int shape, double size, double lwd,
                     cy_rgba colour, cy_rgba fill);
 void cy_prims_segment(cy_prims *s, double x0, double y0, double x1, double y1, double depth, cy_rgba colour,
-                      double lwd, const char *linetype);
+                      double lwd, const char *linetype, int round_cap);
 /* A closed polygon of n vertices xy[2n]: filled, then outlined when
  * colour and lwd are set. */
 void cy_prims_polygon(cy_prims *s, const double *xy, int n, double depth, cy_rgba fill, cy_rgba colour,

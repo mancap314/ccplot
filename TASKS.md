@@ -3,7 +3,7 @@
 Progress tracker for [PLAN.md](PLAN.md). Each box is ticked when its task is
 finished, meaning it builds on gcc and MSVC and its tests pass.
 
-**Status:** 180 / 183 tasks done. Current phase: Phase 13, 3D plots (Phases 0–12 complete; v0.1.0 tagged after Phase 5, v0.2.0 after Phase 11, v1.0.0 after Phase 12).
+**Status:** 181 / 183 tasks done. Current phase: Phase 13, 3D plots (Phases 0–12 complete; v0.1.0 tagged after Phase 5, v0.2.0 after Phase 11, v1.0.0 after Phase 12).
 
 ---
 
@@ -223,6 +223,6 @@ never by translating R's (GPL) source. Every 2D plot stays unchanged.
 - [x] `geom_surface()`: a surface from gridded x, y, z (as `geom_raster` takes data), drawn as quads; fill by z through the fill scale or a constant; edges as a wireframe (`.colour`, `.linewidth`; `.fill = NA` for a wireframe alone)
 - [x] Surface shading: Lambert shading from a light direction (`.ltheta`, `.lphi`, `.shade`), as `persp()`; checked against R's shaded colours
 - [x] Facets, legends, titles and themes with `coord_3d` (one view per panel; legends from the z / fill scales)
-- [ ] Goldens and R references: projections and shading against R, golden images of scatter, lines, wireframe and shaded surfaces from several views
+- [x] Goldens and R references: projections and shading against R, golden images of scatter, lines, wireframe and shaded surfaces from several views
 - [ ] Gallery examples (3D scatter, surface, wireframe, faceted views) and an API reference section
 - [ ] Performance: a 200 x 200 surface (80k triangles) and a 100k-point 3D scatter in the benchmark; sorting and drawing within the times of the 2D equivalents

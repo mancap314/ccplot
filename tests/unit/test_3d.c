@@ -566,6 +566,26 @@ static void test_facets_3d(void)
     df_free(s);
 }
 
-TEST_MAIN(TEST_CASE(test_facets_3d), TEST_CASE(test_z_scale), TEST_CASE(test_persp_transform), TEST_CASE(test_coord_3d),
+/* More views (tools/ref/surface3d.R draws the same with persp()): weak and
+ * strong perspective, a distant eye, from below, and data proportions */
+static void test_views_3d(void)
+{
+    cyplot_clear_error();
+    DataFrame *s = surface_df(25, 25, 0);
+    golden_plot("views3d_weak_d", cyplot(s, aes("x", "y", .z = "z"))->geom_surface()
+                                      ->coord_3d(.theta = 30, .phi = 30, .d = 3)->render(380, 340));
+    golden_plot("views3d_strong_d", cyplot(s, aes("x", "y", .z = "z"))->geom_surface()
+                                        ->coord_3d(.theta = 30, .phi = 30, .d = 0.5)->render(380, 340));
+    golden_plot("views3d_far_eye", cyplot(s, aes("x", "y", .z = "z"))->geom_surface(.fill = "grey80", .colour = "NA")
+                                       ->coord_3d(.theta = -45, .phi = 35, .r = 10, .shade = 0.6)->render(380, 340));
+    golden_plot("views3d_below", cyplot(s, aes("x", "y", .z = "z"))->geom_surface(.fill = "lightgreen", .colour = "NA")
+                                     ->coord_3d(.theta = 200, .phi = -25, .shade = 0.6, .lphi = -30)->render(380, 340));
+    golden_plot("views3d_proportions",
+                cyplot(s, aes("x", "y", .z = "z"))->geom_surface(.fill = "wheat", .colour = "NA")
+                    ->coord_3d(.theta = 30, .phi = 20, .scale = 0, .expand = 0.5, .shade = 0.75)->render(380, 340));
+    df_free(s);
+}
+
+TEST_MAIN(TEST_CASE(test_views_3d), TEST_CASE(test_facets_3d), TEST_CASE(test_z_scale), TEST_CASE(test_persp_transform), TEST_CASE(test_coord_3d),
           TEST_CASE(test_panel_3d), TEST_CASE(test_axes_3d), TEST_CASE(test_prims_sort),
           TEST_CASE(test_scatter_3d), TEST_CASE(test_lines_3d), TEST_CASE(test_surface), TEST_CASE(test_shading))

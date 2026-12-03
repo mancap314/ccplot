@@ -62,9 +62,9 @@ typedef struct cy_plot_impl {
     /* facets */
     cy_facet_spec facet;
     /* position scales: scale_x_continuous() & co */
-    cy_scale_opts pos[2];   /* x, y */
+    cy_scale_opts pos[3];   /* x, y, z (z: a position under coord_3d) */
     cy_scale_opts np[7];    /* non-position scales, in CY_NP_AES order */
-    char *scale_name[2];    /* x, y; NULL = default title */
+    char *scale_name[3];    /* x, y, z; NULL = default title */
     /* axis guides (set_ = 0: default) */
     CyGuideAxis guide_x, guide_y;
     /* legend guides per non-position aesthetic (type_ NULL: default);

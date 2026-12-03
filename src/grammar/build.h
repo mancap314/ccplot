@@ -26,6 +26,12 @@ typedef struct {
     double xr[CY_FACET_MAX_PANELS][2], yr[CY_FACET_MAX_PANELS][2]; /* view ranges per slot */
     cy_breaks *xb, *yb;           /* breaks per slot */
     cy_breaks *xb2, *yb2;         /* secondary axes' breaks per slot (NULL: none) */
+    /* the z position scale (coord_3d()): trained on the layers' numeric z,
+     * one for all panels; has_z when some layer maps z */
+    int has_z;
+    cy_scale zs;
+    double zr[2];                 /* view range, transformed units */
+    cy_breaks zb;
     cy_scale np[CY_NP_COUNT];     /* non-position scales (kind NONE if unused) */
     const char *title[CY_A_COUNT];/* default titles (borrowed strings) */
     int *flipped;                 /* per layer: data in the geom's frame (horizontal) */

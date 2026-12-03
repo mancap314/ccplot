@@ -399,6 +399,11 @@ unless given.
 - Not supported: discrete and date scales, `coord_trans()` and the polar
   coordinates (the secondary axis is then not drawn).
 
+**The z position.** `scale_z_continuous()` takes the arguments of
+`scale_y_continuous()` (no `.sec_axis`), for the z axis of 3D plots;
+`zlim(lo, hi)` sets its limits and `labs(.z = ...)` its title. Without 3D
+coordinates, `z` is only the height that `geom_contour` reads.
+
 **Discrete positions.** `scale_x_discrete()`, `scale_y_discrete()`:
 `.limits` (levels shown, in order), `.breaks`, `.labels`, `.name`.
 
@@ -488,7 +493,7 @@ default) stacks one strip per variable, `0` joins them on one strip with
 
 ## 13. Labels and guides
 
-**Labels.** `labs(.title, .subtitle, .caption, .tag, .x, .y, .colour,
+**Labels.** `labs(.title, .subtitle, .caption, .tag, .x, .y, .z, .colour,
 .fill, .size, .shape, .alpha, .linetype, .linewidth)`; `xlab("...")`,
 `ylab("...")`, `ggtitle("title", "subtitle")`. An empty string removes a
 title.

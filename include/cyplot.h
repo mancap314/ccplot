@@ -595,6 +595,7 @@ typedef struct {
     const char *title, *subtitle, *caption;
     const char *tag;        /* a tag in the plot's corner ("A", "a)", ...) */
     const char *x, *y, *colour, *color, *fill, *size, *shape, *alpha, *linetype, *linewidth;
+    const char *z;          /* the z axis of coord_3d() */
 } CyLabsArgs;
 typedef struct { int _cy; const char *label; } CyLabelArg;
 
@@ -1237,6 +1238,8 @@ CYPLOT_API void cy_string_free(char *s);
     M(CyPlot *, xlab_, (CyLabelArg a), CY_PLOT_SINK)                           \
     M(CyPlot *, scale_x_continuous_, (CyScaleContinuousArgs a), CY_PLOT_SINK)  \
     M(CyPlot *, scale_y_continuous_, (CyScaleContinuousArgs a), CY_PLOT_SINK)  \
+    M(CyPlot *, scale_z_continuous_, (CyScaleContinuousArgs a), CY_PLOT_SINK)  \
+    M(CyPlot *, zlim, (double lo, double hi), CY_PLOT_SINK)                    \
     M(CyPlot *, scale_x_log10_, (CyScaleContinuousArgs a), CY_PLOT_SINK)       \
     M(CyPlot *, scale_y_log10_, (CyScaleContinuousArgs a), CY_PLOT_SINK)       \
     M(CyPlot *, scale_x_sqrt_, (CyScaleContinuousArgs a), CY_PLOT_SINK)        \
@@ -1408,6 +1411,7 @@ typedef CyPlot Plot;
 #define xlab(...) xlab_(CY_ARGS(CyLabelArg, __VA_ARGS__))
 #define scale_x_continuous(...) scale_x_continuous_(CY_SCALE_CONTINUOUS_ARGS(__VA_ARGS__))
 #define scale_y_continuous(...) scale_y_continuous_(CY_SCALE_CONTINUOUS_ARGS(__VA_ARGS__))
+#define scale_z_continuous(...) scale_z_continuous_(CY_SCALE_CONTINUOUS_ARGS(__VA_ARGS__))
 #define scale_x_log10(...) scale_x_log10_(CY_SCALE_CONTINUOUS_ARGS(__VA_ARGS__))
 #define scale_y_log10(...) scale_y_log10_(CY_SCALE_CONTINUOUS_ARGS(__VA_ARGS__))
 #define scale_x_sqrt(...) scale_x_sqrt_(CY_SCALE_CONTINUOUS_ARGS(__VA_ARGS__))

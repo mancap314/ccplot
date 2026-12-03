@@ -109,8 +109,10 @@ static void plot_destroy(CyObj *o)
         for (int i = 0; i < CY_A_COUNT; i++) free(d->aes_label[i]);
         free(d->scale_name[0]);
         free(d->scale_name[1]);
+        free(d->scale_name[2]);
         cy_scale_opts_free(&d->pos[0]);
         cy_scale_opts_free(&d->pos[1]);
+        cy_scale_opts_free(&d->pos[2]);
         for (int k = 0; k < 7; k++) cy_scale_opts_free(&d->np[k]);
         for (int k = 0; k < 7; k++) free((char *)d->guide_np[k].title);
         free(d);
@@ -168,6 +170,8 @@ static CyPlot *impl_labs_(CyLabsArgs a);
 static CyPlot *impl_xlab_(CyLabelArg a);
 static CyPlot *impl_scale_x_continuous_(CyScaleContinuousArgs a);
 static CyPlot *impl_scale_y_continuous_(CyScaleContinuousArgs a);
+static CyPlot *impl_scale_z_continuous_(CyScaleContinuousArgs a);
+static CyPlot *impl_zlim(double lo, double hi);
 static CyPlot *impl_scale_x_log10_(CyScaleContinuousArgs a);
 static CyPlot *impl_scale_y_log10_(CyScaleContinuousArgs a);
 static CyPlot *impl_scale_x_sqrt_(CyScaleContinuousArgs a);
@@ -301,6 +305,7 @@ CyPlot *cy_cyplot_(CyPlotArgs a)
     d->xlim[0] = d->xlim[1] = d->ylim[0] = d->ylim[1] = CY_NA;
     cy_scale_opts_free(&d->pos[0]); /* clears, with NA limits */
     cy_scale_opts_free(&d->pos[1]);
+    cy_scale_opts_free(&d->pos[2]);
     for (int k = 0; k < 7; k++) cy_scale_opts_free(&d->np[k]);
     d->expand = 1;
     cy_theme_grey(&d->theme, 11, CY_NA, CY_NA, NULL);
@@ -610,6 +615,7 @@ static CyPlot *impl_labs_(CyLabsArgs a)
     set_label(&d->tag, a.tag);
     set_label(&d->aes_label[CY_A_X], a.x);
     set_label(&d->aes_label[CY_A_Y], a.y);
+    set_label(&d->aes_label[CY_A_Z], a.z);
     set_label(&d->aes_label[CY_A_COLOUR], a.colour ? a.colour : a.color);
     set_label(&d->aes_label[CY_A_FILL], a.fill);
     set_label(&d->aes_label[CY_A_SIZE], a.size);
@@ -1170,6 +1176,28 @@ static CyPlot *impl_scale_y_discrete_(CyScaleDiscreteArgs a) { return set_discre
 
 static CyPlot *impl_scale_x_continuous_(CyScaleContinuousArgs a) { return set_position_scale(0, a, "scale_x_continuous", NULL); }
 static CyPlot *impl_scale_y_continuous_(CyScaleContinuousArgs a) { return set_position_scale(1, a, "scale_y_continuous", NULL); }
+/* the z scale of coord_3d(): a third position scale (no secondary axis) */
+static CyPlot *impl_scale_z_continuous_(CyScaleContinuousArgs a)
+{
+    if (a.sec_axis.set_) {
+        CyPlot *p = cy_plot_self();
+        if (p != &plot_sink && !cy_obj_failed(&p->obj))
+            cy_obj_fail(&p->obj, "scale_z_continuous(.sec_axis): the z axis has no secondary axis");
+        return p;
+    }
+    return set_position_scale(2, a, "scale_z_continuous", NULL);
+}
+
+/* zlim(lo, hi): the z scale's limits, as ggplot2's xlim() sets x's */
+static CyPlot *impl_zlim(double lo, double hi)
+{
+    CyPlot *p = cy_plot_self();
+    if (p == &plot_sink || cy_obj_failed(&p->obj)) return p;
+    p->impl_->pos[2].limits[0] = lo < hi ? lo : hi;
+    p->impl_->pos[2].limits[1] = lo < hi ? hi : lo;
+    if (!p->impl_->pos[2].fn) p->impl_->pos[2].fn = "zlim";
+    return p;
+}
 static CyPlot *impl_scale_x_log10_(CyScaleContinuousArgs a) { return set_position_scale(0, a, "scale_x_log10", "log10"); }
 static CyPlot *impl_scale_y_log10_(CyScaleContinuousArgs a) { return set_position_scale(1, a, "scale_y_log10", "log10"); }
 static CyPlot *impl_scale_x_sqrt_(CyScaleContinuousArgs a) { return set_position_scale(0, a, "scale_x_sqrt", "sqrt"); }

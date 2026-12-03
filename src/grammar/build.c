@@ -26,6 +26,7 @@ void cy_built_free(cy_built *b)
     free(b->yb);
     free(b->xb2);
     free(b->yb2);
+    cy_scale_free(&b->zs);
     for (int k = 0; k < CY_NP_COUNT; k++) cy_scale_free(&b->np[k]);
     cy_facet_layout_free(&b->facet);
     memset(b, 0, sizeof *b);
@@ -539,12 +540,14 @@ int cy_build_pool(const cy_plot_impl *p, struct cy_pool *pool, cy_built *b, char
         b->xs[s].trans = p->pos[0].trans, b->ys[s].trans = p->pos[1].trans;
         b->xs[s].opts = &p->pos[0], b->ys[s].opts = &p->pos[1];
     }
-    if (p->pos[0].trans || p->pos[1].trans)
+    if (p->pos[0].trans || p->pos[1].trans || p->pos[2].trans)
         for (int i = 0; i < p->nlayers * b->npanels; i++) {
             cy_ldata *d = &b->ld[i];
             for (int a = 0; a < CY_A_COUNT; a++) {
                 cy_trans t = cy_aes_is_x((cy_aes_id)a) ? (cy_trans)p->pos[0].trans
-                             : cy_aes_is_y((cy_aes_id)a) ? (cy_trans)p->pos[1].trans : CY_TRANS_IDENTITY;
+                             : cy_aes_is_y((cy_aes_id)a) ? (cy_trans)p->pos[1].trans
+                             : a == CY_A_Z               ? (cy_trans)p->pos[2].trans
+                                                         : CY_TRANS_IDENTITY;
                 cy_vec *v = &d->aes[a];
                 if (t == CY_TRANS_IDENTITY || v->kind != CY_VEC_NUM || v->mapped_discrete) continue;
                 for (int r = 0; r < d->n; r++) v->num[r] = cy_trans_apply(t, v->num[r]);
@@ -696,6 +699,23 @@ int cy_build_pool(const cy_plot_impl *p, struct cy_pool *pool, cy_built *b, char
     train_positions(b, b->xs, b->nxs, b->xslot, cy_aes_is_x, cy_aes_is_y);
     train_positions(b, b->ys, b->nys, b->yslot, cy_aes_is_y, cy_aes_is_x);
     int nld = b->nlayers * b->npanels;
+    /* the z scale: numeric z of every layer, with the scale's limits */
+    cy_scale_init(&b->zs, CY_A_Z);
+    b->zs.kind = CY_SCALE_CONT;
+    b->zs.trans = p->pos[2].trans;
+    b->zs.opts = &p->pos[2];
+    for (int i = 0; i < nld; i++) {
+        const cy_vec *v = &b->ld[i].aes[CY_A_Z];
+        if (v->kind != CY_VEC_NUM) continue;
+        b->has_z = 1;
+        cy_scale_train_num(&b->zs, v->num, v->n);
+    }
+    for (int q = 0; q < 2; q++) {
+        double lim = cy_trans_apply(p->pos[2].trans, p->pos[2].limits[q]);
+        if (lim != lim) continue;
+        if (!b->zs.has_range) b->zs.range[0] = b->zs.range[1] = lim, b->zs.has_range = 1;
+        b->zs.range[q] = lim;
+    }
     for (int k = 0; k < CY_NP_COUNT; k++) {
         cy_scale *s = &b->np[k];
         cy_aes_id a = CY_NP_AES[k];
@@ -798,6 +818,16 @@ int cy_build_pool(const cy_plot_impl *p, struct cy_pool *pool, cy_built *b, char
         cy_scale_view_range(&b->xs[s], xlim, p->expand, b->xr[s]);
         if (cy_scale_breaks(&b->xs[s], b->xr[s], &b->xb[s])) {
             snprintf(err, errsz, "%s(.labels): breaks and labels have different lengths", p->pos[0].fn ? p->pos[0].fn : "scale_x_continuous");
+            goto fail;
+        }
+    }
+    /* the z axis (coord_3d()) */
+    if (b->has_z) {
+        double nolim[2] = { NAN, NAN };
+        cy_scale_view_range(&b->zs, nolim, p->expand, b->zr);
+        if (cy_scale_breaks(&b->zs, b->zr, &b->zb)) {
+            snprintf(err, errsz, "%s(.labels): breaks and labels have different lengths",
+                     p->pos[2].fn ? p->pos[2].fn : "scale_z_continuous");
             goto fail;
         }
     }

@@ -7,6 +7,11 @@ describes. Releases are made with the [release checklist](docs/releasing.md).
 
 ## [Unreleased]
 
+### Added
+
+- **3D plots (in progress):** `z` as a position aesthetic with its own
+  scale: `scale_z_continuous()`, `zlim()` and `labs(.z)`.
+
 ## [1.0.0] - 2026-12-03
 
 The first stable release: from now on the
